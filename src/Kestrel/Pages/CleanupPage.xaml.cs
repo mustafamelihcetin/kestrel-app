@@ -34,6 +34,8 @@ public sealed class TargetVm(CleanTarget t) : INotifyPropertyChanged
     /// <summary>Files the user unticked in "See files"; never cleaned.</summary>
     public HashSet<string> Keep { get; } = new(StringComparer.OrdinalIgnoreCase);
     public long KeptBytes { get; set; }
+    /// <summary>The user opened "See files" and chose; their choice replaces the defaults.</summary>
+    public bool Reviewed { get; set; }
     public long Effective => Math.Max(0, Bytes - KeptBytes);
     public string FilesLabel => Keep.Count == 0 ? Loc.T("See files", "Dosyaları gör") : Loc.T($"See files · {Keep.Count} kept", $"Dosyaları gör · {Keep.Count} korunuyor");
     public string FilesName => Loc.T($"See files: {Name}", $"Dosyaları gör: {Name}");
@@ -123,9 +125,13 @@ public partial class CleanupPage : UserControl, IPage
         await Task.WhenAll(_items.Select(i => Task.Run(() =>
         {
             var s = CleanupScanner.Scan(i.Target, _cts.Token);
+            // Until the user has looked, anything that needs a look first (videos, zip copies, folders in use) is kept.
+            var unsure = i.Reviewed || s.Bytes == 0 ? null
+                : FileGroups.List(i.Target, int.MaxValue, _cts.Token).Where(g => !g.Safe).SelectMany(g => g.Files).Select(f => f.FullName).ToList();
             Dispatcher.Invoke(() =>
             {
                 i.Bytes = s.Bytes; i.Scanned = true;
+                if (unsure is not null) { i.Keep.Clear(); i.Keep.UnionWith(unsure); }
                 i.Keep.RemoveWhere(p => !File.Exists(p));
                 i.KeptBytes = i.Keep.Sum(p => { try { return new FileInfo(p).Length; } catch { return 0L; } });
                 i.SetAdvice(CleanupAdvice.For(i.Target, s.Bytes), _touched.Contains(i.Target.Id));
@@ -188,6 +194,7 @@ public partial class CleanupPage : UserControl, IPage
         if (w.ShowDialog() != true) return;
         v.Keep.Clear();
         v.Keep.UnionWith(w.Keep);
+        v.Reviewed = true;
         v.KeptBytes = v.Keep.Sum(p => { try { return new FileInfo(p).Length; } catch { return 0L; } });
         if (v.Effective == 0 && v.Selected) v.Selected = false;
         v.Refresh();

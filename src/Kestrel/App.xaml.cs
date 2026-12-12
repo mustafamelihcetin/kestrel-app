@@ -13,6 +13,8 @@ public partial class App : Application
     Mutex? _instance;
     EventWaitHandle? _activate;
 
+    bool _showingError;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -20,9 +22,12 @@ public partial class App : Application
         {
             ErrorLog.Write(a.Exception, "UI");
             a.Handled = true;
-            MessageBox.Show(Loc.T($"Something went wrong, but nothing was changed.\n\n{a.Exception.Message}\n\nDetails were saved to {ErrorLog.Path}.",
+            if (_showingError) return; // one notice at a time; a repeating fault must not flood the screen
+            _showingError = true;
+            try { MessageBox.Show(Loc.T($"Something went wrong, but nothing was changed.\n\n{a.Exception.Message}\n\nDetails were saved to {ErrorLog.Path}.",
                                   $"Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi.\n\n{a.Exception.Message}\n\nAyrıntılar {ErrorLog.Path} dosyasına kaydedildi."),
-                "Kestrel", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Kestrel", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            finally { _showingError = false; }
         };
         AppDomain.CurrentDomain.UnhandledException += (_, a) => { if (a.ExceptionObject is Exception x) ErrorLog.Write(x, "AppDomain"); };
         TaskScheduler.UnobservedTaskException += (_, a) => { ErrorLog.Write(a.Exception, "Task"); a.SetObserved(); };

@@ -23,6 +23,8 @@ public static partial class CleanupScanner
     }
 
     /// <summary>Files eligible for removal under one root. Never follows junctions or symlinks.</summary>
+    internal static IEnumerable<FileInfo> FilesUnder(string root, CleanTarget t, CancellationToken ct) => Files(root, t, ct);
+
     internal static IEnumerable<FileInfo> Files(string root, CleanTarget t, CancellationToken ct)
     {
         if (!Directory.Exists(root)) yield break;
