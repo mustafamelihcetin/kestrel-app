@@ -66,7 +66,7 @@ public static class Updates
         // Update where it is installed: Program Files (all users) or the user's own folder.
         var scope = Care.AdminTask.IsSafeLocation(Environment.ProcessPath) ? "/ALLUSERS" : "/CURRENTUSER";
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,
-            $"/SILENT /SUPPRESSMSGBOXES {scope} /NORESTART /MERGETASKS=\"!desktopicon\"") { UseShellExecute = true });
+            $"/SILENT /SUPPRESSMSGBOXES {scope} /NORESTART") { UseShellExecute = true });
         return true;
     }
 

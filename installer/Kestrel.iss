@@ -2,7 +2,7 @@
 ; All users (Program Files) by default, one admin prompt; "Only for me" is offered in the dialog.
 
 #ifndef AppVersion
-  #define AppVersion "1.5.1"
+  #define AppVersion "1.5.2"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"
@@ -19,7 +19,6 @@ AppSupportURL=https://github.com/mustafamelihcetin/kestrel-app/issues
 AppUpdatesURL=https://github.com/mustafamelihcetin/kestrel-app/releases
 DefaultDirName={autopf}\Kestrel
 DefaultGroupName=Kestrel
-DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
@@ -30,19 +29,20 @@ OutputBaseFilename=Kestrel-Setup-{#AppVersion}
 SetupIconFile=..\src\Kestrel\Assets\kestrel.ico
 UninstallDisplayIcon={app}\Kestrel.exe
 UninstallDisplayName=Kestrel
-WizardStyle=modern
+WizardStyle=modern dynamic
+DisableWelcomePage=yes
+DisableReadyPage=yes
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+ShowLanguageDialog=auto
 Compression=lzma2/ultra64
 SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
-LicenseFile=..\LICENSE
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
-
-[Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -50,7 +50,7 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 
 [Icons]
 Name: "{autoprograms}\Kestrel"; Filename: "{app}\Kestrel.exe"
-Name: "{autodesktop}\Kestrel"; Filename: "{app}\Kestrel.exe"; Tasks: desktopicon
+Name: "{autodesktop}\Kestrel"; Filename: "{app}\Kestrel.exe"
 
 [Run]
 Filename: "{app}\Kestrel.exe"; Description: "{cm:LaunchProgram,Kestrel}"; Flags: nowait postinstall skipifsilent
