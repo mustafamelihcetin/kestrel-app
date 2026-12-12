@@ -2,7 +2,7 @@
 ; All users (Program Files) by default, one admin prompt; "Only for me" is offered in the dialog.
 
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.5.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"

@@ -54,8 +54,11 @@ rights silently.
 ```
 dotnet build Kestrel.slnx
 dotnet test
-./tools/build-setup.ps1 -Version 1.4.0   # installer, needs Inno Setup 6
+./tools/build-setup.ps1 -Version 1.5.0   # installer, needs Inno Setup 6
 ```
+
+Code signing is optional: set `KESTREL_SIGN_PFX` and `KESTREL_SIGN_PASSWORD` locally, or the
+`SIGN_PFX_BASE64` and `SIGN_PASSWORD` repository secrets for releases. Without them builds stay unsigned.
 
 Requires Windows 10/11 and the .NET 10 SDK. See [docs/PLAN.md](docs/PLAN.md),
 [docs/DESIGN.md](docs/DESIGN.md) and [docs/QA.md](docs/QA.md).
