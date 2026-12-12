@@ -16,7 +16,9 @@ tells you what each entry is, measures how long your PC takes to boot, and clean
 * **Care** — weekly clean-up, a watch that tells you when something new starts with Windows, and Windows' own repair tools (SFC, DISM, network and Windows Update reset).
 * **History** — every change is journaled and can be undone.
 
-No ads, no telemetry, nothing running in the background.
+No ads, no telemetry, nothing running in the background. The only network request is asking
+GitHub for the latest version (at most once a day; can be turned off in **Care › About**), and
+**Update now** installs it in place.
 
 ![Cleanup](docs/screenshots/cleanup.png)
 ![Tweaks, light theme](docs/screenshots/tweaks-light.png)
@@ -48,7 +50,7 @@ want to change machine-wide entries. The ☰ button opens or closes the menu.
 ```
 dotnet build Kestrel.slnx
 dotnet test
-./tools/build-setup.ps1 -Version 1.2.0   # installer, needs Inno Setup 6
+./tools/build-setup.ps1 -Version 1.3.0   # installer, needs Inno Setup 6
 ```
 
 Requires Windows 10/11 and the .NET 10 SDK. See [docs/PLAN.md](docs/PLAN.md),

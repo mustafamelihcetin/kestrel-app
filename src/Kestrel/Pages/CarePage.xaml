@@ -66,6 +66,10 @@
                     <StackPanel>
                         <TextBlock x:Name="AboutVersion" FontWeight="SemiBold" />
                         <TextBlock x:Name="AboutText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,10" />
+                        <DockPanel Margin="0,0,0,10">
+                            <c:Switch x:Name="AutoUpdateToggle" DockPanel.Dock="Right" ToggleRequested="OnAutoUpdate" Width="46" VerticalAlignment="Center" />
+                            <TextBlock x:Name="AutoUpdateText" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                        </DockPanel>
                         <WrapPanel>
                             <Button x:Name="UpdateButton" Click="OnCheckUpdate" Margin="0,0,8,8" />
                             <Button x:Name="SourceButton" Click="OnSource" Margin="0,0,8,8" />

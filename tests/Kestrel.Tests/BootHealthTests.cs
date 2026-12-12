@@ -97,6 +97,26 @@ public class UpdateTests
     public void Parses_tags(string tag, string expected) => Assert.Equal(Version.Parse(expected), Updates.Parse(tag));
 
     [Fact]
+    public async Task Daily_check_respects_the_off_switch()
+    {
+        var before = Updates.AutoCheck;
+        try
+        {
+            Updates.AutoCheck = false;
+            Assert.False(Updates.AutoCheck);
+            Assert.Null(await Updates.DailyCheck()); // no network call when off
+        }
+        finally { Updates.AutoCheck = before; }
+    }
+
+    [Fact]
+    public async Task Only_installs_from_this_repository()
+    {
+        var fake = new Updates.Release(new Version(9, 9, 9), "https://example.com", "https://example.com/Kestrel-Setup-9.9.9.exe");
+        Assert.False(await Updates.InstallAsync(fake));
+    }
+
+    [Fact]
     public void Compares_ignoring_revision()
     {
         Assert.True(Updates.IsNewer(new Version(1, 1, 0), new Version(1, 0, 0, 0)));

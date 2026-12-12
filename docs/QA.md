@@ -1,8 +1,8 @@
-# Kestrel — QA report (v1.2)
+# Kestrel — QA report (v1.3)
 
 How Kestrel was checked before release, and what is still open.
 
-## Automated (95 tests, `dotnet test`)
+## Automated (98 tests, `dotnet test`)
 
 | Area | What is verified |
 |---|---|
@@ -61,6 +61,15 @@ moves under the list, cards go 4 → 2 → 1 columns, filters wrap.
 * Default Startup filter "Programs you installed" hides Microsoft's own tasks and services.
 * Installer: per-user, no admin prompt, self-contained; verified install → run → uninstall
   leaves no files or Uninstall entry.
+
+## v1.3 updates without a server
+
+* Releases are built and published by GitHub Actions when a `v*` tag is pushed (installer +
+  portable exe); hosting is GitHub Releases, free.
+* Kestrel asks GitHub for the latest release at most once a day (switch in Care › About, on by
+  default) or when "Check for updates" is pressed. "Update now" downloads the installer — only
+  from this repository's releases — and runs it silently; Kestrel restarts by itself.
+* Verified live: v1.2 found, installer downloaded (48.7 MB) and installed silently.
 
 ## v1.2 UI/UX audit
 

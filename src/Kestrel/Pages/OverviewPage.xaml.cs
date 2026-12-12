@@ -38,7 +38,18 @@ public partial class OverviewPage : UserControl, IPage
         NewButton.Content = Loc.T("Show in Startup", "Başlangıç'ta göster");
     }
 
-    public void OnShown() => _ = Load(false);
+    bool _updateChecked;
+
+    public void OnShown()
+    {
+        _ = Load(false);
+        if (!_updateChecked) { _updateChecked = true; _ = CheckUpdate(); }
+    }
+
+    async Task CheckUpdate()
+    {
+        if (await Updates.DailyCheck() is { } rel) CarePage.OfferUpdate(Banner, rel);
+    }
 
     public void SetLayout(WidthClass w)
     {

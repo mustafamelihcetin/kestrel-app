@@ -37,8 +37,11 @@ public partial class CarePage : UserControl, IPage
 
         AboutHeader.Text = Loc.T("About", "Hakkında");
         AboutVersion.Text = $"Kestrel {Updates.Current.ToString(3)}";
-        AboutText.Text = Loc.T("Free and open source (MIT). No ads, no telemetry. Kestrel only goes online when you press “Check for updates”.",
-                               "Ücretsiz ve açık kaynak (MIT). Reklam yok, telemetri yok. Kestrel yalnız “Güncellemeleri denetle”ye basınca internete çıkar.");
+        AboutText.Text = Loc.T("Free and open source (MIT). No ads, no telemetry. The only thing Kestrel asks the internet is GitHub's “what is the latest version?”.",
+                               "Ücretsiz ve açık kaynak (MIT). Reklam yok, telemetri yok. Kestrel'in internete sorduğu tek şey GitHub'a “son sürüm hangisi?” sorusu.");
+        AutoUpdateText.Text = Loc.T("Tell me when a new version is out (checks at most once a day)", "Yeni sürüm çıkınca haber ver (günde en fazla bir kez bakar)");
+        System.Windows.Automation.AutomationProperties.SetName(AutoUpdateToggle, AutoUpdateText.Text);
+        AutoUpdateToggle.IsChecked = Updates.AutoCheck;
         UpdateButton.Content = Loc.T("Check for updates", "Güncellemeleri denetle");
         SourceButton.Content = Loc.T("Source code", "Kaynak kod");
         DataButton.Content = Loc.T("Open Kestrel's data folder", "Kestrel veri klasörünü aç");
@@ -123,11 +126,9 @@ public partial class CarePage : UserControl, IPage
         UpdateButton.IsEnabled = false;
         try
         {
-            var (latest, url) = await Updates.Latest();
-            if (latest is null) Banner.Show(BannerKind.Caution, Loc.T("Couldn't reach GitHub. Try again later.", "GitHub'a ulaşılamadı. Sonra yeniden dene."));
-            else if (Updates.IsNewer(latest, Updates.Current))
-                Banner.Show(BannerKind.Info, Loc.T($"Kestrel {latest} is available.", $"Kestrel {latest} çıktı."), Loc.T("Download", "İndir"),
-                    () => Process.Start(new ProcessStartInfo(url ?? Updates.ReleasesUrl) { UseShellExecute = true }));
+            var rel = await Updates.LatestRelease();
+            if (rel is null) Banner.Show(BannerKind.Caution, Loc.T("Couldn't reach GitHub. Try again later.", "GitHub'a ulaşılamadı. Sonra yeniden dene."));
+            else if (Updates.IsNewer(rel.Version, Updates.Current)) OfferUpdate(Banner, rel);
             else Banner.Show(BannerKind.Success, Loc.T("You have the latest version.", "En son sürümü kullanıyorsun."));
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
@@ -135,6 +136,39 @@ public partial class CarePage : UserControl, IPage
             Banner.Show(BannerKind.Caution, Loc.T("Couldn't reach GitHub. Check your connection.", "GitHub'a ulaşılamadı. Bağlantını kontrol et."));
         }
         finally { UpdateButton.IsEnabled = true; }
+    }
+
+    /// <summary>"Update now": download the installer, run it silently; it restarts Kestrel.</summary>
+    public static void OfferUpdate(Banner banner, Updates.Release rel)
+    {
+        if (rel.SetupUrl is null)
+        {
+            banner.Show(BannerKind.Info, Loc.T($"Kestrel {rel.Version} is available.", $"Kestrel {rel.Version} çıktı."), Loc.T("Open download page", "İndirme sayfasını aç"),
+                () => Process.Start(new ProcessStartInfo(rel.PageUrl) { UseShellExecute = true }));
+            return;
+        }
+        banner.Show(BannerKind.Info, Loc.T($"Kestrel {rel.Version} is available. Updating takes a minute; Kestrel restarts by itself.",
+                                           $"Kestrel {rel.Version} çıktı. Güncelleme bir dakika sürer; Kestrel kendiliğinden yeniden açılır."),
+            Loc.T("Update now", "Şimdi güncelle"), async () =>
+            {
+                banner.Show(BannerKind.Info, Loc.T("Downloading the update…", "Güncelleme indiriliyor…"));
+                try
+                {
+                    var progress = new Progress<double>(f => banner.Show(BannerKind.Info, Loc.T($"Downloading the update… {f:P0}", $"Güncelleme indiriliyor… %{f * 100:0}")));
+                    if (await Updates.InstallAsync(rel, progress)) Application.Current.Shutdown();
+                    else banner.Show(BannerKind.Caution, Loc.T("The update file wasn't found.", "Güncelleme dosyası bulunamadı."));
+                }
+                catch (Exception ex)
+                {
+                    banner.Show(BannerKind.Critical, Loc.T("The update couldn't be downloaded: ", "Güncelleme indirilemedi: ") + ex.Message);
+                }
+            });
+    }
+
+    void OnAutoUpdate(object sender, RoutedEventArgs e)
+    {
+        Updates.AutoCheck = AutoUpdateToggle.IsChecked != true;
+        AutoUpdateToggle.IsChecked = Updates.AutoCheck;
     }
 
     void OnSource(object sender, RoutedEventArgs e) =>

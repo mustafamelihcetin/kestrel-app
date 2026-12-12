@@ -2,7 +2,7 @@
 ; Per-user by default (no admin prompt); "Install for all users" is offered in the dialog.
 
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.3.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"
@@ -54,6 +54,8 @@ Name: "{autodesktop}\Kestrel"; Filename: "{app}\Kestrel.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Kestrel.exe"; Description: "{cm:LaunchProgram,Kestrel}"; Flags: nowait postinstall skipifsilent
+; After an in-app update (/SILENT), start Kestrel again.
+Filename: "{app}\Kestrel.exe"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 ; Put back programs Kestrel delayed, and remove Kestrel's own scheduled tasks.
