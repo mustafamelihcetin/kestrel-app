@@ -87,6 +87,9 @@ public partial class StartupPage : UserControl, IPage
         System.Windows.Automation.AutomationProperties.SetName(ShowFilter, Loc.T("Show", "Göster"));
         System.Windows.Automation.AutomationProperties.SetName(SourceFilter, Loc.T("Source", "Kaynak"));
         System.Windows.Automation.AutomationProperties.SetName(List, Loc.T("Startup entries", "Başlangıç kayıtları"));
+        System.Windows.Automation.AutomationProperties.SetName(RefreshButton, RefreshLabel.Text);
+        System.Windows.Automation.AutomationProperties.SetName(Facts, Loc.T("Details", "Ayrıntılar"));
+        FactsExpander.Header = Loc.T("Technical details", "Teknik ayrıntılar");
         DelayButton.Content = Loc.T($"Delay {StartupActions.DefaultDelaySeconds} s", $"{StartupActions.DefaultDelaySeconds} sn ertele");
         OpenButton.Content = Loc.T("Open file location", "Dosya konumunu aç");
         SearchButton.Content = Loc.T("Search online", "Çevrimiçi ara");
@@ -205,11 +208,13 @@ public partial class StartupPage : UserControl, IPage
         DNote.Text = !string.IsNullOrEmpty(e.Note) ? e.Note : e.Description;
         DNote.Visibility = string.IsNullOrEmpty(DNote.Text) ? Visibility.Collapsed : Visibility.Visible;
 
+        bool leftover = e.Source == SourceKind.RunKey && e.Trust == TrustClass.Missing;
         ToggleButton.Visibility = e.CanToggle ? Visibility.Visible : Visibility.Collapsed;
-        ToggleButton.Content = e.State == EntryState.Disabled ? Loc.T("Turn on", "Aç")
+        ToggleButton.Content = leftover ? Loc.T("Remove leftover", "Artığı kaldır")
+            : e.State == EntryState.Disabled ? Loc.T("Turn on", "Aç")
             : e.State == EntryState.Delayed ? Loc.T("Start normally", "Normal başlat")
             : e.Source == SourceKind.ImageHijack ? Loc.T("Remove hijack", "Ele geçirmeyi kaldır") : Loc.T("Turn off", "Kapat");
-        DelayButton.Visibility = e.CanDelay && e.State == EntryState.Enabled ? Visibility.Visible : Visibility.Collapsed;
+        DelayButton.Visibility = e.CanDelay && e.State == EntryState.Enabled && e.Trust != TrustClass.Missing ? Visibility.Visible : Visibility.Collapsed;
         OpenButton.IsEnabled = e.ImagePath is not null && File.Exists(e.ImagePath);
 
         var facts = new List<Fact>
@@ -236,7 +241,16 @@ public partial class StartupPage : UserControl, IPage
 
     void OnToggleDetail(object sender, RoutedEventArgs e)
     {
-        if (List.SelectedItem is EntryVm v) Apply(v, v.Entry.State == EntryState.Enabled ? StartupActions.Disable : StartupActions.Enable);
+        if (List.SelectedItem is not EntryVm v) return;
+        if (v.Entry.Source == SourceKind.RunKey && v.Entry.Trust == TrustClass.Missing)
+        {
+            Apply(v, StartupActions.RemoveLeftover);
+            _all.Remove(v);
+            ApplyFilter();
+            UpdateSummary();
+            return;
+        }
+        Apply(v, v.Entry.State == EntryState.Enabled ? StartupActions.Disable : StartupActions.Enable);
     }
 
     void OnDelay(object sender, RoutedEventArgs e)

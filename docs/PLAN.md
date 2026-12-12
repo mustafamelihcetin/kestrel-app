@@ -27,7 +27,7 @@ safe, reversible maintenance.
 | Sysinternals Autoruns | ~20 autostart locations, signature check | Same depth, plus plain-language notes and risk class |
 | Task Manager | `StartupApproved` flags, reversible | Same mechanism, extended to tasks/services, with a journal |
 | Diagnostics-Performance log | Boot duration and degradation events | Boot timeline and culprits |
-| BleachBit | Declarative cleaners, preview | JSON-free rule set in code, preview first |
+| BleachBit | Declarative cleaners, preview | Declarative rule set in code, preview first |
 | Bulk Crap Uninstaller | Many program sources, leftover confidence | Leftover finder with evidence |
 | privacy.sexy | Every tweak has an apply + revert script | Every tweak is `Apply`/`Revert`/`IsApplied` |
 | WinUtil / SophiApp | Curated tweaks, repair tools | Curated, labelled tweaks and a repair hub |
@@ -73,4 +73,6 @@ tests/Kestrel.Tests
 | v0.3 | Cleanup and disk map |
 | v0.4 | Apps, leftovers, registry |
 | v0.5 | Tweaks, repair, schedule |
-| v1.0 | Accessibility pass, release build |
+| v1.0 | Accessibility pass, QA, release build — see [QA.md](QA.md) |
+
+All milestones shipped.

@@ -23,6 +23,7 @@ public partial class BootPage : UserControl, IPage
         ChartTitle.Text = Loc.T("How long your PC takes to start", "Bilgisayarının açılması ne kadar sürüyor");
         CulpritHeader.Text = Loc.T("What slowed it down", "Ne yavaşlattı");
         CulpritNote.Text = Loc.T("Programs Windows itself reported as delaying startup, worst first.", "Windows'un açılışı geciktirdi diye bildirdiği programlar, en kötüsü önce.");
+        System.Windows.Automation.AutomationProperties.SetName(Culprits, CulpritHeader.Text);
         Chart.FormatValue = v => $"{v / 1000:0}s";
     }
 

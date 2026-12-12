@@ -12,10 +12,29 @@ tells you what each entry is, measures how long your PC takes to boot, and clean
 * **Disk map** — what is eating your space.
 * **Apps & leftovers** — uninstall and find what programs left behind.
 * **Registry** — only provable leftovers, always with a `.reg` backup.
-* **Tweaks & repair** — labelled, reversible privacy and performance settings; SFC/DISM.
+* **Tweaks** — labelled, reversible privacy, Explorer, speed, gaming and update settings.
+* **Care** — weekly clean-up, a watch that tells you when something new starts with Windows, and Windows' own repair tools (SFC, DISM, network and Windows Update reset).
 * **History** — every change is journaled and can be undone.
 
 No ads, no telemetry, nothing running in the background.
+
+![Cleanup](docs/screenshots/cleanup.png)
+![Tweaks, light theme](docs/screenshots/tweaks-light.png)
+![Care](docs/screenshots/care.png)
+
+## Download
+
+Get `Kestrel.exe` from [Releases](../../releases). It needs the
+[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Run it as yourself;
+use **Restart as admin** in the sidebar only when you want to change machine-wide entries.
+
+## Safety
+
+* Every change is written to a journal first and can be undone from **History**.
+* Startup items are switched off the way Task Manager does it, not deleted.
+* Registry entries are exported to a `.reg` file before removal.
+* Leftover folders go to the Recycle Bin.
+* Cleanup only touches caches and temp folders, never follows links, and skips files in use.
 
 ## Build
 
@@ -24,8 +43,8 @@ dotnet build Kestrel.slnx
 dotnet test
 ```
 
-Requires Windows 10/11 and the .NET 10 SDK. See [docs/PLAN.md](docs/PLAN.md) and
-[docs/DESIGN.md](docs/DESIGN.md).
+Requires Windows 10/11 and the .NET 10 SDK. See [docs/PLAN.md](docs/PLAN.md),
+[docs/DESIGN.md](docs/DESIGN.md) and [docs/QA.md](docs/QA.md).
 
 ## License
 

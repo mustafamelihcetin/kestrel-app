@@ -53,6 +53,7 @@ public partial class TweaksPage : UserControl, IPage
                              "Windows'un sakladığı ayarlar için sade anahtarlar. Her biri tam eski hâline döndürülebilir.");
         RecommendedButton.Content = Loc.T("Turn on all recommended", "Önerilenlerin hepsini aç");
         ExplorerButton.Content = Loc.T("Restart Explorer", "Explorer'ı yeniden başlat");
+        System.Windows.Automation.AutomationProperties.SetName(Groups, Header.Text);
         _items = Catalog.All().Select(t => new TweakVm(t)).ToList();
         Groups.ItemsSource = _items.GroupBy(i => i.T.Category).Select(g => new TweakGroup(g.Key switch
         {

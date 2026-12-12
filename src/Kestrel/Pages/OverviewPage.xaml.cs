@@ -33,6 +33,8 @@ public partial class OverviewPage : UserControl, IPage
         RecheckButton.Content = Loc.T("Check again", "Yeniden kontrol et");
         LoadingText.Text = Loc.T("Checking your PC…", "Bilgisayarın kontrol ediliyor…");
         TodoHeader.Text = Loc.T("Suggestions", "Öneriler");
+        System.Windows.Automation.AutomationProperties.SetName(Stats, Loc.T("Key figures", "Temel göstergeler"));
+        System.Windows.Automation.AutomationProperties.SetName(Todo, TodoHeader.Text);
         NewButton.Content = Loc.T("Show in Startup", "Başlangıç'ta göster");
     }
 

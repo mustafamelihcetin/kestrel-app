@@ -28,6 +28,7 @@ public partial class RegistryPage : UserControl, IPage
         Header.Text = Loc.T("Registry", "Kayıt defteri");
         Honest.Text = Loc.T("Registry cleaners don't make Windows faster, and Microsoft doesn't support them. Kestrel only removes entries that point to programs that no longer exist — the clutter you see in Settings, “Open with” and Run — and backs each one up first.",
                             "Kayıt defteri temizleyicileri Windows'u hızlandırmaz ve Microsoft bunları desteklemez. Kestrel yalnızca artık var olmayan programları gösteren kayıtları kaldırır — Ayarlar'da, “Birlikte aç”ta ve Çalıştır'da gördüğün kalabalık — ve her birini önce yedekler.");
+        System.Windows.Automation.AutomationProperties.SetName(List, Loc.T("Entries to remove", "Kaldırılacak kayıtlar"));
         RescanButton.Content = Loc.T("Scan again", "Yeniden tara");
         EmptyText.Text = Loc.T("Nothing to tidy. Every entry points to something real.", "Toparlanacak bir şey yok. Her kayıt gerçek bir şeyi gösteriyor.");
     }

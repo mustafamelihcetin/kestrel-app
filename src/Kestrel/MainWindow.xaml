@@ -13,21 +13,18 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Navigation rail -->
-        <DockPanel Margin="0,8,0,8">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,8,8,16">
+        <!-- Navigation rail: brand, sections, then the admin button last in tab order -->
+        <Grid Margin="0,8,0,8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="16,8,8,16">
                 <Image Source="Assets/kestrel.ico" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock x:Name="Brand" Text="Kestrel" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
-            <StackPanel DockPanel.Dock="Bottom" Margin="8,8,8,0">
-                <Button x:Name="AdminButton" Click="OnRestartAdmin" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7EF;" />
-                        <TextBlock x:Name="AdminLabel" Margin="10,0,0,0" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-            <ListBox x:Name="Nav" SelectionChanged="OnNavigate" BorderThickness="0" Background="Transparent"
+            <ListBox x:Name="Nav" Grid.Row="1" SelectionChanged="OnNavigate" BorderThickness="0" Background="Transparent"
                      ItemContainerStyle="{StaticResource NavItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
@@ -39,7 +36,15 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-        </DockPanel>
+            <StackPanel Grid.Row="2" Margin="8,8,8,0">
+                <Button x:Name="AdminButton" Click="OnRestartAdmin" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7EF;" />
+                        <TextBlock x:Name="AdminLabel" Margin="10,0,0,0" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
 
         <Border Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">

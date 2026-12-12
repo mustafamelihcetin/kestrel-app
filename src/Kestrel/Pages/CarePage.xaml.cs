@@ -31,6 +31,7 @@ public partial class CarePage : UserControl, IPage
                                "Oturum açtıktan iki dakika sonra Kestrel bir kez bakar; bir program kendini başlangıca eklediyse bildirir.");
         RepairHeader.Text = Loc.T("Repair", "Onarım");
         RepairNote.Text = Loc.T("These run Windows' own tools in a window so you can watch them work.", "Bunlar Windows'un kendi araçlarını, çalışmalarını izleyebileceğin bir pencerede çalıştırır.");
+        System.Windows.Automation.AutomationProperties.SetName(Tools, RepairHeader.Text);
         System.Windows.Automation.AutomationProperties.SetName(WeeklyToggle, WeeklyTitle.Text);
         System.Windows.Automation.AutomationProperties.SetName(WatchToggle, WatchTitle.Text);
 

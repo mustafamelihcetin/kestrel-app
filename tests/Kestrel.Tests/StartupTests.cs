@@ -210,3 +210,15 @@ public class ResolveTests
         Assert.True(wrong.Count <= 2, string.Join("\n", wrong)); // a couple of genuinely orphaned Windows tasks can exist
     }
 }
+
+public class DelayGuardTests
+{
+    [Fact]
+    public void Missing_programs_cannot_be_delayed()
+    {
+        var j = new Journal(Path.Combine(Path.GetTempPath(), $"kestrel-j-{Guid.NewGuid():N}.json"));
+        var e = new AutostartEntry { Id = "run|x|y", Name = "y", Source = SourceKind.RunKey, Location = "x", Trust = TrustClass.Missing, CanDelay = true };
+        Assert.Throws<InvalidOperationException>(() => StartupActions.Delay(e, j));
+        Assert.Empty(j.Records);
+    }
+}

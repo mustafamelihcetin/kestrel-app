@@ -115,17 +115,19 @@
                             <Button x:Name="OpenButton" Click="OnOpenLocation" Margin="0,0,8,8" />
                             <Button x:Name="SearchButton" Click="OnSearchOnline" Margin="0,0,8,8" />
                         </WrapPanel>
-                        <ItemsControl x:Name="Facts" Margin="0,12,0,0" Focusable="False">
+                        <Expander x:Name="FactsExpander" Margin="0,12,0,0">
+                        <ItemsControl x:Name="Facts" Margin="0,8,0,0" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="0,0,0,12">
                                         <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" />
-                                        <TextBox Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                        <TextBox Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
                                                  TextWrapping="Wrap" Padding="0" Margin="0,2,0,0" AutomationProperties.Name="{Binding Label}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
             </Border>

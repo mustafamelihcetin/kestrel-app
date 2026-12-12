@@ -52,6 +52,9 @@ public static class StartupActions
             case SourceKind.ScheduledTask:
                 SetTask(e, true, j, group, title);
                 break;
+            case SourceKind.Service when e.State == EntryState.Delayed:
+                SetValue(e, e.Location, "DelayedAutostart", 0, RegistryValueKind.DWord, j, group, title);
+                break;
             case SourceKind.Service:
                 SetValue(e, e.Location, "Start", 2, RegistryValueKind.DWord, j, group, title);
                 break;
@@ -72,6 +75,8 @@ public static class StartupActions
             case SourceKind.Service:
                 SetValue(e, e.Location, "DelayedAutostart", 1, RegistryValueKind.DWord, j, group, title);
                 break;
+            case SourceKind.RunKey or SourceKind.StartupFolder when e.Trust == TrustClass.Missing:
+                throw new InvalidOperationException(Loc.T("Its program file is gone; turn it off instead.", "Program dosyası silinmiş; ertelemek yerine kapat."));
             case SourceKind.RunKey or SourceKind.StartupFolder:
                 var (exe, args) = SplitCommand(e);
                 var taskPath = TaskSource.CreateDelayed(e.Name, exe, args, seconds);
@@ -86,6 +91,19 @@ public static class StartupActions
                 throw new InvalidOperationException(Loc.T("This entry cannot be delayed.", "Bu kayıt ertelenemez."));
         }
         e.State = EntryState.Delayed;
+    }
+
+    /// <summary>Deletes a Run entry whose program is gone (and its StartupApproved flag). Undoable.</summary>
+    public static void RemoveLeftover(AutostartEntry e, Journal j)
+    {
+        if (e.Source != SourceKind.RunKey || e.Trust != TrustClass.Missing)
+            throw new InvalidOperationException(Loc.T("Only leftovers can be removed.", "Yalnızca artıklar kaldırılabilir."));
+        var group = Guid.NewGuid().ToString("N");
+        var title = Loc.T($"Removed leftover {e.Name}", $"{e.Name} artığı kaldırıldı");
+        Capture(e, e.Data["key"], e.Data["value"], j, group, title);
+        Capture(e, e.Data["approvedKey"], e.Data["value"], j, group, title);
+        using (var k = RegistryUtil.Open(e.Data["key"], write: true)) k?.DeleteValue(e.Data["value"], false);
+        using (var a = RegistryUtil.Open(e.Data["approvedKey"], write: true)) a?.DeleteValue(e.Data["value"], false);
     }
 
     static (string exe, string args) SplitCommand(AutostartEntry e)

@@ -65,3 +65,30 @@ public class StartupActionTests : IDisposable
         File.Delete(_journalPath);
     }
 }
+
+public class LeftoverRemovalTests : IDisposable
+{
+    const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    readonly string _name = "KestrelGone" + Guid.NewGuid().ToString("N")[..6];
+    readonly string _journal = Path.Combine(Path.GetTempPath(), $"kestrel-j-{Guid.NewGuid():N}.json");
+
+    [Fact]
+    public void Removes_a_dead_run_entry_and_undo_brings_it_back()
+    {
+        using (var k = Registry.CurrentUser.CreateSubKey(Run)) k.SetValue(_name, @"""C:\Nowhere\gone.exe"" /x");
+        var e = Scanner.ScanRunKeys().Single(x => x.Name == _name);
+        Classifier.Fill(e);
+        Assert.Equal(TrustClass.Missing, e.Trust);
+        var j = new Journal(_journal);
+        StartupActions.RemoveLeftover(e, j);
+        Assert.DoesNotContain(Scanner.ScanRunKeys(), x => x.Name == _name);
+        Undo.Group(j.Records[0].Group!, j);
+        Assert.Contains(Scanner.ScanRunKeys(), x => x.Name == _name);
+    }
+
+    public void Dispose()
+    {
+        using (var k = Registry.CurrentUser.OpenSubKey(Run, true)) k?.DeleteValue(_name, false);
+        File.Delete(_journal);
+    }
+}

@@ -1,0 +1,67 @@
+# Kestrel — QA report (v1.0)
+
+How Kestrel was checked before release, and what is still open.
+
+## Automated (81 tests, `dotnet test`)
+
+| Area | What is verified |
+|---|---|
+| Startup parsing | Quoted / unquoted / rundll32 / `\SystemRoot` command lines; bare names found in System32 and PATH |
+| StartupApproved | Enabled/disabled flag format and timestamp, Run → Run32 mapping |
+| Classification | Windows / Microsoft / signed / unsigned / missing; no Windows driver or task falsely reported missing |
+| Actions (end to end) | Disable → undo, delay → logon task created → enable removes it, leftover removal → undo, missing programs can't be delayed |
+| Journal | Survives reload; a damaged file is kept aside, never silently lost |
+| Registry restore | DWORD, string, binary restored exactly; values and keys that did not exist are removed again |
+| Registry care | Fix exports a `.reg` backup and undo imports it; nothing under Windows/WindowsApps is ever judged |
+| Cleanup | Age and pattern rules, files in use skipped, root folder kept, junctions/symlinks never followed, no rule touches Documents or Desktop |
+| Leftovers | Name normalisation, confidence levels, publisher folders never above Low, protected folders never offered |
+| Tweaks | Apply → undo restores the exact previous state; catalog ids unique; admin flag matches HKLM keys |
+| Boot | Event 100/101 parsing, culprit ranking |
+| Health | Score 0–100, every deduction has a reason |
+| Palette | WCAG 2.2 AA contrast for all text colours on light and dark surfaces |
+| Performance | Full startup scan < 3 s |
+
+## Measured on a real PC
+
+| Target (ISO/IEC 25010, see DESIGN.md) | Result |
+|---|---|
+| Cold start < 1.5 s | 0.54–0.75 s (Release) |
+| Startup scan < 3 s | met (327 entries) |
+| No data loss | every change journaled before it is made; undo verified in tests |
+
+## Accessibility (ISO 9241-171, WCAG 2.2 AA)
+
+* UI Automation audit of all 10 pages: every enabled interactive element has a name (only the
+  scroll bar's internal page buttons have none, which is standard).
+* Keyboard: Tab order is rail → admin → page content; read-only details are not tab stops;
+  Ctrl+1…9 jump to sections, F5 rescans, Enter/Backspace drill in the disk map.
+* Visible focus ring on list rows, navigation and switches.
+* Colour is never the only signal: every status has an icon and a word.
+* High contrast: palette switches to system colours. Dark and light themes checked
+  (`--theme light|dark` forces a theme for testing).
+* Banners are polite live regions and never time out.
+
+## Responsive
+
+Checked at 760, 900, 1200 and 1400 px: the rail collapses to icons below 1280 px, the detail pane
+moves under the list, cards go 4 → 2 → 1 columns, filters wrap.
+
+## Bugs found and fixed during QA
+
+* Bare program names (`explorer.exe`, `conhost.exe`) were reported as missing files.
+* Scheduled tasks with COM handlers and drivers without ImagePath were reported as missing.
+* A single unreadable service key made the whole service scan fail.
+* "Google" folders were offered as leftovers of Google Chrome.
+* App Paths under `C:\Windows\SystemApps` looked missing because of access rules.
+* Deleting an already-deleted task threw.
+* A delayed service stayed delayed after "Start normally".
+* NVIDIA's 30 GB shader cache was pre-selected for cleaning (it causes game stutter) — now opt-in.
+* Disk map waited for a whole drive before showing anything — now progressive and cached.
+
+## Known limits
+
+* Detailed boot culprits need admin (Windows keeps them in an admin-only log).
+* Changes to machine-wide entries need "Restart as admin".
+* Text scaling above 150 % was reasoned about (all text wraps, no fixed heights) but not
+  screenshot-tested.
+* Not code-signed yet, so SmartScreen will warn on first run.

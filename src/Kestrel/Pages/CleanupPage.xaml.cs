@@ -48,6 +48,7 @@ public partial class CleanupPage : UserControl, IPage
                              "Yalnızca programların yeniden oluşturduğu önbellekler ve geçici dosyalar. Belgelerine asla dokunulmaz.");
         RescanButton.Content = Loc.T("Scan again", "Yeniden tara");
         LoadingText.Text = Loc.T("Measuring…", "Ölçülüyor…");
+        System.Windows.Automation.AutomationProperties.SetName(Groups, Header.Text);
         Build();
     }
 

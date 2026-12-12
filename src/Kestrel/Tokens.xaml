@@ -79,10 +79,38 @@
         <Setter Property="Padding" Value="12,5" />
     </Style>
 
-    <Style x:Key="NavItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+    <!-- List and navigation rows: subtle fill when selected, an amber pill on the left, and a
+         clearly visible keyboard focus ring (WCAG 2.4.7 / 2.4.11). -->
+    <ControlTemplate x:Key="RowTemplate" TargetType="ListBoxItem">
+        <Grid Background="Transparent">
+            <Border x:Name="Bg" CornerRadius="6" Background="Transparent" />
+            <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left" Margin="0,0,0,0"
+                    Background="{DynamicResource Accent}" Visibility="Collapsed" />
+            <Border x:Name="Focus" CornerRadius="6" BorderThickness="2" BorderBrush="Transparent" />
+            <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Focus" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="NavItem" TargetType="ListBoxItem">
         <Setter Property="MinHeight" Value="40" />
-        <Setter Property="Padding" Value="12,0" />
-        <Setter Property="Margin" Value="4,2" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Margin" Value="6,1" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template" Value="{StaticResource RowTemplate}" />
     </Style>
 
     <!-- Toggle switch (CheckBox), 40x20 track. Fluent's WPF theme has none. -->
@@ -126,11 +154,13 @@
     </Style>
 
     <!-- Dense list row: 44 px tall, subtle selection, keeps Fluent focus visuals. -->
-    <Style x:Key="ListRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-        <Setter Property="Padding" Value="10,2" />
+    <Style x:Key="ListRow" TargetType="ListBoxItem">
+        <Setter Property="Padding" Value="12,2" />
         <Setter Property="Margin" Value="2,1" />
-        <Setter Property="MinHeight" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template" Value="{StaticResource RowTemplate}" />
     </Style>
 
     <Style x:Key="PageHeader" TargetType="TextBlock" BasedOn="{StaticResource Display}">

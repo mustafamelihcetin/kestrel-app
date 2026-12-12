@@ -10,6 +10,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // QA hook: --theme light|dark forces a theme without touching Windows settings.
+        var theme = e.Args.SkipWhile(a => a != "--theme").Skip(1).FirstOrDefault();
+        if (theme is "light" or "dark") { ThemeMode = theme == "light" ? ThemeMode.Light : ThemeMode.Dark; _forcedLight = theme == "light"; }
         ApplyPalette();
         SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.Invoke(ApplyPalette);
 
@@ -25,7 +28,7 @@ public partial class App : Application
     public void ApplyPalette()
     {
         bool hc = SystemParameters.HighContrast;
-        bool light = IsLightTheme();
+        bool light = _forcedLight ?? IsLightTheme();
         Color accent = hc ? SystemColors.HighlightColor : light ? Color.FromRgb(0x9A, 0x5B, 0x0B) : Color.FromRgb(0xF2, 0xA9, 0x3B);
         Set("Accent", accent);
         Set("AccentSoft", Color.FromArgb(0x33, accent.R, accent.G, accent.B));
@@ -35,6 +38,8 @@ public partial class App : Application
         Set("Info", hc ? SystemColors.WindowTextColor : light ? Color.FromRgb(0x00, 0x5F, 0xB8) : Color.FromRgb(0x6E, 0xB6, 0xFF));
         Resources["OnAccent"] = new SolidColorBrush(hc ? SystemColors.HighlightTextColor : light ? Colors.White : Color.FromRgb(0x1A, 0x12, 0x05));
     }
+
+    bool? _forcedLight;
 
     void Set(string key, Color c) => Resources[key] = new SolidColorBrush(c);
 
