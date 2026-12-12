@@ -63,8 +63,31 @@ public partial class MainWindow : Window
             InputBindings.Add(new KeyBinding(cmd, Key.D1 + i, ModifierKeys.Control));
         }
 
+        ApplyTextScale();
         int start = _entries.FindIndex(e => e.Key == startPage);
         Nav.SelectedIndex = start >= 0 ? start : 0;
+    }
+
+    double _scale = 1;
+
+    /// <summary>Follows Windows' text size: the whole content scales, and the layout breakpoints
+    /// use the scaled width so a large text size gets the compact layout it needs.</summary>
+    public void ApplyTextScale()
+    {
+        _scale = TextScale.Factor;
+        if (Content is FrameworkElement root)
+            root.LayoutTransform = _scale > 1.001 ? new System.Windows.Media.ScaleTransform(_scale, _scale) : null;
+        _width = (WidthClass)(-1);
+        OnSizeChanged(this, null);
+    }
+
+    public void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Show();
+        Activate();
+        Topmost = true; Topmost = false;
+        Focus();
     }
 
     public void Navigate(string key)
@@ -82,10 +105,11 @@ public partial class MainWindow : Window
         if (entry.Page is IPage p) { p.SetLayout(_width); p.OnShown(); }
     }
 
-    void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    void OnSizeChanged(object sender, SizeChangedEventArgs? e)
     {
-        var w = ActualWidth >= 1280 ? WidthClass.Wide : ActualWidth >= 800 ? WidthClass.Medium : WidthClass.Narrow;
-        if (w == _width && e.PreviousSize.Width > 0) return;
+        double width = ActualWidth / _scale;
+        var w = width >= 1280 ? WidthClass.Wide : width >= 800 ? WidthClass.Medium : WidthClass.Narrow;
+        if (w == _width) return;
         _width = w;
         bool rail = w == WidthClass.Wide;
         RailColumn.Width = new GridLength(rail ? 220 : 56);

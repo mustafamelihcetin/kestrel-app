@@ -130,6 +130,18 @@ public static class TaskSource
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or FileNotFoundException or DirectoryNotFoundException) { /* already gone */ }
     }
 
+    public static string? ExecPath(string taskPath)
+    {
+        try
+        {
+            dynamic svc = Connect();
+            foreach (dynamic a in svc.GetFolder("\\").GetTask(taskPath).Definition.Actions)
+                if ((int)a.Type == ActionExec) return (string)a.Path;
+        }
+        catch { }
+        return null;
+    }
+
     public static bool Exists(string taskPath)
     {
         try { dynamic svc = Connect(); svc.GetFolder("\\").GetTask(taskPath); return true; }

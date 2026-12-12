@@ -14,6 +14,9 @@ public static class Automation
 
     public static bool IsOn(string task) => TaskSource.Exists("\\" + task);
 
+    /// <summary>The program a Kestrel task runs, or null when the task doesn't exist.</summary>
+    public static string? ExePath(string task) => TaskSource.ExecPath("\\" + task);
+
     public static void SetWeekly(bool on, string exe)
     {
         if (!on) { TaskSource.Delete("\\" + WeeklyTask); return; }

@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using Kestrel.Core;
@@ -7,21 +8,67 @@ namespace Kestrel;
 
 public partial class App : Application
 {
+    // One Kestrel per user: a second launch brings the first window forward instead.
+    static readonly string InstanceName = "Kestrel.SingleInstance." + Environment.UserName;
+    Mutex? _instance;
+    EventWaitHandle? _activate;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        DispatcherUnhandledException += (_, a) =>
+        {
+            ErrorLog.Write(a.Exception, "UI");
+            a.Handled = true;
+            MessageBox.Show(Loc.T($"Something went wrong, but nothing was changed.\n\n{a.Exception.Message}\n\nDetails were saved to {ErrorLog.Path}.",
+                                  $"Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi.\n\n{a.Exception.Message}\n\nAyrıntılar {ErrorLog.Path} dosyasına kaydedildi."),
+                "Kestrel", MessageBoxButton.OK, MessageBoxImage.Warning);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, a) => { if (a.ExceptionObject is Exception x) ErrorLog.Write(x, "AppDomain"); };
+        TaskScheduler.UnobservedTaskException += (_, a) => { ErrorLog.Write(a.Exception, "Task"); a.SetObserved(); };
+
         // QA hook: --theme light|dark forces a theme without touching Windows settings.
-        var theme = e.Args.SkipWhile(a => a != "--theme").Skip(1).FirstOrDefault();
+        var theme = Arg(e, "--theme");
         if (theme is "light" or "dark") { ThemeMode = theme == "light" ? ThemeMode.Light : ThemeMode.Dark; _forcedLight = theme == "light"; }
         ApplyPalette();
-        SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.Invoke(ApplyPalette);
+        SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.Invoke(() => { ApplyPalette(); MainWindow?.Dispatcher.Invoke(() => (MainWindow as MainWindow)?.ApplyTextScale()); });
 
-
+        // Headless runs from Kestrel's scheduled tasks don't take the single-instance lock.
         if (e.Args.Contains("--maintain")) { WatchCheck.Maintain(); Shutdown(); return; }
         if (e.Args.Contains("--check")) { ShutdownMode = ShutdownMode.OnExplicitShutdown; WatchCheck.Run(); return; }
 
-        var page = e.Args.SkipWhile(a => a != "--page").Skip(1).FirstOrDefault();
-        new MainWindow(page).Show();
+        _instance = new Mutex(true, InstanceName, out bool first);
+        _activate = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Activate");
+        // An elevated restart must not be blocked by the instance it replaces, which is closing.
+        if (!first && !Acquire(_instance, TimeSpan.FromSeconds(e.Args.Contains("--page") ? 5 : 0)))
+        {
+            _activate.Set();
+            Shutdown();
+            return;
+        }
+        new Thread(() =>
+        {
+            while (_activate.WaitOne())
+                Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.BringToFront());
+        }) { IsBackground = true }.Start();
+
+        Core.Care.SelfHeal.Run();
+        if (double.TryParse(Arg(e, "--textscale"), out var ts)) TextScale.Override = ts;
+        new MainWindow(Arg(e, "--page")).Show();
+    }
+
+    static bool Acquire(Mutex m, TimeSpan wait)
+    {
+        try { return m.WaitOne(wait); }
+        catch (AbandonedMutexException) { return true; } // the previous Kestrel was killed
+    }
+
+    static string? Arg(StartupEventArgs e, string name) => e.Args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { _instance?.ReleaseMutex(); } catch (ApplicationException) { }
+        base.OnExit(e);
     }
 
     /// <summary>Kestrel amber, tuned per theme so text on it and it on surfaces pass WCAG AA.</summary>
@@ -47,5 +94,22 @@ public partial class App : Application
     {
         using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
         return k?.GetValue("AppsUseLightTheme") is int v && v == 1;
+    }
+}
+
+/// <summary>Windows' "Text size" setting (Settings › Accessibility). WPF ignores it by default, so
+/// Kestrel scales its content to match (ISO 9241-171, WCAG 1.4.4).</summary>
+public static class TextScale
+{
+    public static double? Override { get; set; }
+
+    public static double Factor
+    {
+        get
+        {
+            if (Override is { } o) return Math.Clamp(o, 1, 2.25);
+            using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Accessibility");
+            return k?.GetValue("TextScaleFactor") is int v ? Math.Clamp(v / 100.0, 1, 2.25) : 1;
+        }
     }
 }
