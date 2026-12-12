@@ -4,6 +4,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Version>1.4.0</Version>
-    <Authors>mustafamelihcetin</Authors>
+    <Authors>Malthen</Authors>
+    <Company>Malthen</Company>
+    <Copyright>© Malthen</Copyright>
   </PropertyGroup>
 </Project>
