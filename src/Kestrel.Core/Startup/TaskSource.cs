@@ -27,11 +27,14 @@ public static class TaskSource
     static void Walk(dynamic folder, List<AutostartEntry> list)
     {
         dynamic tasks;
-        try { tasks = folder.GetTasks(1); } catch { return; } // 1 = include hidden
-        foreach (dynamic task in tasks)
+        int count;
+        try { tasks = folder.GetTasks(1); count = tasks.Count; } catch { return; } // 1 = include hidden
+        // Index access, one task at a time: a task deleted while we read must not end the scan.
+        for (int i = 1; i <= count; i++)
         {
             try
             {
+                dynamic task = tasks[i];
                 dynamic def = task.Definition;
                 string? when = null;
                 foreach (dynamic trig in def.Triggers)
@@ -69,9 +72,15 @@ public static class TaskSource
                     Data = { ["task"] = path, ["trigger"] = when },
                 });
             }
-            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException
+                                       or FileNotFoundException or DirectoryNotFoundException or IndexOutOfRangeException or ArgumentException) { }
         }
-        foreach (dynamic sub in folder.GetFolders(0)) Walk(sub, list);
+        dynamic folders;
+        try { folders = folder.GetFolders(0); } catch { return; }
+        foreach (dynamic sub in folders)
+        {
+            try { Walk(sub, list); } catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or FileNotFoundException) { }
+        }
     }
 
     /// <summary>The DLL behind a COM handler task, from HKCR\CLSID\{id}\InprocServer32.</summary>

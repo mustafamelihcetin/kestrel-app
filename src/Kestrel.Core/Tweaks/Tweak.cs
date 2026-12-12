@@ -43,11 +43,15 @@ public sealed class Tweak
     public void Apply(Journal j)
     {
         var group = Guid.NewGuid().ToString("N");
+        // Snapshot first: the access check below may create missing keys, and undo must remove them.
+        var before = Values.Select(v => RegistryUtil.Capture(v.Key, v.Name)).ToList();
         // Check write access to every key before changing any, so a refusal leaves nothing half-done.
-        foreach (var v in Values) using (RegistryUtil.Open(v.Key, write: true)) { }
-        foreach (var v in Values)
+        try { foreach (var v in Values) using (RegistryUtil.Open(v.Key, write: true)) { } }
+        catch { foreach (var d in before.Where(d => d["keyExisted"] == "False")) RegistryUtil.DeleteKeyIfEmpty(d["key"]!); throw; }
+        for (int i = 0; i < Values.Length; i++)
         {
-            var d = RegistryUtil.Capture(v.Key, v.Name);
+            var v = Values[i];
+            var d = before[i];
             d["target"] = Target;
             j.Add(new ChangeRecord { Title = Loc.T($"Turned on: {Name}", $"Açıldı: {Name}"), Kind = "regvalue", Group = group, Data = d });
             RegistryUtil.Set(v.Key, v.Name, v.Value, v.Kind);

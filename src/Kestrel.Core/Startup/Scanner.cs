@@ -22,8 +22,13 @@ public static class Scanner
         void Try(string what, Func<IEnumerable<AutostartEntry>> f)
         {
             try { all.AddRange(f()); }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.Runtime.InteropServices.COMException)
-            { skipped?.Add(what); }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.Runtime.InteropServices.COMException
+                                       or IOException or InvalidOperationException)
+            {
+                // One unreadable source never hides the others.
+                skipped?.Add(what);
+                ErrorLog.Write(ex, "Scan " + what);
+            }
         }
         Try("Run", ScanRunKeys);
         Try("Startup folders", ScanStartupFolders);

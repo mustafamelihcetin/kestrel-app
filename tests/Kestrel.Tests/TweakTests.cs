@@ -34,6 +34,20 @@ public class TweakTests : IDisposable
     }
 
     [Fact]
+    public void Undo_removes_keys_the_tweak_created()
+    {
+        var t = new Tweak
+        {
+            Id = "probe-new", Category = TweakCategory.Privacy, Name = "P", Description = "d",
+            Values = [new(Key + @"\New\Deep", "V", RegistryValueKind.DWord, 1)],
+        };
+        var j = new Journal(_journal);
+        t.Apply(j);
+        Undo.Group(t.AppliedGroup(j)!, j);
+        Assert.False(RegistryUtil.KeyExists(Key + @"\New\Deep"));
+    }
+
+    [Fact]
     public void Catalog_is_well_formed()
     {
         var all = Catalog.All();
