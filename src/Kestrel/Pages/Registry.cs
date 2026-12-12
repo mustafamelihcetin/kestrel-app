@@ -15,6 +15,8 @@ public static class Registry
         new("disk", "\uEDA2", Loc.T("Disk map", "Disk haritası"), () => new DiskPage()),
         new("apps", "\uE71D", Loc.T("Apps", "Uygulamalar"), () => new AppsPage()),
         new("registry", "\uE74C", Loc.T("Registry", "Kayıt defteri"), () => new RegistryPage()),
+        new("tweaks", "\uE713", Loc.T("Tweaks", "İnce ayarlar"), () => new TweaksPage()),
+        new("care", "\uE90F", Loc.T("Care", "Bakım"), () => new CarePage()),
         new("history", "\uE81C", Loc.T("History", "Geçmiş"), () => new HistoryPage()),
     ];
 }

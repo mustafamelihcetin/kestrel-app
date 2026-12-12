@@ -116,6 +116,13 @@ public static class TaskSource
         return "\\" + taskName;
     }
 
+    /// <summary>Registers (or replaces) a per-user task in the root folder from its XML.</summary>
+    public static void Register(string name, string xml)
+    {
+        dynamic svc = Connect();
+        svc.GetFolder("\\").RegisterTask(name, xml, 6, null, null, 3);
+    }
+
     public static void Delete(string taskPath)
     {
         dynamic svc = Connect();

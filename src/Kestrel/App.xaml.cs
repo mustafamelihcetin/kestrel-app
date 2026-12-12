@@ -14,6 +14,9 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.Invoke(ApplyPalette);
 
 
+        if (e.Args.Contains("--maintain")) { WatchCheck.Maintain(); Shutdown(); return; }
+        if (e.Args.Contains("--check")) { ShutdownMode = ShutdownMode.OnExplicitShutdown; WatchCheck.Run(); return; }
+
         var page = e.Args.SkipWhile(a => a != "--page").Skip(1).FirstOrDefault();
         new MainWindow(page).Show();
     }

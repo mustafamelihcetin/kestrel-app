@@ -1,0 +1,67 @@
+using Kestrel.Core;
+using Kestrel.Core.Care;
+using Kestrel.Core.History;
+using Kestrel.Core.Tweaks;
+using Microsoft.Win32;
+
+namespace Kestrel.Tests;
+
+public class TweakTests : IDisposable
+{
+    const string Key = @"HKCU\Software\KestrelTests\Tweak";
+    readonly string _journal = Path.Combine(Path.GetTempPath(), $"kestrel-j-{Guid.NewGuid():N}.json");
+
+    Tweak Probe() => new()
+    {
+        Id = "probe", Category = TweakCategory.Privacy, Name = "Probe", Description = "d",
+        Values = [new(Key, "A", RegistryValueKind.DWord, 0), new(Key, "B", RegistryValueKind.String, "x")],
+    };
+
+    [Fact]
+    public void Apply_then_undo_puts_back_exact_previous_state()
+    {
+        RegistryUtil.Set(Key, "A", 1, RegistryValueKind.DWord); // B does not exist
+        var j = new Journal(_journal);
+        var t = Probe();
+        Assert.False(t.IsApplied());
+        t.Apply(j);
+        Assert.True(t.IsApplied());
+        Undo.Group(t.AppliedGroup(j)!, j);
+        using var k = RegistryUtil.Open(Key)!;
+        Assert.Equal(1, k.GetValue("A"));
+        Assert.Null(k.GetValue("B"));
+        Assert.Null(t.AppliedGroup(j));
+    }
+
+    [Fact]
+    public void Catalog_is_well_formed()
+    {
+        var all = Catalog.All();
+        Assert.Equal(all.Count, all.Select(t => t.Id).Distinct().Count());
+        foreach (var t in all)
+        {
+            Assert.NotEmpty(t.Values);
+            Assert.False(string.IsNullOrWhiteSpace(t.Description));
+            Assert.Equal(t.NeedsAdmin, t.Values.Any(v => v.Key.StartsWith("HKLM")));
+        }
+    }
+
+    [Fact]
+    public void Catalog_reads_without_throwing() { foreach (var t in Catalog.All()) _ = t.IsApplied(); }
+
+    [Fact]
+    public void Scheduled_tasks_round_trip()
+    {
+        var exe = @"C:\Windows\System32\notepad.exe";
+        Automation.SetWatch(true, exe);
+        try { Assert.True(Automation.IsOn(Automation.WatchTask)); }
+        finally { Automation.SetWatch(false, exe); }
+        Assert.False(Automation.IsOn(Automation.WatchTask));
+    }
+
+    public void Dispose()
+    {
+        Registry.CurrentUser.DeleteSubKeyTree(@"Software\KestrelTests\Tweak", false);
+        File.Delete(_journal);
+    }
+}

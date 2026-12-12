@@ -136,7 +136,7 @@ public class JournalTests
 /// <summary>Round-trips real values under HKCU\Software\KestrelTests, then removes the key.</summary>
 public class RegistryRestoreTests : IDisposable
 {
-    const string Key = @"HKCU\Software\KestrelTests";
+    const string Key = @"HKCU\Software\KestrelTests\Restore";
 
     [Theory]
     [InlineData(RegistryValueKind.DWord)]
@@ -174,7 +174,7 @@ public class RegistryRestoreTests : IDisposable
         Assert.False(RegistryUtil.KeyExists(sub));
     }
 
-    public void Dispose() => Registry.CurrentUser.DeleteSubKeyTree(@"Software\KestrelTests", false);
+    public void Dispose() => Registry.CurrentUser.DeleteSubKeyTree(@"Software\KestrelTests\Restore", false);
 }
 
 public class ScanSmokeTests

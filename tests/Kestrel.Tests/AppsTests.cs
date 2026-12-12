@@ -84,7 +84,7 @@ public class RegistryCareTests : IDisposable
 
     public void Dispose()
     {
-        Registry.CurrentUser.DeleteSubKeyTree(@"Software\KestrelTests", false);
+        Registry.CurrentUser.DeleteSubKeyTree(@"Software\KestrelTests\Orphan", false);
         File.Delete(_journal);
     }
 }

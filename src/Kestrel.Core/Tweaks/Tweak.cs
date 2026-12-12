@@ -1,0 +1,59 @@
+using Kestrel.Core.History;
+using Microsoft.Win32;
+
+namespace Kestrel.Core.Tweaks;
+
+public enum TweakCategory { Privacy, Explorer, Performance, Gaming, Updates }
+
+/// <summary>Recommended: safe for nearly everyone. Optional: taste. Advanced: know why you want it.</summary>
+public enum Risk { Recommended, Optional, Advanced }
+
+public sealed record RegValue(string Key, string Name, RegistryValueKind Kind, object Value);
+
+/// <summary>A setting as a set of registry values. Like privacy.sexy's apply/revert pairs, but the
+/// revert is exact: Kestrel restores whatever was there before, including "nothing".</summary>
+public sealed class Tweak
+{
+    public required string Id { get; init; }
+    public required TweakCategory Category { get; init; }
+    public required string Name { get; init; }
+    public required string Description { get; init; }
+    public Risk Risk { get; init; } = Risk.Optional;
+    public bool NeedsAdmin { get; init; }
+    public bool RestartExplorer { get; init; }
+    public bool SignOut { get; init; }
+    public required RegValue[] Values { get; init; }
+
+    public bool IsApplied()
+    {
+        foreach (var v in Values)
+        {
+            using var k = RegistryUtil.Open(v.Key);
+            var cur = k?.GetValue(v.Name);
+            if (cur is null || !Same(cur, v.Value)) return false;
+        }
+        return true;
+    }
+
+    static bool Same(object a, object b) =>
+        a is int ai && b is int bi ? ai == bi : string.Equals(Convert.ToString(a), Convert.ToString(b), StringComparison.OrdinalIgnoreCase);
+
+    public string Target => "tweak|" + Id;
+
+    public void Apply(Journal j)
+    {
+        var group = Guid.NewGuid().ToString("N");
+        // Check write access to every key before changing any, so a refusal leaves nothing half-done.
+        foreach (var v in Values) using (RegistryUtil.Open(v.Key, write: true)) { }
+        foreach (var v in Values)
+        {
+            var d = RegistryUtil.Capture(v.Key, v.Name);
+            d["target"] = Target;
+            j.Add(new ChangeRecord { Title = Loc.T($"Turned on: {Name}", $"Açıldı: {Name}"), Kind = "regvalue", Group = group, Data = d });
+            RegistryUtil.Set(v.Key, v.Name, v.Value, v.Kind);
+        }
+    }
+
+    /// <summary>The group of the change that applied this tweak, if Kestrel made it.</summary>
+    public string? AppliedGroup(Journal j) => j.LatestFor(Target)?.Group;
+}

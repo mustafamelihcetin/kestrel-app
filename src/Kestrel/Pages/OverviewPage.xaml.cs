@@ -68,6 +68,8 @@ public partial class OverviewPage : UserControl, IPage
             var boot = await bootTask;
             var (free, size) = SystemState.SystemDrive();
             long reclaim = await Task.Run(() => Core.Cleanup.CleanupScanner.QuickEstimate());
+            QuickButton.Content = Loc.T($"Quick clean ({Format.Bytes(reclaim)})", $"Hızlı temizlik ({Format.Bytes(reclaim)})");
+            QuickButton.IsEnabled = reclaim > 0;
 
             int appsOn = SystemState.AppsOn(startup);
             int leftovers = startup.Count(e => e.Trust == TrustClass.Missing && e.State == EntryState.Enabled && e.Source is SourceKind.RunKey or SourceKind.StartupFolder or SourceKind.ScheduledTask);
@@ -141,6 +143,18 @@ public partial class OverviewPage : UserControl, IPage
 
     void OnTidy(object sender, RoutedEventArgs e) => Go(TidyButton.Tag as string ?? "startup");
     void OnRecheck(object sender, RoutedEventArgs e) => _ = Load(true);
+
+    async void OnQuick(object sender, RoutedEventArgs e)
+    {
+        QuickButton.IsEnabled = false;
+        Loading.Visibility = Visibility.Visible;
+        LoadingText.Text = Loc.T("Cleaning temporary files and caches…", "Geçici dosyalar ve önbellekler temizleniyor…");
+        var r = await Task.Run(() => Core.Care.Maintenance.Run(Core.History.Journal.Shared, Loc.T("Quick clean", "Hızlı temizlik")));
+        LoadingText.Text = Loc.T("Checking your PC…", "Bilgisayarın kontrol ediliyor…");
+        await Load(true);
+        Banner.Show(BannerKind.Success, Loc.T($"Freed {Format.Bytes(r.FreedBytes)}.", $"{Format.Bytes(r.FreedBytes)} yer açıldı.")
+            + (r.Skipped > 0 ? Loc.T($" {r.Skipped} files in use were left alone.", $" Kullanımdaki {r.Skipped} dosya bırakıldı.") : ""));
+    }
     void OnTodo(object sender, RoutedEventArgs e) { if (sender is Button { Tag: TodoVm t }) t.Action?.Invoke(); }
     void OnNew(object sender, RoutedEventArgs e) => Go("startup");
 }
