@@ -72,8 +72,8 @@
                                             <TextBlock Text="{Binding StateText}" FontSize="12" Margin="4,0,0,0" />
                                         </StackPanel>
                                     </Border>
-                                    <CheckBox Grid.Column="3" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsOn, Mode=OneWay}"
-                                              IsEnabled="{Binding CanToggle}" Click="OnToggle" Tag="{Binding}"
+                                    <c:Switch Grid.Column="3" IsChecked="{Binding IsOn, Mode=OneWay}"
+                                              IsEnabled="{Binding CanToggle}" ToggleRequested="OnToggle" Tag="{Binding}"
                                               AutomationProperties.Name="{Binding ToggleName}" Width="46" />
                                 </Grid>
                             </DataTemplate>

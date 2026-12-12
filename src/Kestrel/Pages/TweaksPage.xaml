@@ -45,8 +45,8 @@
                                                         <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" />
                                                         <TextBlock Text="{Binding Notes}" Style="{StaticResource Caption}" Margin="0,3,0,0" Visibility="{Binding NotesVisibility}" />
                                                     </StackPanel>
-                                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanChange}"
-                                                              Click="OnToggle" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" VerticalAlignment="Center" Width="46" />
+                                                    <c:Switch Grid.Column="1" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanChange}"
+                                                              ToggleRequested="OnToggle" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" VerticalAlignment="Center" Width="46" />
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>

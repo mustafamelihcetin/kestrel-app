@@ -58,6 +58,22 @@ public sealed class Tweak
         }
     }
 
+    /// <summary>Turns it off when Kestrel didn't turn it on: removes the values so Windows uses its
+    /// own default. Journaled, so it can be undone like anything else.</summary>
+    public void ResetToDefault(Journal j)
+    {
+        var group = Guid.NewGuid().ToString("N");
+        foreach (var v in Values) using (RegistryUtil.Open(v.Key, write: true)) { }
+        foreach (var v in Values)
+        {
+            var d = RegistryUtil.Capture(v.Key, v.Name);
+            d["target"] = Target + "|reset";
+            j.Add(new ChangeRecord { Title = Loc.T($"Back to Windows default: {Name}", $"Windows varsayılanına döndü: {Name}"), Kind = "regvalue", Group = group, Data = d });
+            using var k = RegistryUtil.Open(v.Key, write: true);
+            k?.DeleteValue(v.Name, false);
+        }
+    }
+
     /// <summary>The group of the change that applied this tweak, if Kestrel made it.</summary>
     public string? AppliedGroup(Journal j) => j.LatestFor(Target)?.Group;
 }

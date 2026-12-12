@@ -13,7 +13,7 @@
                 <StackPanel>
                     <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="18,12">
                         <DockPanel>
-                            <CheckBox x:Name="WeeklyToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" Click="OnWeekly" Width="46" VerticalAlignment="Center" />
+                            <c:Switch x:Name="WeeklyToggle" DockPanel.Dock="Right" ToggleRequested="OnWeekly" Width="46" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock x:Name="WeeklyTitle" FontWeight="SemiBold" />
                                 <TextBlock x:Name="WeeklyText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" />
@@ -22,7 +22,7 @@
                     </Border>
                     <Border Padding="18,12">
                         <DockPanel>
-                            <CheckBox x:Name="WatchToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" Click="OnWatch" Width="46" VerticalAlignment="Center" />
+                            <c:Switch x:Name="WatchToggle" DockPanel.Dock="Right" ToggleRequested="OnWatch" Width="46" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock x:Name="WatchTitle" FontWeight="SemiBold" />
                                 <TextBlock x:Name="WatchText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" />

@@ -100,12 +100,13 @@ public partial class CarePage : UserControl, IPage
     void OnWatch(object sender, RoutedEventArgs e) => SetAuto(WatchToggle, on => Automation.SetWatch(on, Environment.ProcessPath!),
         Loc.T("Startup watch", "Başlangıç bekçisi"));
 
-    void SetAuto(CheckBox box, Action<bool> set, string what)
+    void SetAuto(Kestrel.Controls.Switch box, Action<bool> set, string what)
     {
-        bool on = box.IsChecked == true;
+        bool on = box.IsChecked != true; // the switch asks; it flips only if this succeeds
         try
         {
             set(on);
+            box.IsChecked = on;
             Journal.Shared.Add(new ChangeRecord { Title = on ? Loc.T($"{what} turned on", $"{what} açıldı") : Loc.T($"{what} turned off", $"{what} kapatıldı"), Kind = "automation", CanUndo = false });
             Banner.Show(BannerKind.Success, on ? Loc.T($"{what} is on. You'll find it in Task Scheduler as “{(box == WeeklyToggle ? Automation.WeeklyTask : Automation.WatchTask)}”.",
                                                        $"{what} açık. Görev Zamanlayıcı'da “{(box == WeeklyToggle ? Automation.WeeklyTask : Automation.WatchTask)}” olarak görünür.")
@@ -113,7 +114,6 @@ public partial class CarePage : UserControl, IPage
         }
         catch (Exception ex)
         {
-            box.IsChecked = !on;
             Banner.Show(BannerKind.Critical, ex.Message);
         }
     }

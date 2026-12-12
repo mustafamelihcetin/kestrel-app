@@ -70,9 +70,7 @@ public partial class TweaksPage : UserControl, IPage
 
     void OnToggle(object sender, RoutedEventArgs e)
     {
-        if (sender is not CheckBox { Tag: TweakVm v } cb) return;
-        // Keep the one-way binding: SetCurrentValue, never a local value (that would detach it).
-        cb.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, v.IsOn);
+        if (sender is not Kestrel.Controls.Switch { Tag: TweakVm v }) return;
         try
         {
             if (!v.IsOn)
@@ -83,12 +81,16 @@ public partial class TweaksPage : UserControl, IPage
             else if (v.T.AppliedGroup(Journal.Shared) is { } g)
             {
                 Undo.Group(g, Journal.Shared);
-                After(v, Loc.T($"Put back: {v.Name}", $"Eski hâline döndü: {v.Name}"));
+                // If it was already set that way before Kestrel touched it, "put back" changes
+                // nothing; the user asked for off, so go to the Windows default.
+                if (v.T.IsApplied()) v.T.ResetToDefault(Journal.Shared);
+                After(v, Loc.T($"Turned off: {v.Name}", $"Kapatıldı: {v.Name}"));
             }
             else
             {
-                Banner.Show(BannerKind.Info, Loc.T("This was set outside Kestrel, so Kestrel doesn't know what it was before and leaves it alone.",
-                                                   "Bu ayar Kestrel dışında yapılmış; Kestrel önceki değerini bilmediği için dokunmuyor."));
+                // Set outside Kestrel: go back to Windows' own default (undoable from History).
+                v.T.ResetToDefault(Journal.Shared);
+                After(v, Loc.T($"Back to the Windows default: {v.Name}", $"Windows varsayılanına döndü: {v.Name}"));
             }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)

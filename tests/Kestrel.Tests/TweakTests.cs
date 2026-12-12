@@ -48,6 +48,21 @@ public class TweakTests : IDisposable
     }
 
     [Fact]
+    public void A_tweak_set_outside_Kestrel_can_be_reset_and_undone()
+    {
+        RegistryUtil.Set(Key, "A", 0, RegistryValueKind.DWord);
+        RegistryUtil.Set(Key, "B", "x", RegistryValueKind.String);
+        var j = new Journal(_journal);
+        var t = Probe();
+        Assert.True(t.IsApplied());
+        Assert.Null(t.AppliedGroup(j));
+        t.ResetToDefault(j);
+        Assert.False(t.IsApplied());
+        Undo.Group(j.Records[0].Group!, j);
+        Assert.True(t.IsApplied());
+    }
+
+    [Fact]
     public void Catalog_is_well_formed()
     {
         var all = Catalog.All();
