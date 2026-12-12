@@ -12,6 +12,12 @@
         <StackPanel>
             <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
             <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
+            <Border CornerRadius="8" Padding="14,10" Margin="0,14,0,0" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                <DockPanel>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE72E;" Foreground="{DynamicResource Success}" Margin="0,1,10,0" VerticalAlignment="Top" />
+                    <TextBlock x:Name="Promise" Style="{StaticResource Body}" />
+                </DockPanel>
+            </Border>
         </StackPanel>
         <c:Banner x:Name="Banner" Grid.Row="1" Margin="0,16,0,0" />
 
@@ -33,11 +39,16 @@
                                                     </Grid.ColumnDefinitions>
                                                     <CheckBox IsChecked="{Binding Selected}" IsEnabled="{Binding Available}" Padding="8,0,0,0"
                                                               AutomationProperties.Name="{Binding AccessibleName}" VerticalContentAlignment="Top" MinHeight="40">
-                                                        <StackPanel Margin="0,0,0,6">
-                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <StackPanel Margin="0,0,0,8">
+                                                            <WrapPanel>
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                                <Border Style="{StaticResource Badge}" Visibility="{Binding BadgeVisibility}">
+                                                                    <TextBlock Text="{Binding BadgeText}" FontSize="11" Foreground="{Binding BadgeBrush}" />
+                                                                </Border>
+                                                            </WrapPanel>
                                                             <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" FontSize="13" />
-                                                            <TextBlock Text="{Binding Caution}" Style="{StaticResource Caption}" FontSize="13" Foreground="{DynamicResource Caution}"
-                                                                       Visibility="{Binding CautionVisibility}" />
+                                                            <TextBlock Text="{Binding AdviceText}" Style="{StaticResource Caption}" FontSize="13" Margin="0,2,0,0"
+                                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                                         </StackPanel>
                                                     </CheckBox>
                                                     <TextBlock Grid.Column="1" Text="{Binding SizeText}" VerticalAlignment="Top" Margin="16,2,8,0" MinWidth="72" TextAlignment="Right"

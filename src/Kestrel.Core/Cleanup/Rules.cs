@@ -62,8 +62,7 @@ public static class Rules
         {
             Id = "minidumps", Category = CleanCategory.Windows, DefaultOn = false, NeedsAdmin = true,
             Name = Loc.T("Blue-screen dumps", "Mavi ekran dökümleri"),
-            Description = Loc.T("Needed to find out why Windows crashed. Keep them while you are still investigating.", "Windows'un neden çöktüğünü bulmak için gerekir. Araştırma sürerken sakla."),
-            Caution = Loc.T("Crashlens and WinDbg read these files.", "Crashlens ve WinDbg bu dosyaları okur."),
+            Description = Loc.T("Written when Windows stops with a blue screen.", "Windows mavi ekranla durduğunda yazılır."),
             Roots = () => [Path.Combine(Win, "Minidump")],
         },
         new()
@@ -78,22 +77,20 @@ public static class Rules
             Id = "wu-download", Category = CleanCategory.Windows, DefaultOn = false, NeedsAdmin = true, MinAgeHours = 72,
             Name = Loc.T("Downloaded Windows updates", "İndirilmiş Windows güncellemeleri"),
             Description = Loc.T("Installed updates' download files. Clean after updates have finished.", "Kurulmuş güncellemelerin indirme dosyaları. Güncellemeler bitince temizle."),
-            Caution = Loc.T("Don't clean while Windows Update is installing.", "Windows Update kurulum yaparken temizleme."),
             Roots = () => [Path.Combine(Win, @"SoftwareDistribution\Download")],
         },
         new()
         {
             Id = "thumbs", Category = CleanCategory.Windows, DefaultOn = false, Recursive = false, FilePattern = "thumbcache_*.db",
             Name = Loc.T("Thumbnail cache", "Küçük resim önbelleği"),
-            Description = Loc.T("Explorer rebuilds thumbnails as you browse; folders may feel slower for a while.", "Explorer küçük resimleri gezdikçe yeniden oluşturur; klasörler bir süre yavaş gelebilir."),
+            Description = Loc.T("Small previews of your pictures and videos in File Explorer.", "Dosya Gezgini'ndeki resim ve videolarının küçük önizlemeleri."),
             Roots = () => [Path.Combine(Local, @"Microsoft\Windows\Explorer")],
         },
         new()
         {
             Id = "shaders", Category = CleanCategory.Apps, DefaultOn = false,
-            Caution = Loc.T("Games may stutter for a while as shaders are rebuilt.", "Gölgelendiriciler yeniden oluşturulurken oyunlar bir süre takılabilir."),
             Name = Loc.T("Graphics shader caches", "Grafik gölgelendirici önbellekleri"),
-            Description = Loc.T("DirectX, NVIDIA and AMD shader caches. Games rebuild them on first launch.", "DirectX, NVIDIA ve AMD gölgelendirici önbellekleri. Oyunlar ilk açılışta yeniden oluşturur."),
+            Description = Loc.T("Prepared graphics code from DirectX, NVIDIA and AMD.", "DirectX, NVIDIA ve AMD'nin hazırladığı grafik kodları."),
             Roots = () => new[] { "D3DSCache", @"NVIDIA\DXCache", @"NVIDIA\GLCache", @"AMD\DxCache", @"AMD\DxcCache", @"AMD\VkCache" }
                 .Select(p => Path.Combine(Local, p)).Where(Directory.Exists),
         },
@@ -102,7 +99,6 @@ public static class Rules
             Id = "chromium", Category = CleanCategory.Browsers, DefaultOn = true,
             Name = Loc.T("Chrome, Edge and Brave caches", "Chrome, Edge ve Brave önbellekleri"),
             Description = Loc.T("Saved copies of web pages. Logins, history and bookmarks are not touched.", "Web sayfalarının kayıtlı kopyaları. Oturumlar, geçmiş ve yer imlerine dokunulmaz."),
-            Caution = Loc.T("Files a running browser is using are skipped.", "Açık tarayıcının kullandığı dosyalar atlanır."),
             Roots = () => new[] { @"Google\Chrome\User Data", @"Microsoft\Edge\User Data", @"BraveSoftware\Brave-Browser\User Data", @"Vivaldi\User Data" }
                 .SelectMany(p => Chromium(Path.Combine(Local, p))),
         },
@@ -141,7 +137,7 @@ public static class Rules
         {
             Id = "recycle", Category = CleanCategory.Windows, DefaultOn = false, IsRecycleBin = true,
             Name = Loc.T("Recycle Bin", "Geri Dönüşüm Kutusu"),
-            Description = Loc.T("Files you deleted. Emptying it is permanent.", "Sildiğin dosyalar. Boşaltmak kalıcıdır."),
+            Description = Loc.T("Files you deleted.", "Sildiğin dosyalar."),
             Roots = () => [],
         },
     ];

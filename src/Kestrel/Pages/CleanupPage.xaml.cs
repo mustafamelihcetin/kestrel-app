@@ -13,21 +13,39 @@ public sealed class TargetVm(CleanTarget t) : INotifyPropertyChanged
 {
     public CleanTarget Target { get; } = t;
     public string Name => Target.Name;
-    public string Description => Target.Description + (NeedsElevation ? Loc.T(" Needs admin.", " Yönetici gerekir.") : "");
-    public string Caution => Target.Caution ?? "";
-    public Visibility CautionVisibility => Target.Caution is null ? Visibility.Collapsed : Visibility.Visible;
+    public string Description => Target.Description;
+    public CleanAdvice? Advice { get; set; }
+    public string AdviceText => NeedsElevation ? Loc.T("Kestrel needs to run as admin to look here.", "Buraya bakmak için Kestrel'in yönetici olarak çalışması gerekiyor.")
+                                               : Advice?.Text ?? "";
+    public string BadgeText => NeedsElevation ? Loc.T("Admin", "Yönetici") : Advice is null ? "" : CleanupAdvice.Label(Advice.Level);
+    public System.Windows.Media.Brush? BadgeBrush => Application.Current.TryFindResource(NeedsElevation ? "TextFillColorSecondaryBrush" : Advice?.Level switch
+    {
+        AdviceLevel.Safe => "Success",
+        AdviceLevel.Mild => "Info",
+        AdviceLevel.Permanent => "Caution",
+        _ => "TextFillColorSecondaryBrush",
+    }) as System.Windows.Media.Brush;
+    public Visibility BadgeVisibility => Scanned ? Visibility.Visible : Visibility.Collapsed;
     public bool NeedsElevation => Target.NeedsAdmin && !Elevation.IsAdmin;
     public long Bytes { get; set; }
     public bool Scanned { get; set; }
     public bool Available => Scanned && Bytes > 0 && !NeedsElevation;
     public string SizeText => !Scanned ? "…" : NeedsElevation ? "—" : Bytes == 0 ? Loc.T("Empty", "Boş") : Format.Bytes(Bytes);
-    public string AccessibleName => $"{Name}, {SizeText}";
+    public string AccessibleName => $"{Name}, {SizeText}, {BadgeText}. {AdviceText}";
 
-    bool _selected = t.DefaultOn;
+    bool _selected;
     public bool Selected { get => _selected && Available; set { _selected = value; Changed(); SelectionChanged?.Invoke(); } }
+
+    /// <summary>After a scan: tick what the advice recommends, unless the user already chose.</summary>
+    public void SetAdvice(CleanAdvice a, bool userTouched)
+    {
+        Advice = a;
+        if (!userTouched) _selected = a.Preselect;
+    }
     public event Action? SelectionChanged;
 
-    public void Refresh() { foreach (var p in new[] { nameof(Bytes), nameof(Available), nameof(SizeText), nameof(Selected), nameof(AccessibleName) }) Changed(p); }
+    public void Refresh() { foreach (var p in new[] { nameof(Bytes), nameof(Available), nameof(SizeText), nameof(Selected), nameof(AccessibleName),
+        nameof(AdviceText), nameof(BadgeText), nameof(BadgeBrush), nameof(BadgeVisibility) }) Changed(p); }
     public event PropertyChangedEventHandler? PropertyChanged;
     void Changed([CallerMemberName] string? n = null) => PropertyChanged?.Invoke(this, new(n));
 }
@@ -37,6 +55,7 @@ public sealed record GroupVm(string Name, List<TargetVm> Items);
 public partial class CleanupPage : UserControl, IPage
 {
     List<TargetVm> _items = [];
+    readonly HashSet<string> _touched = [];
     bool _busy, _loaded;
     CancellationTokenSource? _cts;
 
@@ -44,8 +63,10 @@ public partial class CleanupPage : UserControl, IPage
     {
         InitializeComponent();
         Header.Text = Loc.T("Cleanup", "Temizlik");
-        Summary.Text = Loc.T("Only caches and temporary files that programs rebuild. Your documents are never touched.",
-                             "Yalnızca programların yeniden oluşturduğu önbellekler ve geçici dosyalar. Belgelerine asla dokunulmaz.");
+        Summary.Text = Loc.T("Only caches and temporary files that programs rebuild. Kestrel ticks what is worth cleaning on this PC.",
+                             "Yalnızca programların yeniden oluşturduğu önbellekler ve geçici dosyalar. Kestrel bu bilgisayarda temizlemeye değenleri işaretler.");
+        Promise.Text = Loc.T("Your Downloads, Documents, Desktop, Pictures and other files are never touched. Files a program is using are skipped.",
+                             "İndirilenler, Belgeler, Masaüstü, Resimler ve diğer dosyalarına asla dokunulmaz. Bir programın kullandığı dosyalar atlanır.");
         RescanButton.Content = Loc.T("Scan again", "Yeniden tara");
         LoadingText.Text = Loc.T("Measuring…", "Ölçülüyor…");
         System.Windows.Automation.AutomationProperties.SetName(Groups, Header.Text);
@@ -55,7 +76,7 @@ public partial class CleanupPage : UserControl, IPage
     void Build()
     {
         _items = Rules.All().Select(t => new TargetVm(t)).ToList();
-        foreach (var i in _items) i.SelectionChanged += UpdateTotal;
+        foreach (var i in _items) i.SelectionChanged += () => { _touched.Add(i.Target.Id); UpdateTotal(); };
         Groups.ItemsSource = _items.GroupBy(i => i.Target.Category).Select(g => new GroupVm(g.Key switch
         {
             CleanCategory.Windows => "Windows",
@@ -78,7 +99,12 @@ public partial class CleanupPage : UserControl, IPage
         await Task.WhenAll(_items.Select(i => Task.Run(() =>
         {
             var s = CleanupScanner.Scan(i.Target, _cts.Token);
-            Dispatcher.Invoke(() => { i.Bytes = s.Bytes; i.Scanned = true; i.Refresh(); UpdateTotal(); });
+            Dispatcher.Invoke(() =>
+            {
+                i.Bytes = s.Bytes; i.Scanned = true;
+                i.SetAdvice(CleanupAdvice.For(i.Target, s.Bytes), _touched.Contains(i.Target.Id));
+                i.Refresh(); UpdateTotal();
+            });
         })));
         Loading.Visibility = Visibility.Collapsed;
         _busy = false; RescanButton.IsEnabled = true;

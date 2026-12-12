@@ -111,6 +111,47 @@ public class CleanupTests : IDisposable
     }
 
     [Fact]
+    public void Never_touches_downloads_pictures_videos_or_music()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string[] personal =
+        [
+            Path.Combine(home, "Downloads"),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+            Path.Combine(home, "OneDrive"),
+        ];
+        foreach (var r in Rules.All())
+            foreach (var root in r.Roots())
+                foreach (var p in personal.Where(p => p.Length > 3))
+                {
+                    Assert.False(root.StartsWith(p, StringComparison.OrdinalIgnoreCase), $"{r.Id} -> {root}");
+                    Assert.False(p.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase), $"{r.Id} contains {p}");
+                }
+    }
+
+    [Fact]
+    public void Advice_depends_on_what_was_found()
+    {
+        CleanTarget T(string id) => Rules.All().Single(r => r.Id == id);
+        var small = CleanupAdvice.For(T("minidumps"), 7L << 20);
+        Assert.Equal(AdviceLevel.Skip, small.Level);
+        Assert.False(small.Preselect);
+        Assert.Equal(AdviceLevel.Mild, CleanupAdvice.For(T("minidumps"), 4L << 30).Level);
+        Assert.Equal(AdviceLevel.Skip, CleanupAdvice.For(T("shaders"), 300L << 20).Level);
+        Assert.Equal(AdviceLevel.Mild, CleanupAdvice.For(T("shaders"), 30L << 30).Level);
+        Assert.False(CleanupAdvice.For(T("shaders"), 30L << 30).Preselect);
+        Assert.Equal(AdviceLevel.Permanent, CleanupAdvice.For(T("recycle"), 1L << 30).Level);
+        Assert.False(CleanupAdvice.For(T("recycle"), 1L << 30).Preselect);
+        Assert.True(CleanupAdvice.For(T("user-temp"), 5L << 30).Preselect);
+        Assert.False(CleanupAdvice.For(T("user-temp"), 1L << 20).Preselect); // too small to matter
+        Assert.Equal(AdviceLevel.Skip, CleanupAdvice.For(T("user-temp"), 0).Level);
+    }
+
+    [Fact]
     public void Disk_map_sums_children()
     {
         Make(@"big\a.bin", 1000);

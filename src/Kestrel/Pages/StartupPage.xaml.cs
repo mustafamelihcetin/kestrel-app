@@ -238,7 +238,8 @@ public partial class StartupPage : UserControl, IPage
     void OnToggle(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox { Tag: EntryVm v } cb) return;
-        cb.IsChecked = v.IsOn; // the binding is one-way; the state changes only if the action succeeds
+        // Keep the one-way binding: SetCurrentValue, never a local value (that would detach it).
+        cb.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, v.IsOn);
         List.SelectedItem = v;
         Apply(v, v.IsOn ? StartupActions.Disable : StartupActions.Enable);
     }

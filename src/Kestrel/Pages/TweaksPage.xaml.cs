@@ -71,7 +71,8 @@ public partial class TweaksPage : UserControl, IPage
     void OnToggle(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox { Tag: TweakVm v } cb) return;
-        cb.IsChecked = v.IsOn;
+        // Keep the one-way binding: SetCurrentValue, never a local value (that would detach it).
+        cb.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, v.IsOn);
         try
         {
             if (!v.IsOn)
