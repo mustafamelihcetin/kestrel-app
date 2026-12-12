@@ -50,13 +50,18 @@ public sealed class EntryVm(AutostartEntry e) : INotifyPropertyChanged
 public partial class StartupPage : UserControl, IPage
 {
     List<EntryVm> _all = [];
-    bool _loaded, _scanning;
+    bool _loaded, _scanning, _loadedOnce;
 
     record Fact(string Label, string Value);
+
+    public static StartupPage? Current { get; private set; }
+
+    public void ShowNeedsALook() { ShowFilter.SelectedIndex = 3; SourceFilter.SelectedIndex = 0; }
 
     public StartupPage()
     {
         InitializeComponent();
+        Current = this;
         Header.Text = Loc.T("Startup", "Başlangıç");
         RefreshLabel.Text = Loc.T("Rescan", "Yeniden tara");
         LoadingText.Text = Loc.T("Looking in every place Windows starts things from…", "Windows'un bir şey başlattığı her yere bakılıyor…");
@@ -115,14 +120,10 @@ public partial class StartupPage : UserControl, IPage
         var keep = (List.SelectedItem as EntryVm)?.Entry.Id;
         Loading.Visibility = Visibility.Visible; Empty.Visibility = Visibility.Collapsed;
         RefreshButton.IsEnabled = false;
-        var skipped = new List<string>();
-        var sw = Stopwatch.StartNew();
-        var entries = await Task.Run(() =>
-        {
-            var list = Scanner.ScanAll(skipped);
-            Watch.Record(list);
-            return list.Select(e => new EntryVm(e) { Icon = FileIcons.For(e.ImagePath) }).ToList();
-        });
+        var raw = await SystemState.Startup(refresh: _loadedOnce);
+        _loadedOnce = true;
+        var skipped = SystemState.SkippedLocations.ToList();
+        var entries = await Task.Run(() => raw.Select(e => new EntryVm(e) { Icon = FileIcons.For(e.ImagePath) }).ToList());
         _all = entries
             .OrderBy(v => v.Entry.Trust == TrustClass.Windows)
             .ThenBy(v => v.Entry.Source)
@@ -137,10 +138,10 @@ public partial class StartupPage : UserControl, IPage
             Banner.Show(BannerKind.Info, Loc.T($"Some places need admin rights to read: {string.Join(", ", skipped)}.",
                 $"Bazı yerleri okumak için yönetici izni gerekiyor: {string.Join(", ", skipped)}."),
                 Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
-        UpdateSummary(sw.Elapsed);
+        UpdateSummary();
     }
 
-    void UpdateSummary(TimeSpan? took = null)
+    void UpdateSummary()
     {
         var notWindows = _all.Where(v => v.Entry.Trust != TrustClass.Windows).ToList();
         int on = notWindows.Count(v => v.Entry.State == EntryState.Enabled);

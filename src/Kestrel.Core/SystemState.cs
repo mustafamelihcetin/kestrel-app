@@ -1,0 +1,49 @@
+using Kestrel.Core.Boot;
+using Kestrel.Core.Startup;
+
+namespace Kestrel.Core;
+
+/// <summary>Scans shared by pages, so Overview and Startup don't each scan the PC.</summary>
+public static class SystemState
+{
+    static Task<List<AutostartEntry>>? _startup;
+    static Task<BootReport>? _boot;
+    public static List<string> SkippedLocations { get; } = [];
+
+    public static Task<List<AutostartEntry>> Startup(bool refresh = false)
+    {
+        if (refresh || _startup is null || _startup.IsFaulted)
+            _startup = Task.Run(() =>
+            {
+                lock (SkippedLocations)
+                {
+                    SkippedLocations.Clear();
+                    var list = Scanner.ScanAll(SkippedLocations);
+                    Watch.Record(list);
+                    return list;
+                }
+            });
+        return _startup;
+    }
+
+    public static Task<BootReport> BootReport(bool refresh = false)
+    {
+        if (refresh || _boot is null || _boot.IsFaulted) _boot = Task.Run(() => BootHistory.Read());
+        return _boot;
+    }
+
+    public static (long free, long size) SystemDrive()
+    {
+        try
+        {
+            var d = new DriveInfo(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows))!);
+            return (d.AvailableFreeSpace, d.TotalSize);
+        }
+        catch (IOException) { return (0, 0); }
+    }
+
+    /// <summary>Startup apps a user would count: on, not part of Windows, Run keys / folder / non-Microsoft tasks.</summary>
+    public static int AppsOn(IEnumerable<AutostartEntry> all) => all.Count(e =>
+        e.State == EntryState.Enabled && e.Trust is not (TrustClass.Windows or TrustClass.Missing)
+        && e.Source is SourceKind.RunKey or SourceKind.StartupFolder);
+}

@@ -1,0 +1,112 @@
+using System.Windows;
+using System.Windows.Controls;
+using Kestrel.Controls;
+using Kestrel.Core;
+using Kestrel.Core.Boot;
+
+namespace Kestrel.Pages;
+
+public sealed record CulpritVm(string Friendly, string Sub, double Share, string Cost)
+{
+    public override string ToString() => $"{Friendly}, {Cost}. {Sub}";
+}
+
+public partial class BootPage : UserControl, IPage
+{
+    bool _busy;
+
+    public BootPage()
+    {
+        InitializeComponent();
+        Header.Text = Loc.T("Boot", "Açılış");
+        RefreshButton.Content = Loc.T("Check again", "Yeniden kontrol et");
+        ChartTitle.Text = Loc.T("How long your PC takes to start", "Bilgisayarının açılması ne kadar sürüyor");
+        CulpritHeader.Text = Loc.T("What slowed it down", "Ne yavaşlattı");
+        CulpritNote.Text = Loc.T("Programs Windows itself reported as delaying startup, worst first.", "Windows'un açılışı geciktirdi diye bildirdiği programlar, en kötüsü önce.");
+        Chart.FormatValue = v => $"{v / 1000:0}s";
+    }
+
+    public void OnShown() => _ = Load(false);
+    public void SetLayout(WidthClass w) { }
+
+    async Task Load(bool refresh)
+    {
+        if (_busy) return;
+        _busy = true;
+        RefreshButton.IsEnabled = false;
+        try
+        {
+            var r = await SystemState.BootReport(refresh);
+            var boots = r.Boots.Take(20).Reverse().ToList();
+            if (boots.Count == 0)
+            {
+                Summary.Text = Loc.T("Windows hasn't recorded a boot yet.", "Windows henüz bir açılış kaydetmemiş.");
+                Chart.SetData([], Summary.Text);
+                return;
+            }
+            var avg = boots.Average(b => b.TotalMs);
+            var last = boots[^1];
+            var best = boots.Min(b => b.TotalMs);
+            string trend = boots.Count >= 4
+                ? (boots.TakeLast(3).Average(b => b.TotalMs) - boots.Take(boots.Count - 3).Average(b => b.TotalMs)) switch
+                {
+                    < -3000 => Loc.T("Getting faster.", "Hızlanıyor."),
+                    > 3000 => Loc.T("Getting slower.", "Yavaşlıyor."),
+                    _ => Loc.T("Steady.", "Değişmiyor."),
+                } : "";
+            Summary.Text = Loc.T($"Last boot took {Format.Seconds(last.TotalMs)}. {trend}", $"Son açılış {Format.Seconds(last.TotalMs)} sürdü. {trend}");
+            ChartNote.Text = r.Detailed
+                ? Loc.T("Power-on until the desktop is ready, as measured by Windows. Dashed line: average.", "Güç düğmesinden masaüstü hazır olana kadar, Windows'un ölçümüyle. Kesikli çizgi: ortalama.")
+                : Loc.T("From Windows starting until you could sign in. Dashed line: average.", "Windows'un başlamasından oturum açılabilene kadar. Kesikli çizgi: ortalama.");
+            Chart.SetData(boots.Select(b => (b.Time.ToString("d MMM"), b.TotalMs, b == last)).ToList(),
+                Loc.T($"Boot times for the last {boots.Count} starts. Average {Format.Seconds(avg)}, last {Format.Seconds(last.TotalMs)}.",
+                      $"Son {boots.Count} açılışın süreleri. Ortalama {Format.Seconds(avg)}, son {Format.Seconds(last.TotalMs)}."));
+
+            Figures.Children.Clear();
+            void Fig(string label, string value)
+            {
+                var sp = new StackPanel { Margin = new(0, 0, 40, 0) };
+                sp.Children.Add(new TextBlock { Text = label, Style = (Style)FindResource("Caption") });
+                sp.Children.Add(new TextBlock { Text = value, FontSize = 20, FontWeight = FontWeights.SemiBold });
+                Figures.Children.Add(sp);
+            }
+            Fig(Loc.T("Last", "Son"), Format.Seconds(last.TotalMs));
+            Fig(Loc.T("Average", "Ortalama"), Format.Seconds(avg));
+            Fig(Loc.T("Best", "En iyi"), Format.Seconds(best));
+            if (r.Detailed && last.MainPathMs > 0) Fig(Loc.T("Until sign-in", "Oturum açmaya kadar"), Format.Seconds(last.MainPathMs));
+
+            if (!r.Detailed)
+            {
+                Banner.Show(BannerKind.Info,
+                    Loc.T("Windows keeps the detailed boot report (which programs slowed it) where only admins can read it.",
+                          "Windows ayrıntılı açılış raporunu (hangi programların yavaşlattığını) yalnız yöneticilerin okuyabildiği yerde tutar."),
+                    Elevation.IsAdmin ? null : Loc.T("Restart as admin", "Yönetici olarak aç"),
+                    Elevation.IsAdmin ? null : () => MainWindow.Current?.RestartAsAdmin());
+            }
+            var rank = r.Ranking().Take(12).ToList();
+            double top = rank.Count > 0 ? rank.Max(x => x.AvgMs) : 1;
+            Culprits.ItemsSource = rank.Select(x => new CulpritVm(x.Friendly,
+                $"{x.Name} · " + Loc.T($"{KindName(x.Kind)} · seen in {x.Count} boot(s)", $"{KindName(x.Kind)} · {x.Count} açılışta görüldü"),
+                x.AvgMs / top, "+" + Format.Seconds(x.AvgMs))).ToList();
+            CulpritEmpty.Visibility = rank.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            CulpritEmpty.Text = r.Detailed
+                ? Loc.T("Windows didn't blame any program. Nice.", "Windows hiçbir programı suçlamadı. Güzel.")
+                : Loc.T("Available when Kestrel runs as admin.", "Kestrel yönetici olarak çalışınca görünür.");
+        }
+        finally
+        {
+            RefreshButton.IsEnabled = true;
+            _busy = false;
+        }
+    }
+
+    static string KindName(CulpritKind k) => k switch
+    {
+        CulpritKind.App => Loc.T("app", "uygulama"),
+        CulpritKind.Driver => Loc.T("driver", "sürücü"),
+        CulpritKind.Service => Loc.T("service", "servis"),
+        _ => Loc.T("other", "diğer"),
+    };
+
+    void OnRefresh(object sender, RoutedEventArgs e) => _ = Load(true);
+}

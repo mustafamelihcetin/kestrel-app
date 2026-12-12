@@ -1,0 +1,146 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using Kestrel.Controls;
+using Kestrel.Core;
+using Kestrel.Core.Startup;
+
+namespace Kestrel.Pages;
+
+public sealed record StatVm(string Glyph, string Label, string Value, string Note);
+
+public sealed record TodoVm(string Glyph, Brush? Brush, string Title, string Detail, string? ActionLabel, Action? Action)
+{
+    public Visibility ActionVisibility => ActionLabel is null ? Visibility.Collapsed : Visibility.Visible;
+    public string ActionName => $"{ActionLabel}: {Title}";
+    public override string ToString() => $"{Title}. {Detail}";
+}
+
+public partial class OverviewPage : UserControl, IPage
+{
+    bool _busy;
+    int _columns = 4;
+
+    public OverviewPage()
+    {
+        InitializeComponent();
+        var h = DateTime.Now.Hour;
+        Greeting.Text = h < 6 ? Loc.T("Good evening", "İyi akşamlar") : h < 12 ? Loc.T("Good morning", "Günaydın")
+            : h < 18 ? Loc.T("Good afternoon", "İyi günler") : Loc.T("Good evening", "İyi akşamlar");
+        SubGreeting.Text = Loc.T("Here is how your PC is doing.", "Bilgisayarının durumu burada.");
+        TidyButton.Content = Loc.T("Review startup", "Başlangıcı gözden geçir");
+        RecheckButton.Content = Loc.T("Check again", "Yeniden kontrol et");
+        LoadingText.Text = Loc.T("Checking your PC…", "Bilgisayarın kontrol ediliyor…");
+        TodoHeader.Text = Loc.T("Suggestions", "Öneriler");
+        NewButton.Content = Loc.T("Show in Startup", "Başlangıç'ta göster");
+    }
+
+    public void OnShown() => _ = Load(false);
+
+    public void SetLayout(WidthClass w)
+    {
+        _columns = w switch { WidthClass.Wide => 4, WidthClass.Medium => 2, _ => 1 };
+        if (FindGrid(Stats) is { } g) g.Columns = _columns;
+    }
+
+    static UniformGrid? FindGrid(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var c = VisualTreeHelper.GetChild(root, i);
+            if (c is UniformGrid u) return u;
+            if (FindGrid(c) is { } f) return f;
+        }
+        return null;
+    }
+
+    async Task Load(bool refresh)
+    {
+        if (_busy) return;
+        _busy = true;
+        Loading.Visibility = Visibility.Visible;
+        try
+        {
+            var startupTask = SystemState.Startup(refresh);
+            var bootTask = SystemState.BootReport(refresh);
+            var startup = await startupTask;
+            var boot = await bootTask;
+            var (free, size) = SystemState.SystemDrive();
+            long reclaim = await Task.Run(() => Core.Cleanup.CleanupScanner.QuickEstimate());
+
+            int appsOn = SystemState.AppsOn(startup);
+            int leftovers = startup.Count(e => e.Trust == TrustClass.Missing && e.State == EntryState.Enabled && e.Source is SourceKind.RunKey or SourceKind.StartupFolder or SourceKind.ScheduledTask);
+            int suspicious = startup.Count(e => e.Source == SourceKind.ImageHijack || e.Source == SourceKind.AppInit
+                || e.Source == SourceKind.Winlogon && e.Data.GetValueOrDefault("default") == "False");
+            var (score, factors) = Health.Score(new HealthInput
+            {
+                LastBootMs = boot.Last?.TotalMs,
+                SystemDriveFree = free, SystemDriveSize = size,
+                StartupAppsOn = appsOn, Leftovers = leftovers, Suspicious = suspicious,
+                UnexpectedShutdowns30d = boot.UnexpectedShutdowns30d, Reclaimable = reclaim,
+            });
+
+            Ring.Value = score;
+            Verdict.Text = Health.Verdict(score);
+            var worst = factors.FirstOrDefault(f => f.Severity != Severity.Good);
+            VerdictDetail.Text = worst is null
+                ? Loc.T("Nothing needs your attention. Kestrel keeps an eye on what starts with Windows.", "İlgilenmen gereken bir şey yok. Kestrel Windows ile başlayanlara göz kulak oluyor.")
+                : Loc.T($"Biggest win: {worst.Title.ToLowerInvariant()}. {worst.Detail}", $"En büyük kazanç: {worst.Title}. {worst.Detail}");
+            var primary = factors.FirstOrDefault(f => f.Severity != Severity.Good && f.Page is not null)?.Page ?? "startup";
+            TidyButton.Content = primary switch
+            {
+                "cleanup" => Loc.T("Clean up", "Temizle"),
+                "boot" => Loc.T("See what slows boot", "Açılışı yavaşlatanları gör"),
+                _ => Loc.T("Review startup", "Başlangıcı gözden geçir"),
+            };
+            TidyButton.Tag = primary;
+
+            var last = boot.Last;
+            Stats.ItemsSource = new[]
+            {
+                new StatVm("\uE7E8", Loc.T("Last boot", "Son açılış"), last is null ? "—" : Format.Seconds(last.TotalMs),
+                    last is null ? Loc.T("No record yet", "Henüz kayıt yok") : last.Time.ToString("g") + (last.Approximate ? Loc.T(" · to sign-in", " · oturum açmaya kadar") : "")),
+                new StatVm("\uE7B5", Loc.T("Startup apps", "Başlangıç uygulamaları"), appsOn.ToString(),
+                    Loc.T($"{startup.Count(e => e.State != EntryState.Enabled)} turned off or delayed", $"{startup.Count(e => e.State != EntryState.Enabled)} kapalı ya da ertelenmiş")),
+                new StatVm("\uEDA2", Loc.T("Free space", "Boş alan"), size > 0 ? Format.Bytes(free) : "—",
+                    size > 0 ? Loc.T($"of {Format.Bytes(size)} on the system drive", $"sistem sürücüsündeki {Format.Bytes(size)} alanın") : ""),
+                new StatVm("\uE7BA", Loc.T("Unexpected shutdowns", "Beklenmedik kapanma"), boot.UnexpectedShutdowns30d.ToString(), Loc.T("in the last 30 days", "son 30 günde")),
+            };
+            _ = Dispatcher.BeginInvoke(() => SetLayout(_columns == 4 ? WidthClass.Wide : _columns == 2 ? WidthClass.Medium : WidthClass.Narrow), System.Windows.Threading.DispatcherPriority.Loaded);
+
+            Todo.ItemsSource = factors.Where(f => f.Severity != Severity.Good).Select(f => new TodoVm(
+                f.Severity switch { Severity.Bad => "\uEA39", Severity.Warn => "\uE7BA", _ => "\uE946" },
+                Application.Current.TryFindResource(f.Severity switch { Severity.Bad => "Critical", Severity.Warn => "Caution", _ => "Info" }) as Brush,
+                f.Title, f.Detail,
+                f.Page is null ? null : Loc.T("Open", "Aç"),
+                f.Page is null ? null : () => Go(f.Page, f.Key))).ToList();
+            TodoHeader.Visibility = Todo.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            var fresh = Watch.RecentlyAdded(7);
+            NewCard.Visibility = fresh.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            NewHeader.Text = Loc.T($"New at startup this week ({fresh.Count})", $"Bu hafta başlangıca eklenenler ({fresh.Count})");
+            NewList.Text = string.Join("\n", fresh.Take(5).Select(s => $"•  {s.Name} — {s.FirstSeen:g}")) + (fresh.Count > 5 ? "\n…" : "");
+        }
+        catch (Exception ex)
+        {
+            Banner.Show(BannerKind.Critical, ex.Message);
+        }
+        finally
+        {
+            Loading.Visibility = Visibility.Collapsed;
+            _busy = false;
+        }
+    }
+
+    static void Go(string page, string? key = null)
+    {
+        MainWindow.Current?.Navigate(page);
+        if (key == "leftovers" || key == "suspicious") StartupPage.Current?.ShowNeedsALook();
+    }
+
+    void OnTidy(object sender, RoutedEventArgs e) => Go(TidyButton.Tag as string ?? "startup");
+    void OnRecheck(object sender, RoutedEventArgs e) => _ = Load(true);
+    void OnTodo(object sender, RoutedEventArgs e) { if (sender is Button { Tag: TodoVm t }) t.Action?.Invoke(); }
+    void OnNew(object sender, RoutedEventArgs e) => Go("startup");
+}

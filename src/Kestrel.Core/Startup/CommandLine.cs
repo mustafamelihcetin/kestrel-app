@@ -6,6 +6,12 @@ public static class CommandLine
     public static string? ExtractPath(string? command, Func<string, bool>? exists = null)
     {
         exists ??= File.Exists;
+        var raw = ExtractRaw(command, exists);
+        return raw is null ? null : Resolve(raw, exists);
+    }
+
+    static string? ExtractRaw(string? command, Func<string, bool> exists)
+    {
         if (string.IsNullOrWhiteSpace(command)) return null;
         var cmd = Environment.ExpandEnvironmentVariables(command.Trim());
 
@@ -40,6 +46,22 @@ public static class CommandLine
         // Nothing exists: the first token that looks like a file, so the entry can be flagged missing.
         var exe = Array.FindIndex(parts, p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase));
         return Normalize(exe >= 0 ? string.Join(' ', parts[..(exe + 1)]) : parts[0]);
+    }
+
+    /// <summary>A bare file name ("explorer.exe") is looked up like Windows does: System32, Windows, PATH.</summary>
+    public static string Resolve(string p, Func<string, bool> exists)
+    {
+        if (p.Length == 0 || p.Contains('\\') || p.Contains('/')) return p;
+        var name = p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || p.Contains('.') ? p : p + ".exe";
+        var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var dirs = new[] { Environment.SystemDirectory, win }
+            .Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries));
+        foreach (var d in dirs)
+        {
+            var c = Path.Combine(Environment.ExpandEnvironmentVariables(d.Trim()), name);
+            if (exists(c)) return c;
+        }
+        return p;
     }
 
     static string Normalize(string p)

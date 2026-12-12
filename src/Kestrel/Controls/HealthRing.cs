@@ -1,0 +1,57 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Media;
+
+namespace Kestrel.Controls;
+
+/// <summary>A score ring: a quiet track and an arc in the accent colour, the number in the middle.</summary>
+public sealed class HealthRing : FrameworkElement
+{
+    public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
+        nameof(Value), typeof(double), typeof(HealthRing), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((HealthRing)d).UpdateName()));
+
+    public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
+    public string Caption { get; set; } = "";
+
+    public HealthRing() { Width = Height = 132; Focusable = false; }
+
+    void UpdateName() => AutomationProperties.SetName(this, $"{Value:0} / 100");
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double size = Math.Min(ActualWidth, ActualHeight), stroke = size * 0.085;
+        var c = new Point(ActualWidth / 2, ActualHeight / 2);
+        double r = size / 2 - stroke / 2 - 1;
+        var track = (TryFindResource("SubtleFillColorSecondaryBrush") as Brush) ?? Brushes.Gray;
+        var brush = (TryFindResource(Value >= 75 ? "Success" : Value >= 55 ? "Accent" : "Critical") as Brush) ?? Brushes.Orange;
+        var text = (TryFindResource("TextFillColorPrimaryBrush") as Brush) ?? Brushes.White;
+        var sub = (TryFindResource("TextFillColorSecondaryBrush") as Brush) ?? Brushes.Gray;
+
+        dc.DrawEllipse(null, new Pen(track, stroke), c, r, r);
+        double frac = Math.Clamp(Value / 100, 0, 0.9999);
+        if (frac > 0)
+        {
+            double a = frac * 2 * Math.PI;
+            var start = new Point(c.X, c.Y - r);
+            var end = new Point(c.X + r * Math.Sin(a), c.Y - r * Math.Cos(a));
+            var g = new StreamGeometry();
+            using (var ctx = g.Open())
+            {
+                ctx.BeginFigure(start, false, false);
+                ctx.ArcTo(end, new Size(r, r), 0, frac > 0.5, SweepDirection.Clockwise, true, false);
+            }
+            dc.DrawGeometry(null, new Pen(brush, stroke) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, g);
+        }
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var face = new Typeface(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+        var num = new FormattedText(Value.ToString("0"), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, size * 0.30, text, dpi);
+        dc.DrawText(num, new Point(c.X - num.Width / 2, c.Y - num.Height / 2 - (Caption.Length > 0 ? size * 0.06 : 0)));
+        if (Caption.Length > 0)
+        {
+            var cap = new FormattedText(Caption, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                new Typeface("Segoe UI"), size * 0.095, sub, dpi);
+            dc.DrawText(cap, new Point(c.X - cap.Width / 2, c.Y + num.Height / 2 - size * 0.08));
+        }
+    }
+}

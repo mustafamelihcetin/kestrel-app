@@ -124,7 +124,10 @@ public static class Scanner
             bool keptByUs = !drivers && start == 3 && keep?.Contains("service|" + name) == true;
             if (drivers ? start > 2 : start != 2 && !keptByUs) continue;
             var image = s.GetValue("ImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? "";
-            string? path = CommandLine.ExtractPath(image);
+            // Drivers without an ImagePath load from System32\drivers\<name>.sys.
+            string? path = image.Length == 0 && drivers
+                ? Path.Combine(Environment.SystemDirectory, "drivers", name + ".sys")
+                : CommandLine.ExtractPath(image);
             if (!drivers && path is not null && Path.GetFileName(path).Equals("svchost.exe", StringComparison.OrdinalIgnoreCase))
             {
                 string? dll = null;

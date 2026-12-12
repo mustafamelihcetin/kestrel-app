@@ -5,7 +5,7 @@ namespace Kestrel.Core.Startup;
 /// <summary>Scheduled tasks that start at boot or logon, through the Task Scheduler COM API.</summary>
 public static class TaskSource
 {
-    const int TriggerBoot = 8, TriggerLogon = 9, ActionExec = 0;
+    const int TriggerBoot = 8, TriggerLogon = 9, ActionExec = 0, ActionCom = 5;
     public const string DelayPrefix = "Kestrel delayed - ";
 
     static dynamic Connect()
@@ -42,9 +42,12 @@ public static class TaskSource
                 }
                 if (when is null) continue;
                 string cmd = "", exe = "";
+                string? comDll = null;
                 foreach (dynamic act in def.Actions)
                 {
-                    if ((int)act.Type != ActionExec) continue;
+                    int at = act.Type;
+                    if (at == ActionCom) { string clsid = act.ClassId; comDll = ComServer(clsid); cmd = $"COM {clsid}"; break; }
+                    if (at != ActionExec) continue;
                     exe = act.Path ?? "";
                     cmd = (exe + " " + (act.Arguments ?? "")).Trim();
                     break;
@@ -57,8 +60,8 @@ public static class TaskSource
                     Name = isDelay ? name[DelayPrefix.Length..] : name,
                     Source = SourceKind.ScheduledTask,
                     Location = Path.GetDirectoryName(path)?.Replace('/', '\\') ?? "\\",
-                    Command = string.IsNullOrEmpty(cmd) ? Loc.T("(COM handler)", "(COM işleyici)") : cmd,
-                    ImagePath = string.IsNullOrEmpty(exe) ? null : CommandLine.ExtractPath(exe.Contains(' ') && !exe.StartsWith('"') ? $"\"{exe}\"" : exe),
+                    Command = cmd,
+                    ImagePath = comDll ?? (string.IsNullOrEmpty(exe) ? null : CommandLine.ExtractPath(exe.Contains(' ') && !exe.StartsWith('"') ? $"\"{exe}\"" : exe)),
                     MachineWide = when == "boot",
                     State = !(bool)task.Enabled ? EntryState.Disabled : isDelay ? EntryState.Delayed : EntryState.Enabled,
                     NeedsAdmin = !path.StartsWith("\\" + DelayPrefix, StringComparison.Ordinal),
@@ -69,6 +72,14 @@ public static class TaskSource
             catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { }
         }
         foreach (dynamic sub in folder.GetFolders(0)) Walk(sub, list);
+    }
+
+    /// <summary>The DLL behind a COM handler task, from HKCR\CLSID\{id}\InprocServer32.</summary>
+    internal static string? ComServer(string clsid)
+    {
+        using var k = RegistryUtil.Open($@"HKCR\CLSID\{clsid}\InprocServer32");
+        var v = k?.GetValue("")?.ToString();
+        return string.IsNullOrEmpty(v) ? null : CommandLine.ExtractPath(v);
     }
 
     public static bool GetEnabled(string taskPath)

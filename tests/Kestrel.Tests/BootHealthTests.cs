@@ -1,0 +1,82 @@
+using Kestrel.Core;
+using Kestrel.Core.Boot;
+
+namespace Kestrel.Tests;
+
+public class BootParserTests
+{
+    static string Event(string data) => $"""
+        <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System><EventID>100</EventID></System>
+        <EventData>{data}</EventData></Event>
+        """;
+
+    [Fact]
+    public void Reads_boot_summary()
+    {
+        var b = BootHistory.ParseBoot(Event("""
+            <Data Name="BootTime">67404</Data><Data Name="MainPathBootTime">21000</Data>
+            <Data Name="BootPostBootTime">46404</Data><Data Name="IsDegradation">false</Data>
+            """), DateTime.Now)!;
+        Assert.Equal(67404, b.TotalMs);
+        Assert.Equal(21000, b.MainPathMs);
+        Assert.False(b.Degraded);
+    }
+
+    [Fact]
+    public void Ignores_empty_summary() => Assert.Null(BootHistory.ParseBoot(Event("<Data Name=\"BootTime\">0</Data>"), DateTime.Now));
+
+    [Fact]
+    public void Reads_culprit()
+    {
+        var c = BootHistory.ParseCulprit(101, Event("""
+            <Data Name="Name">steam.exe</Data><Data Name="FriendlyName">Steam</Data>
+            <Data Name="TotalTime">4200</Data><Data Name="DegradationTime">3100</Data>
+            """))!;
+        Assert.Equal(("steam.exe", "Steam", CulpritKind.App, 4200d, 3100d), (c.Name, c.FriendlyName, c.Kind, c.TotalMs, c.DegradationMs));
+    }
+
+    [Fact]
+    public void Ranking_weights_frequency_and_cost()
+    {
+        var a = new BootRecord(); a.Culprits.Add(new("a.exe", "A", CulpritKind.App, 1000, 1000));
+        var b = new BootRecord(); b.Culprits.Add(new("a.exe", "A", CulpritKind.App, 1000, 1000)); b.Culprits.Add(new("b.exe", "B", CulpritKind.App, 1500, 1500));
+        var r = new BootReport { Boots = [a, b] }.Ranking();
+        Assert.Equal("a.exe", r[0].Name);
+        Assert.Equal(2, r[0].Count);
+    }
+
+    [Fact]
+    public void Reads_this_pc_without_throwing() => _ = BootHistory.Read(5);
+}
+
+public class HealthTests
+{
+    [Fact]
+    public void Healthy_pc_scores_100()
+    {
+        var (score, f) = Health.Score(new HealthInput { LastBootMs = 20_000, SystemDriveFree = 500L << 30, SystemDriveSize = 1000L << 30, StartupAppsOn = 5 });
+        Assert.Equal(100, score);
+        Assert.All(f, x => Assert.Equal(Severity.Good, x.Severity));
+    }
+
+    [Fact]
+    public void Every_deduction_has_a_reason()
+    {
+        var (score, f) = Health.Score(new HealthInput
+        {
+            LastBootMs = 150_000, SystemDriveFree = 20L << 30, SystemDriveSize = 1000L << 30,
+            StartupAppsOn = 40, Leftovers = 5, Suspicious = 1, UnexpectedShutdowns30d = 9, Reclaimable = 20L << 30,
+        });
+        Assert.Equal(100 - f.Sum(x => x.Penalty), Math.Max(score, 100 - f.Sum(x => x.Penalty)));
+        Assert.True(score < 55);
+        Assert.All(f, x => Assert.False(string.IsNullOrWhiteSpace(x.Title)));
+        Assert.Equal(f.OrderByDescending(x => x.Penalty).Select(x => x.Key), f.Select(x => x.Key));
+    }
+
+    [Fact]
+    public void Score_never_goes_below_zero()
+    {
+        var (score, _) = Health.Score(new HealthInput { LastBootMs = 1e7, SystemDriveFree = 1, SystemDriveSize = 1000, StartupAppsOn = 99, Leftovers = 99, Suspicious = 9, UnexpectedShutdowns30d = 99, Reclaimable = long.MaxValue / 2 });
+        Assert.InRange(score, 0, 100);
+    }
+}

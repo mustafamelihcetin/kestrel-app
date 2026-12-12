@@ -189,3 +189,24 @@ public class ScanSmokeTests
         Assert.Contains(all, e => e.Source == SourceKind.Service);
     }
 }
+
+public class ResolveTests
+{
+    [Fact]
+    public void Bare_names_are_found_in_system_folders()
+    {
+        var p = CommandLine.ExtractPath("conhost.exe --headless x");
+        Assert.Equal(Path.Combine(Environment.SystemDirectory, "conhost.exe"), p, ignoreCase: true);
+        Assert.True(File.Exists(CommandLine.ExtractPath("explorer.exe")));
+    }
+
+    [Fact]
+    public void No_windows_task_or_driver_is_reported_missing_by_mistake()
+    {
+        var wrong = Scanner.ScanAll().Where(e => e.Trust == TrustClass.Missing
+            && (e.Source == SourceKind.Driver || e.Source == SourceKind.Winlogon
+                || e.Source == SourceKind.ScheduledTask && e.Location.StartsWith(@"\Microsoft\Windows", StringComparison.OrdinalIgnoreCase)))
+            .Select(e => $"{e.Source}:{e.Name}:{e.ImagePath}").ToList();
+        Assert.True(wrong.Count <= 2, string.Join("\n", wrong)); // a couple of genuinely orphaned Windows tasks can exist
+    }
+}
