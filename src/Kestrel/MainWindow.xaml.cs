@@ -94,7 +94,9 @@ public partial class MainWindow : Window
         (Host.Content as IPage)?.SetLayout(w);
     }
 
-    void OnRestartAdmin(object sender, RoutedEventArgs e)
+    void OnRestartAdmin(object sender, RoutedEventArgs e) => RestartAsAdmin();
+
+    public void RestartAsAdmin()
     {
         var key = (Nav.SelectedItem as NavEntry)?.Key ?? "";
         if (Elevation.RestartElevated($"--page {key}")) Application.Current.Shutdown();

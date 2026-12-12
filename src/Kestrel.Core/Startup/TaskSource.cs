@@ -109,7 +109,7 @@ public static class TaskSource
     {
         dynamic svc = Connect();
         try { svc.GetFolder("\\").DeleteTask(taskPath.TrimStart('\\'), 0); }
-        catch (System.Runtime.InteropServices.COMException) { /* already gone */ }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or FileNotFoundException or DirectoryNotFoundException) { /* already gone */ }
     }
 
     public static bool Exists(string taskPath)

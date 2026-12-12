@@ -112,7 +112,10 @@ public static class Scanner
         if (services is null) yield break;
         foreach (var name in services.GetSubKeyNames())
         {
-            using var s = services.OpenSubKey(name);
+            RegistryKey? s;
+            try { s = services.OpenSubKey(name); }
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException) { continue; }
+            using var _ = s;
             if (s?.GetValue("Type") is not int type || s.GetValue("Start") is not int start) continue;
             bool isDriver = (type & 0x3) != 0;      // kernel or file-system driver
             bool isService = (type & 0x30) != 0;    // own or shared process
@@ -124,8 +127,9 @@ public static class Scanner
             string? path = CommandLine.ExtractPath(image);
             if (!drivers && path is not null && Path.GetFileName(path).Equals("svchost.exe", StringComparison.OrdinalIgnoreCase))
             {
-                using var p = s.OpenSubKey("Parameters");
-                var dll = p?.GetValue("ServiceDll")?.ToString();
+                string? dll = null;
+                try { using var p = s.OpenSubKey("Parameters"); dll = p?.GetValue("ServiceDll")?.ToString(); }
+                catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException) { }
                 if (dll is not null) path = CommandLine.ExtractPath(dll);
             }
             var display = s.GetValue("DisplayName")?.ToString() ?? name;
@@ -207,7 +211,10 @@ public static class Scanner
         if (k is null) yield break;
         foreach (var exe in k.GetSubKeyNames())
         {
-            using var s = k.OpenSubKey(exe);
+            RegistryKey? s;
+            try { s = k.OpenSubKey(exe); }
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException) { continue; }
+            using var _ = s;
             var dbg = s?.GetValue("Debugger")?.ToString();
             if (string.IsNullOrWhiteSpace(dbg)) continue;
             yield return new AutostartEntry

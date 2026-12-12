@@ -8,6 +8,7 @@ public static class Registry
 {
     public static List<NavEntry> All() =>
     [
-        new("overview", "\uE80F", Loc.T("Overview", "Genel bakış"), () => new Placeholder("Overview")),
+        new("startup", "\uE7B5", Loc.T("Startup", "Başlangıç"), () => new StartupPage()),
+        new("history", "\uE81C", Loc.T("History", "Geçmiş"), () => new HistoryPage()),
     ];
 }
