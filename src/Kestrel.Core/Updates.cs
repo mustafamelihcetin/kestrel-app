@@ -95,7 +95,7 @@ public static class Updates
     /// <summary>The automatic daily check. Returns a newer release, or null. Never throws.</summary>
     public static async Task<Release?> DailyCheck()
     {
-        if (!AutoCheck || DateTime.UtcNow - LastCheck < TimeSpan.FromHours(20)) return null;
+        if (AppData.IsStore || !AutoCheck || DateTime.UtcNow - LastCheck < TimeSpan.FromHours(20)) return null;
         try
         {
             var r = await LatestRelease();

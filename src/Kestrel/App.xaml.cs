@@ -57,6 +57,13 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Store copy: ask for admin once at start, as system tools do. Saying no still opens Kestrel, with fewer powers.
+        if (AppData.IsStore && !Elevation.IsAdmin && !e.Args.Contains("--no-elevate")
+            && Elevation.RestartElevated($"--no-elevate --page {Arg(e, "--page") ?? "overview"}"))
+        {
+            Shutdown();
+            return;
+        }
         // One-time switch requested from Care (this run was started elevated for it).
         if (Arg(e, "--admin-task") is { } at && Elevation.IsAdmin)
         {

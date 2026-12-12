@@ -54,7 +54,7 @@ rights silently.
 ```
 dotnet build Kestrel.slnx
 dotnet test
-./tools/build-setup.ps1 -Version 1.5.3   # installer, needs Inno Setup 6
+./tools/build-setup.ps1 -Version 1.5.4   # installer, needs Inno Setup 6
 ```
 
 Code signing is optional: set `KESTREL_SIGN_PFX` and `KESTREL_SIGN_PASSWORD` locally, or the

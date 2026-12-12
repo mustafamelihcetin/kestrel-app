@@ -78,6 +78,13 @@ public partial class CarePage : UserControl, IPage
 
     public void OnShown()
     {
+        if (AppData.IsStore)
+        {
+            // The Store keeps this copy up to date, and admin-without-asking needs a fixed install path.
+            if (AdminToggle.Parent is FrameworkElement { Parent: FrameworkElement adminRow }) adminRow.Visibility = Visibility.Collapsed;
+            if (AutoUpdateToggle.Parent is FrameworkElement autoRow) autoRow.Visibility = Visibility.Collapsed;
+            UpdateButton.Visibility = Visibility.Collapsed;
+        }
         bool safe = AdminTask.IsSafeLocation(Environment.ProcessPath);
         AdminToggle.IsChecked = AdminTask.IsOn;
         AdminToggle.IsEnabled = safe;

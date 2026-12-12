@@ -17,6 +17,8 @@ public static class AdminTask
     {
         if (string.IsNullOrEmpty(exe)) return false;
         var full = Path.GetFullPath(exe);
+        // A Store copy lives under Program Files\WindowsApps but is not ours to point a task at: the path changes with every update.
+        if (full.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase)) return false;
         return new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }
             .Select(Environment.GetFolderPath)
             .Any(pf => pf.Length > 3 && full.StartsWith(pf.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));

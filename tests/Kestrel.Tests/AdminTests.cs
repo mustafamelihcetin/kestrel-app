@@ -132,3 +132,10 @@ public class AdminTests : IDisposable
         File.Delete(_journal);
     }
 }
+
+public class StoreTests
+{
+    [Fact]
+    public void A_Store_copy_is_never_a_safe_place_for_the_admin_task() =>
+        Assert.False(Kestrel.Core.Care.AdminTask.IsSafeLocation(@"C:\Program Files\WindowsApps\Malthen.KestrelPCCare_1.5.4.0_x64__astj6bzm6q528\Kestrel.exe"));
+}
