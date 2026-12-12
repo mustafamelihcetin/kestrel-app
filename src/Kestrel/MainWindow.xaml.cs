@@ -1,0 +1,102 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Kestrel.Core;
+using Kestrel.Pages;
+
+namespace Kestrel;
+
+/// <summary>A page knows how to refresh itself and how to lay itself out for the window width.</summary>
+public interface IPage
+{
+    void OnShown();
+    void SetLayout(WidthClass width);
+}
+
+public enum WidthClass { Narrow, Medium, Wide }
+
+public sealed class NavEntry(string key, string glyph, string label, Func<UserControl> make) : INotifyPropertyChanged
+{
+    public string Key { get; } = key;
+    public string Glyph { get; } = glyph;
+    public string Label { get; } = label;
+    public Func<UserControl> Make { get; } = make;
+    public UserControl? Page { get; set; }
+
+    Visibility _labelVisibility = Visibility.Visible;
+    public Visibility LabelVisibility { get => _labelVisibility; set { _labelVisibility = value; Changed(); } }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    void Changed([CallerMemberName] string? n = null) => PropertyChanged?.Invoke(this, new(n));
+    public override string ToString() => Label; // what screen readers announce
+}
+
+public partial class MainWindow : Window
+{
+    readonly List<NavEntry> _entries;
+    WidthClass _width = WidthClass.Wide;
+
+    public static MainWindow? Current { get; private set; }
+
+    public MainWindow(string? startPage = null)
+    {
+        InitializeComponent();
+        Current = this;
+        _entries = Pages.Registry.All();
+        Nav.ItemsSource = _entries;
+        AutomationProperties.SetName(Nav, Loc.T("Sections", "Bölümler"));
+
+        AdminLabel.Text = Elevation.IsAdmin ? Loc.T("Running as admin", "Yönetici olarak çalışıyor") : Loc.T("Restart as admin", "Yönetici olarak aç");
+        AdminButton.IsEnabled = !Elevation.IsAdmin;
+        AutomationProperties.SetName(AdminButton, AdminLabel.Text);
+
+        CommandBindings.Add(new CommandBinding(NavigationCommands.Refresh, (_, _) => (Host.Content as IPage)?.OnShown()));
+        // Ctrl+1..9 jump to a section.
+        for (int i = 0; i < Math.Min(9, _entries.Count); i++)
+        {
+            int idx = i;
+            var cmd = new RoutedCommand();
+            CommandBindings.Add(new CommandBinding(cmd, (_, _) => Nav.SelectedIndex = idx));
+            InputBindings.Add(new KeyBinding(cmd, Key.D1 + i, ModifierKeys.Control));
+        }
+
+        int start = _entries.FindIndex(e => e.Key == startPage);
+        Nav.SelectedIndex = start >= 0 ? start : 0;
+    }
+
+    public void Navigate(string key)
+    {
+        int i = _entries.FindIndex(e => e.Key == key);
+        if (i >= 0) Nav.SelectedIndex = i;
+    }
+
+    void OnNavigate(object sender, SelectionChangedEventArgs e)
+    {
+        if (Nav.SelectedItem is not NavEntry entry) return;
+        entry.Page ??= entry.Make();
+        Host.Content = entry.Page;
+        Title = $"{entry.Label} – Kestrel";
+        if (entry.Page is IPage p) { p.SetLayout(_width); p.OnShown(); }
+    }
+
+    void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var w = ActualWidth >= 1280 ? WidthClass.Wide : ActualWidth >= 800 ? WidthClass.Medium : WidthClass.Narrow;
+        if (w == _width && e.PreviousSize.Width > 0) return;
+        _width = w;
+        bool rail = w == WidthClass.Wide;
+        RailColumn.Width = new GridLength(rail ? 220 : 56);
+        Brand.Visibility = AdminLabel.Visibility = rail ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var entry in _entries) entry.LabelVisibility = rail ? Visibility.Visible : Visibility.Collapsed;
+        (Host.Content as IPage)?.SetLayout(w);
+    }
+
+    void OnRestartAdmin(object sender, RoutedEventArgs e)
+    {
+        var key = (Nav.SelectedItem as NavEntry)?.Key ?? "";
+        if (Elevation.RestartElevated($"--page {key}")) Application.Current.Shutdown();
+    }
+}

@@ -1,0 +1,49 @@
+<Window x:Class="Kestrel.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kestrel" Width="1180" Height="760" MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Icon="Assets/kestrel.ico"
+        SizeChanged="OnSizeChanged">
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="Refresh" />
+    </Window.InputBindings>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="RailColumn" Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Navigation rail -->
+        <DockPanel Margin="0,8,0,8">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,8,8,16">
+                <Image Source="Assets/kestrel.ico" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock x:Name="Brand" Text="Kestrel" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Margin="8,8,8,0">
+                <Button x:Name="AdminButton" Click="OnRestartAdmin" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7EF;" />
+                        <TextBlock x:Name="AdminLabel" Margin="10,0,0,0" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <ListBox x:Name="Nav" SelectionChanged="OnNavigate" BorderThickness="0" Background="Transparent"
+                     ItemContainerStyle="{StaticResource NavItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" ToolTip="{Binding Label}">
+                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Width="20" />
+                            <TextBlock Text="{Binding Label}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                       Visibility="{Binding LabelVisibility}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <Border Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
+            <ContentControl x:Name="Host" Focusable="False" />
+        </Border>
+    </Grid>
+</Window>
