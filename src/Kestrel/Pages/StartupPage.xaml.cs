@@ -56,7 +56,7 @@ public partial class StartupPage : UserControl, IPage
 
     public static StartupPage? Current { get; private set; }
 
-    public void ShowNeedsALook() { ShowFilter.SelectedIndex = 3; SourceFilter.SelectedIndex = 0; }
+    public void ShowNeedsALook() { ShowFilter.SelectedIndex = 4; SourceFilter.SelectedIndex = 0; }
 
     public StartupPage()
     {
@@ -68,6 +68,7 @@ public partial class StartupPage : UserControl, IPage
         SearchBox.Attach(Search, Loc.T("Search name, publisher or path", "Ad, yayıncı ya da yol ara"));
         ShowFilter.ItemsSource = new[]
         {
+            Loc.T("Programs you installed", "Yüklediğin programlar"),
             Loc.T("Everything but Windows", "Windows dışındakiler"),
             Loc.T("Everything", "Hepsi"),
             Loc.T("Turned off or delayed", "Kapalı ya da ertelenmiş"),
@@ -146,12 +147,11 @@ public partial class StartupPage : UserControl, IPage
 
     void UpdateSummary()
     {
-        var notWindows = _all.Where(v => v.Entry.Trust != TrustClass.Windows).ToList();
-        int on = notWindows.Count(v => v.Entry.State == EntryState.Enabled);
+        int on = SystemState.AppsOn(_all.Select(v => v.Entry));
         int off = _all.Count(v => v.Entry.State != EntryState.Enabled);
         Summary.Text = Loc.T(
-            $"{on} non-Windows items start with your PC · {off} turned off or delayed · {_all.Count} in total",
-            $"{on} Windows dışı öğe bilgisayarla başlıyor · {off} kapalı ya da ertelenmiş · toplam {_all.Count}");
+            $"{on} apps start with your PC · {off} turned off or delayed · {_all.Count} places checked",
+            $"{on} uygulama bilgisayarla başlıyor · {off} kapalı ya da ertelenmiş · {_all.Count} kayıt tarandı");
     }
 
     void OnFilter(object sender, RoutedEventArgs e) => ApplyFilter();
@@ -163,9 +163,13 @@ public partial class StartupPage : UserControl, IPage
         IEnumerable<EntryVm> items = _all;
         items = ShowFilter.SelectedIndex switch
         {
-            0 => items.Where(v => v.Entry.Trust != TrustClass.Windows),
-            2 => items.Where(v => v.Entry.State != EntryState.Enabled),
-            3 => items.Where(v => v.Entry.Trust is TrustClass.Missing or TrustClass.Unsigned || v.Entry.Source == SourceKind.ImageHijack
+            // Microsoft's own tasks and services (Office, Edge updaters) are noise for most people;
+            // Microsoft apps that add themselves to Run (Teams, OneDrive, Edge) still show.
+            0 => items.Where(v => v.Entry.Trust != TrustClass.Windows
+                                  && !(v.Entry.Trust == TrustClass.Microsoft && v.Entry.Source is SourceKind.ScheduledTask or SourceKind.Service)),
+            1 => items.Where(v => v.Entry.Trust != TrustClass.Windows),
+            3 => items.Where(v => v.Entry.State != EntryState.Enabled),
+            4 => items.Where(v => v.Entry.Trust is TrustClass.Missing or TrustClass.Unsigned || v.Entry.Source == SourceKind.ImageHijack
                                   || v.Entry.Source == SourceKind.Winlogon && v.Entry.Data.GetValueOrDefault("default") == "False"),
             _ => items,
         };

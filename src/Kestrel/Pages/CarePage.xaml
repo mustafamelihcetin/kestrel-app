@@ -58,6 +58,22 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <TextBlock x:Name="AboutHeader" Style="{StaticResource Subtitle}" Margin="0,24,0,8" />
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <Image DockPanel.Dock="Left" Source="/Assets/kestrel.ico" Width="40" Height="40" Margin="0,0,16,0" VerticalAlignment="Top" />
+                    <StackPanel>
+                        <TextBlock x:Name="AboutVersion" FontWeight="SemiBold" />
+                        <TextBlock x:Name="AboutText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,10" />
+                        <WrapPanel>
+                            <Button x:Name="UpdateButton" Click="OnCheckUpdate" Margin="0,0,8,8" />
+                            <Button x:Name="SourceButton" Click="OnSource" Margin="0,0,8,8" />
+                            <Button x:Name="DataButton" Click="OnData" Margin="0,0,8,8" />
+                        </WrapPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

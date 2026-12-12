@@ -11,7 +11,10 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <DockPanel>
-            <Button x:Name="WingetButton" DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnWinget" />
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top">
+                <Button x:Name="StoreButton" Click="OnStore" Margin="0,0,8,0" />
+                <Button x:Name="WingetButton" Click="OnWinget" />
+            </WrapPanel>
             <StackPanel>
                 <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
                 <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />

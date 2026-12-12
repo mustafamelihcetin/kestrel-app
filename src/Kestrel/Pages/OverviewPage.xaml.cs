@@ -74,6 +74,7 @@ public partial class OverviewPage : UserControl, IPage
             QuickButton.IsEnabled = reclaim > 0;
 
             int appsOn = SystemState.AppsOn(startup);
+            var crashlens = startup.FirstOrDefault(x => x.Name.Contains("Crashlens", StringComparison.OrdinalIgnoreCase) && x.ImagePath is { } ip && File.Exists(ip))?.ImagePath;
             int leftovers = startup.Count(e => e.Trust == TrustClass.Missing && e.State == EntryState.Enabled && e.Source is SourceKind.RunKey or SourceKind.StartupFolder or SourceKind.ScheduledTask);
             int suspicious = startup.Count(e => e.Source == SourceKind.ImageHijack || e.Source == SourceKind.AppInit
                 || e.Source == SourceKind.Winlogon && e.Data.GetValueOrDefault("default") == "False");
@@ -117,8 +118,8 @@ public partial class OverviewPage : UserControl, IPage
                 f.Severity switch { Severity.Bad => "\uEA39", Severity.Warn => "\uE7BA", _ => "\uE946" },
                 Application.Current.TryFindResource(f.Severity switch { Severity.Bad => "Critical", Severity.Warn => "Caution", _ => "Info" }) as Brush,
                 f.Title, f.Detail,
-                f.Page is null ? null : Loc.T("Open", "Aç"),
-                f.Page is null ? null : () => Go(f.Page, f.Key))).ToList();
+                f.Page is not null ? Loc.T("Open", "Aç") : f.Key == "crashes" ? (crashlens is null ? Loc.T("Get Crashlens", "Crashlens'i edin") : Loc.T("Open Crashlens", "Crashlens'i aç")) : null,
+                f.Page is not null ? () => Go(f.Page, f.Key) : f.Key == "crashes" ? () => OpenCrashlens(crashlens) : null)).ToList();
             TodoHeader.Visibility = Todo.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var fresh = Watch.RecentlyAdded(7);
@@ -142,6 +143,10 @@ public partial class OverviewPage : UserControl, IPage
         MainWindow.Current?.Navigate(page);
         if (key == "leftovers" || key == "suspicious") StartupPage.Current?.ShowNeedsALook();
     }
+
+    /// <summary>Crashlens is Kestrel's sibling that explains crashes; open it if installed.</summary>
+    static void OpenCrashlens(string? path) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path ?? "https://github.com/mustafamelihcetin/Crashlens") { UseShellExecute = true });
 
     void OnTidy(object sender, RoutedEventArgs e) => Go(TidyButton.Tag as string ?? "startup");
     void OnRecheck(object sender, RoutedEventArgs e) => _ = Load(true);

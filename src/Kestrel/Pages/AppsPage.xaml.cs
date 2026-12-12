@@ -46,6 +46,8 @@ public partial class AppsPage : UserControl, IPage
         Header.Text = Loc.T("Apps", "Uygulamalar");
         WingetButton.Content = Loc.T("Update all apps", "Tüm uygulamaları güncelle");
         WingetButton.ToolTip = Loc.T("Runs “winget upgrade --all” in a window you can watch.", "“winget upgrade --all” komutunu izleyebileceğin bir pencerede çalıştırır.");
+        StoreButton.Content = Loc.T("Store apps…", "Mağaza uygulamaları…");
+        StoreButton.ToolTip = Loc.T("Microsoft Store apps are managed in Windows Settings.", "Microsoft Store uygulamaları Windows Ayarları'ndan yönetilir.");
         SearchBox.Attach(Search, Loc.T("Search apps", "Uygulama ara"));
         Sort.ItemsSource = new[] { Loc.T("By name", "Ada göre"), Loc.T("Largest first", "En büyük önce"), Loc.T("Newest first", "En yeni önce") };
         Sort.SelectedIndex = 0;
@@ -138,6 +140,9 @@ public partial class AppsPage : UserControl, IPage
     }
 
     void OnSkipLeftovers(object sender, RoutedEventArgs e) => LeftoverCard.Visibility = Visibility.Collapsed;
+
+    void OnStore(object sender, RoutedEventArgs e) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true });
 
     void OnWinget(object sender, RoutedEventArgs e)
     {

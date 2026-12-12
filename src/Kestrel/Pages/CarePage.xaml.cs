@@ -35,6 +35,13 @@ public partial class CarePage : UserControl, IPage
         System.Windows.Automation.AutomationProperties.SetName(WeeklyToggle, WeeklyTitle.Text);
         System.Windows.Automation.AutomationProperties.SetName(WatchToggle, WatchTitle.Text);
 
+        AboutHeader.Text = Loc.T("About", "Hakkında");
+        AboutVersion.Text = $"Kestrel {Updates.Current.ToString(3)}";
+        AboutText.Text = Loc.T("Free and open source (MIT). No ads, no telemetry. Kestrel only goes online when you press “Check for updates”.",
+                               "Ücretsiz ve açık kaynak (MIT). Reklam yok, telemetri yok. Kestrel yalnız “Güncellemeleri denetle”ye basınca internete çıkar.");
+        UpdateButton.Content = Loc.T("Check for updates", "Güncellemeleri denetle");
+        SourceButton.Content = Loc.T("Source code", "Kaynak kod");
+        DataButton.Content = Loc.T("Open Kestrel's data folder", "Kestrel veri klasörünü aç");
         var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         Tools.ItemsSource = new List<ToolVm>
         {
@@ -110,6 +117,30 @@ public partial class CarePage : UserControl, IPage
             Banner.Show(BannerKind.Critical, ex.Message);
         }
     }
+
+    async void OnCheckUpdate(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        try
+        {
+            var (latest, url) = await Updates.Latest();
+            if (latest is null) Banner.Show(BannerKind.Caution, Loc.T("Couldn't reach GitHub. Try again later.", "GitHub'a ulaşılamadı. Sonra yeniden dene."));
+            else if (Updates.IsNewer(latest, Updates.Current))
+                Banner.Show(BannerKind.Info, Loc.T($"Kestrel {latest} is available.", $"Kestrel {latest} çıktı."), Loc.T("Download", "İndir"),
+                    () => Process.Start(new ProcessStartInfo(url ?? Updates.ReleasesUrl) { UseShellExecute = true }));
+            else Banner.Show(BannerKind.Success, Loc.T("You have the latest version.", "En son sürümü kullanıyorsun."));
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            Banner.Show(BannerKind.Caution, Loc.T("Couldn't reach GitHub. Check your connection.", "GitHub'a ulaşılamadı. Bağlantını kontrol et."));
+        }
+        finally { UpdateButton.IsEnabled = true; }
+    }
+
+    void OnSource(object sender, RoutedEventArgs e) =>
+        Process.Start(new ProcessStartInfo($"https://github.com/{Updates.Repo}") { UseShellExecute = true });
+
+    void OnData(object sender, RoutedEventArgs e) => Process.Start("explorer.exe", $"\"{AppData.Dir("")}\"");
 
     void OnTool(object sender, RoutedEventArgs e)
     {

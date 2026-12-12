@@ -80,3 +80,19 @@ public class HealthTests
         Assert.InRange(score, 0, 100);
     }
 }
+
+public class UpdateTests
+{
+    [Theory]
+    [InlineData("v1.0", "1.0.0")]
+    [InlineData("1.2.3", "1.2.3")]
+    [InlineData("v2", "2.0.0")]
+    public void Parses_tags(string tag, string expected) => Assert.Equal(Version.Parse(expected), Updates.Parse(tag));
+
+    [Fact]
+    public void Compares_ignoring_revision()
+    {
+        Assert.True(Updates.IsNewer(new Version(1, 1, 0), new Version(1, 0, 0, 0)));
+        Assert.False(Updates.IsNewer(new Version(1, 0, 0), new Version(1, 0, 0, 0)));
+    }
+}
