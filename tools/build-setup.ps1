@@ -1,6 +1,6 @@
 # Publishes self-contained Kestrel (no .NET install needed, ReadyToRun for fast start) and builds the installer.
 # Output: artifacts\Kestrel-Setup-<version>.exe and artifacts\publish\Kestrel.exe
-param([string]$Version = "1.1.0", [string]$Iscc = "")
+param([string]$Version = "1.2.0", [string]$Iscc = "")
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path "$PSScriptRoot\.."
 $pub = Join-Path $root "artifacts\publish"

@@ -1,8 +1,8 @@
-# Kestrel — QA report (v1.1)
+# Kestrel — QA report (v1.2)
 
 How Kestrel was checked before release, and what is still open.
 
-## Automated (91 tests, `dotnet test`)
+## Automated (95 tests, `dotnet test`)
 
 | Area | What is verified |
 |---|---|
@@ -62,6 +62,25 @@ moves under the list, cards go 4 → 2 → 1 columns, filters wrap.
 * Installer: per-user, no admin prompt, self-contained; verified install → run → uninstall
   leaves no files or Uninstall entry.
 
+## v1.2 UI/UX audit
+
+Every page was reviewed against "an ordinary user must understand it and not be scared by it".
+
+* **Switches** are a custom control: mouse, keyboard and screen readers go through one path, and
+  a switch only changes after the change really happened. Verified with UI Automation: one press
+  → applied and journaled; second press → exactly as before.
+* Tweaks that were already on before Kestrel (or set elsewhere) can now be turned off: Kestrel
+  returns them to the Windows default, undoable from History.
+* **Cleanup** is grouped as *Recommended* (ticked) and *If you like*, each with one calm sentence
+  based on what was found (7 MB of blue-screen dumps → "small, better kept"; 30 GB shader cache →
+  "games rebuild it, first launch a little slower"). Empty and admin-only items wait in a closed
+  section. A visible promise: Downloads, Documents, Desktop and Pictures are never touched (also
+  a test).
+* **Boot** shows the typical (median) boot; boots that waited at the sign-in screen are clipped
+  and marked ↑ instead of flattening the chart.
+* "Unsigned" is a neutral badge with a one-line explanation, not a warning.
+* The menu opens on any width (☰); the admin button has a shield and a tooltip.
+
 ## Bugs found and fixed during QA
 
 * Bare program names (`explorer.exe`, `conhost.exe`) were reported as missing files.
@@ -71,6 +90,8 @@ moves under the list, cards go 4 → 2 → 1 columns, filters wrap.
 * App Paths under `C:\Windows\SystemApps` looked missing because of access rules.
 * Deleting an already-deleted task threw.
 * A delayed service stayed delayed after "Start normally".
+* Screen-reader toggles flipped a switch without applying the setting.
+* A tweak that was already on could not be switched off.
 * (CI, admin) Tweaks that created a registry key left it behind after undo.
 * (CI) A task deleted during a scan ended the whole scheduled-task scan.
 * A normal launch crashed while an elevated Kestrel was running.

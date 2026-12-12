@@ -48,7 +48,7 @@ want to change machine-wide entries. The ☰ button opens or closes the menu.
 ```
 dotnet build Kestrel.slnx
 dotnet test
-./tools/build-setup.ps1 -Version 1.1.0   # installer, needs Inno Setup 6
+./tools/build-setup.ps1 -Version 1.2.0   # installer, needs Inno Setup 6
 ```
 
 Requires Windows 10/11 and the .NET 10 SDK. See [docs/PLAN.md](docs/PLAN.md),
