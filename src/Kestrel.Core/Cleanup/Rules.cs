@@ -90,7 +90,8 @@ public static class Rules
         },
         new()
         {
-            Id = "shaders", Category = CleanCategory.Apps, DefaultOn = true,
+            Id = "shaders", Category = CleanCategory.Apps, DefaultOn = false,
+            Caution = Loc.T("Games may stutter for a while as shaders are rebuilt.", "Gölgelendiriciler yeniden oluşturulurken oyunlar bir süre takılabilir."),
             Name = Loc.T("Graphics shader caches", "Grafik gölgelendirici önbellekleri"),
             Description = Loc.T("DirectX, NVIDIA and AMD shader caches. Games rebuild them on first launch.", "DirectX, NVIDIA ve AMD gölgelendirici önbellekleri. Oyunlar ilk açılışta yeniden oluşturur."),
             Roots = () => new[] { "D3DSCache", @"NVIDIA\DXCache", @"NVIDIA\GLCache", @"AMD\DxCache", @"AMD\DxcCache", @"AMD\VkCache" }
