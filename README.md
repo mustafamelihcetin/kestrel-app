@@ -24,9 +24,16 @@ No ads, no telemetry, nothing running in the background.
 
 ## Download
 
-Get `Kestrel.exe` from [Releases](../../releases). It needs the
-[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Run it as yourself;
-use **Restart as admin** in the sidebar only when you want to change machine-wide entries.
+From [Releases](../../releases):
+
+* **Kestrel-Setup-x.y.z.exe** (recommended) — installs for your user without an admin prompt,
+  includes everything it needs, adds a Start menu entry, and removes itself cleanly: uninstalling
+  puts back any program Kestrel delayed and deletes Kestrel's scheduled tasks.
+* **Kestrel-x.y.z-portable.exe** — a single file, no install; needs the
+  [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+Run it as yourself; use **Restart as admin** (the shield at the bottom of the menu) only when you
+want to change machine-wide entries. The ☰ button opens or closes the menu.
 
 ## Safety
 
@@ -41,6 +48,7 @@ use **Restart as admin** in the sidebar only when you want to change machine-wid
 ```
 dotnet build Kestrel.slnx
 dotnet test
+./tools/build-setup.ps1 -Version 1.1.0   # installer, needs Inno Setup 6
 ```
 
 Requires Windows 10/11 and the .NET 10 SDK. See [docs/PLAN.md](docs/PLAN.md),

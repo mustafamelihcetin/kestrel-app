@@ -20,8 +20,11 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="16,8,8,16">
-                <Image Source="Assets/kestrel.ico" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" />
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="6,4,8,12">
+                <Button x:Name="RailToggle" Click="OnRailToggle" Width="44" Height="40" Padding="0" Background="Transparent" BorderThickness="0">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE700;" HorizontalAlignment="Center" />
+                </Button>
+                <Image x:Name="BrandIcon" Source="Assets/kestrel.ico" Width="22" Height="22" Margin="6,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock x:Name="Brand" Text="Kestrel" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
             <ListBox x:Name="Nav" Grid.Row="1" SelectionChanged="OnNavigate" BorderThickness="0" Background="Transparent"
@@ -37,9 +40,9 @@
                 </ListBox.ItemTemplate>
             </ListBox>
             <StackPanel Grid.Row="2" Margin="8,8,8,0">
-                <Button x:Name="AdminButton" Click="OnRestartAdmin" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                <Button x:Name="AdminButton" Click="OnRestartAdmin" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" MinHeight="40">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7EF;" />
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xEA18;" Foreground="{DynamicResource Accent}" />
                         <TextBlock x:Name="AdminLabel" Margin="10,0,0,0" />
                     </StackPanel>
                 </Button>

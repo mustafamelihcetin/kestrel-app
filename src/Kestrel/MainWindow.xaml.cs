@@ -51,7 +51,11 @@ public partial class MainWindow : Window
 
         AdminLabel.Text = Elevation.IsAdmin ? Loc.T("Running as admin", "Yönetici olarak çalışıyor") : Loc.T("Restart as admin", "Yönetici olarak aç");
         AdminButton.IsEnabled = !Elevation.IsAdmin;
+        AdminButton.ToolTip = Elevation.IsAdmin
+            ? Loc.T("Kestrel can change machine-wide settings.", "Kestrel tüm bilgisayarı etkileyen ayarları değiştirebilir.")
+            : Loc.T("Restart Kestrel as administrator to change settings that affect every user.", "Tüm kullanıcıları etkileyen ayarları değiştirmek için Kestrel'i yönetici olarak yeniden aç.");
         AutomationProperties.SetName(AdminButton, AdminLabel.Text);
+        _railPref = LoadRailPref();
 
         CommandBindings.Add(new CommandBinding(NavigationCommands.Refresh, (_, _) => (Host.Content as IPage)?.OnShown()));
         // Ctrl+1..9 jump to a section.
@@ -111,11 +115,43 @@ public partial class MainWindow : Window
         var w = width >= 1280 ? WidthClass.Wide : width >= 800 ? WidthClass.Medium : WidthClass.Narrow;
         if (w == _width) return;
         _width = w;
-        bool rail = w == WidthClass.Wide;
-        RailColumn.Width = new GridLength(rail ? 220 : 56);
-        Brand.Visibility = AdminLabel.Visibility = rail ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var entry in _entries) entry.LabelVisibility = rail ? Visibility.Visible : Visibility.Collapsed;
+        ApplyRail();
         (Host.Content as IPage)?.SetLayout(w);
+    }
+
+    // The rail opens by itself on wide windows; the ☰ button overrides that and is remembered.
+    bool? _railPref;
+
+    void ApplyRail()
+    {
+        bool open = _width == WidthClass.Narrow ? _railOpenNarrow : _railPref ?? _width == WidthClass.Wide;
+        RailColumn.Width = new GridLength(open ? 220 : 56);
+        Brand.Visibility = BrandIcon.Visibility = AdminLabel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var entry in _entries) entry.LabelVisibility = open ? Visibility.Visible : Visibility.Collapsed;
+        var label = open ? Loc.T("Collapse menu", "Menüyü daralt") : Loc.T("Expand menu", "Menüyü genişlet");
+        RailToggle.ToolTip = label;
+        AutomationProperties.SetName(RailToggle, label);
+    }
+
+    bool _railOpenNarrow;
+
+    void OnRailToggle(object sender, RoutedEventArgs e)
+    {
+        bool open = RailColumn.Width.Value > 100;
+        if (_width == WidthClass.Narrow) _railOpenNarrow = !open; // temporary on small windows
+        else { _railPref = !open; SaveRailPref(_railPref.Value); }
+        ApplyRail();
+    }
+
+    static bool? LoadRailPref()
+    {
+        try { var f = AppData.File("rail.txt"); return File.Exists(f) ? File.ReadAllText(f).Trim() == "open" : null; }
+        catch (IOException) { return null; }
+    }
+
+    static void SaveRailPref(bool open)
+    {
+        try { File.WriteAllText(AppData.File("rail.txt"), open ? "open" : "closed"); } catch (IOException) { }
     }
 
     void OnRestartAdmin(object sender, RoutedEventArgs e) => RestartAsAdmin();

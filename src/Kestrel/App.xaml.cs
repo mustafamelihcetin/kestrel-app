@@ -35,10 +35,22 @@ public partial class App : Application
 
         // Headless runs from Kestrel's scheduled tasks don't take the single-instance lock.
         if (e.Args.Contains("--maintain")) { WatchCheck.Maintain(); Shutdown(); return; }
+        if (e.Args.Contains("--uninstall")) { Core.Care.Uninstall.Run(); Shutdown(); return; }
         if (e.Args.Contains("--check")) { ShutdownMode = ShutdownMode.OnExplicitShutdown; WatchCheck.Run(); return; }
 
-        _instance = new Mutex(true, InstanceName, out bool first);
-        _activate = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Activate");
+        // An elevated Kestrel owns objects a normal one may not open: treat that as "already running".
+        bool first;
+        try
+        {
+            _instance = new Mutex(true, InstanceName, out first);
+            _activate = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".Activate");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            try { if (EventWaitHandle.TryOpenExisting(InstanceName + ".Activate", out var ev)) ev.Set(); } catch { }
+            Shutdown();
+            return;
+        }
         // An elevated restart must not be blocked by the instance it replaces, which is closing.
         if (!first && !Acquire(_instance, TimeSpan.FromSeconds(e.Args.Contains("--page") ? 5 : 0)))
         {

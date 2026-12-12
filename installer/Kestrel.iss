@@ -1,0 +1,63 @@
+; Kestrel installer (Inno Setup 6). Build: tools\build-setup.ps1
+; Per-user by default (no admin prompt); "Install for all users" is offered in the dialog.
+
+#ifndef AppVersion
+  #define AppVersion "1.1.0"
+#endif
+#ifndef SourceDir
+  #define SourceDir "..\artifacts\publish"
+#endif
+
+[Setup]
+AppId={{6C1E2B8A-4F7D-4E52-9B4C-2A8F0E6D7C31}
+AppName=Kestrel
+AppVersion={#AppVersion}
+AppVerName=Kestrel {#AppVersion}
+AppPublisher=mustafamelihcetin
+AppPublisherURL=https://github.com/mustafamelihcetin/kestrel-app
+AppSupportURL=https://github.com/mustafamelihcetin/kestrel-app/issues
+AppUpdatesURL=https://github.com/mustafamelihcetin/kestrel-app/releases
+DefaultDirName={autopf}\Kestrel
+DefaultGroupName=Kestrel
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0.17763
+OutputDir=..\artifacts
+OutputBaseFilename=Kestrel-Setup-{#AppVersion}
+SetupIconFile=..\src\Kestrel\Assets\kestrel.ico
+UninstallDisplayIcon={app}\Kestrel.exe
+UninstallDisplayName=Kestrel
+WizardStyle=modern
+Compression=lzma2/ultra64
+SolidCompression=yes
+CloseApplications=yes
+RestartApplications=no
+LicenseFile=..\LICENSE
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\Kestrel"; Filename: "{app}\Kestrel.exe"
+Name: "{autodesktop}\Kestrel"; Filename: "{app}\Kestrel.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\Kestrel.exe"; Description: "{cm:LaunchProgram,Kestrel}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; Put back programs Kestrel delayed, and remove Kestrel's own scheduled tasks.
+Filename: "{app}\Kestrel.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "KestrelCleanup"
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}"

@@ -1,8 +1,8 @@
-# Kestrel — QA report (v1.0)
+# Kestrel — QA report (v1.1)
 
 How Kestrel was checked before release, and what is still open.
 
-## Automated (81 tests, `dotnet test`)
+## Automated (91 tests, `dotnet test`)
 
 | Area | What is verified |
 |---|---|
@@ -20,6 +20,8 @@ How Kestrel was checked before release, and what is still open.
 | Health | Score 0–100, every deduction has a reason |
 | Palette | WCAG 2.2 AA contrast for all text colours on light and dark surfaces |
 | Performance | Full startup scan < 3 s |
+| Machine-wide (admin) | HKLM tweak, HKLM Run entry, a real probe service (off → on, delay → normal), HKLM registry fix + undo, admin-only boot log — run on GitHub's elevated runners |
+| Updates | Release tag parsing and version comparison |
 
 ## Measured on a real PC
 
@@ -46,6 +48,20 @@ How Kestrel was checked before release, and what is still open.
 Checked at 760, 900, 1200 and 1400 px: the rail collapses to icons below 1280 px, the detail pane
 moves under the list, cards go 4 → 2 → 1 columns, filters wrap.
 
+## v1.1 hardening
+
+* Unexpected errors are caught, logged to `%LocalAppData%\Kestrel\errors.log`, and shown
+  without closing the app.
+* One Kestrel per user; a second launch brings the first window forward (also when the first one
+  runs elevated).
+* Follows Windows' **Text size** setting up to 225 %; screenshot-checked at 175 %.
+* Kestrel's scheduled tasks repair their path if Kestrel is moved or reinstalled.
+* The menu can be opened on any window width with ☰, and the choice is remembered; the admin
+  button has a shield icon and an explanation.
+* Default Startup filter "Programs you installed" hides Microsoft's own tasks and services.
+* Installer: per-user, no admin prompt, self-contained; verified install → run → uninstall
+  leaves no files or Uninstall entry.
+
 ## Bugs found and fixed during QA
 
 * Bare program names (`explorer.exe`, `conhost.exe`) were reported as missing files.
@@ -55,6 +71,9 @@ moves under the list, cards go 4 → 2 → 1 columns, filters wrap.
 * App Paths under `C:\Windows\SystemApps` looked missing because of access rules.
 * Deleting an already-deleted task threw.
 * A delayed service stayed delayed after "Start normally".
+* (CI, admin) Tweaks that created a registry key left it behind after undo.
+* (CI) A task deleted during a scan ended the whole scheduled-task scan.
+* A normal launch crashed while an elevated Kestrel was running.
 * NVIDIA's 30 GB shader cache was pre-selected for cleaning (it causes game stutter) — now opt-in.
 * Disk map waited for a whole drive before showing anything — now progressive and cached.
 
@@ -62,6 +81,5 @@ moves under the list, cards go 4 → 2 → 1 columns, filters wrap.
 
 * Detailed boot culprits need admin (Windows keeps them in an admin-only log).
 * Changes to machine-wide entries need "Restart as admin".
-* Text scaling above 150 % was reasoned about (all text wraps, no fixed heights) but not
-  screenshot-tested.
+* Admin paths are verified in CI, not by hand on this PC.
 * Not code-signed yet, so SmartScreen will warn on first run.
