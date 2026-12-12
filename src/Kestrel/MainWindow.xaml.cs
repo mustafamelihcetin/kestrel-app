@@ -168,6 +168,7 @@ public partial class MainWindow : Window
     public void RestartAsAdmin()
     {
         var key = (Nav.SelectedItem as NavEntry)?.Key ?? "";
-        if (Elevation.RestartElevated($"--page {key}")) Application.Current.Shutdown();
+        // With "open as admin without asking" set up, no UAC prompt; otherwise the usual one.
+        if (Core.Care.AdminTask.TryRun($"--page {key}") || Elevation.RestartElevated($"--page {key}")) Application.Current.Shutdown();
     }
 }

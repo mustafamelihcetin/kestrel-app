@@ -28,14 +28,18 @@ GitHub for the latest version (at most once a day; can be turned off in **Care �
 
 From [Releases](../../releases):
 
-* **Kestrel-Setup-x.y.z.exe** (recommended) — installs for your user without an admin prompt,
-  includes everything it needs, adds a Start menu entry, and removes itself cleanly: uninstalling
-  puts back any program Kestrel delayed and deletes Kestrel's scheduled tasks.
+* **Kestrel-Setup-x.y.z.exe** (recommended) — installs for all users in Program Files (one admin
+  prompt; "only for me" is offered too), includes everything it needs, and removes itself cleanly:
+  uninstalling puts back any program Kestrel delayed and deletes Kestrel's scheduled tasks.
 * **Kestrel-x.y.z-portable.exe** — a single file, no install; needs the
   [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-Run it as yourself; use **Restart as admin** (the shield at the bottom of the menu) only when you
-want to change machine-wide entries. The ☰ button opens or closes the menu.
+Kestrel opens without a UAC prompt and asks only when a change needs admin rights (**Restart as
+admin**, the shield at the bottom of the menu). If you'd rather it always had them, turn on
+**Care › Open as admin without asking**: like CCleaner's "skip UAC", it creates a task once (one
+prompt) and Kestrel starts through it from then on. It's only offered when Kestrel is in Program
+Files, because a task like that pointing at a user-writable folder would let any program gain admin
+rights silently.
 
 ## Safety
 
@@ -50,7 +54,7 @@ want to change machine-wide entries. The ☰ button opens or closes the menu.
 ```
 dotnet build Kestrel.slnx
 dotnet test
-./tools/build-setup.ps1 -Version 1.3.0   # installer, needs Inno Setup 6
+./tools/build-setup.ps1 -Version 1.4.0   # installer, needs Inno Setup 6
 ```
 
 Requires Windows 10/11 and the .NET 10 SDK. See [docs/PLAN.md](docs/PLAN.md),

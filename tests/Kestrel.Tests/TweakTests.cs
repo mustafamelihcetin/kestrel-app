@@ -78,6 +78,15 @@ public class TweakTests : IDisposable
     [Fact]
     public void Catalog_reads_without_throwing() { foreach (var t in Catalog.All()) _ = t.IsApplied(); }
 
+    [Theory]
+    [InlineData(@"C:\Program Files\Kestrel\Kestrel.exe", true)]
+    [InlineData(@"C:\Program Files (x86)\Kestrel\Kestrel.exe", true)]
+    [InlineData(@"C:\Users\x\AppData\Local\Programs\Kestrel\Kestrel.exe", false)]
+    [InlineData(@"C:\Program Files Evil\Kestrel.exe", false)]
+    [InlineData(null, false)]
+    public void No_prompt_admin_only_from_protected_folders(string? exe, bool safe) =>
+        Assert.Equal(safe, AdminTask.IsSafeLocation(exe));
+
     [Fact]
     public void Scheduled_tasks_round_trip()
     {

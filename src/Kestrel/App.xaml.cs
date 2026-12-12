@@ -38,6 +38,19 @@ public partial class App : Application
         if (e.Args.Contains("--uninstall")) { Core.Care.Uninstall.Run(); Shutdown(); return; }
         if (e.Args.Contains("--check")) { ShutdownMode = ShutdownMode.OnExplicitShutdown; WatchCheck.Run(); return; }
 
+        // "Open as admin without asking": a normal start hands over to the elevated task and exits.
+        if (!Elevation.IsAdmin && !e.Args.Contains("--no-elevate") && Core.Care.AdminTask.TryRun($"--page {Arg(e, "--page") ?? "overview"}"))
+        {
+            Shutdown();
+            return;
+        }
+        // One-time switch requested from Care (this run was started elevated for it).
+        if (Arg(e, "--admin-task") is { } at && Elevation.IsAdmin)
+        {
+            try { if (at == "on") Core.Care.AdminTask.Enable(Environment.ProcessPath!); else Core.Care.AdminTask.Disable(); }
+            catch (Exception ex) { ErrorLog.Write(ex, "AdminTask toggle"); }
+        }
+
         // An elevated Kestrel owns objects a normal one may not open: treat that as "already running".
         bool first;
         try

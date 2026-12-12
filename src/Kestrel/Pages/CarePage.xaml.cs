@@ -29,6 +29,8 @@ public partial class CarePage : UserControl, IPage
         WatchTitle.Text = Loc.T("Tell me when something new starts with Windows", "Windows ile yeni bir şey başladığında bana söyle");
         WatchText.Text = Loc.T("Two minutes after you sign in, Kestrel checks once and notifies you if a program added itself to startup.",
                                "Oturum açtıktan iki dakika sonra Kestrel bir kez bakar; bir program kendini başlangıca eklediyse bildirir.");
+        AdminTitle.Text = Loc.T("Open as admin without asking", "Yönetici olarak açarken sorma");
+        System.Windows.Automation.AutomationProperties.SetName(AdminToggle, AdminTitle.Text);
         RepairHeader.Text = Loc.T("Repair", "Onarım");
         RepairNote.Text = Loc.T("These run Windows' own tools in a window so you can watch them work.", "Bunlar Windows'un kendi araçlarını, çalışmalarını izleyebileceğin bir pencerede çalıştırır.");
         System.Windows.Automation.AutomationProperties.SetName(Tools, RepairHeader.Text);
@@ -76,6 +78,14 @@ public partial class CarePage : UserControl, IPage
 
     public void OnShown()
     {
+        bool safe = AdminTask.IsSafeLocation(Environment.ProcessPath);
+        AdminToggle.IsChecked = AdminTask.IsOn;
+        AdminToggle.IsEnabled = safe;
+        AdminText.Text = safe
+            ? Loc.T("Kestrel always opens with admin rights, without the Windows prompt each time. Setting it up asks once.",
+                    "Kestrel her açılışta Windows'un sorusu olmadan yönetici yetkisiyle açılır. Kurmak için bir kez sorar.")
+            : Loc.T("Available when Kestrel is installed for all users (in Program Files). In a folder your account can change, it wouldn't be safe: another program could use it to get admin rights silently.",
+                    "Kestrel tüm kullanıcılar için (Program Files'a) kurulduğunda kullanılabilir. Hesabının değiştirebildiği bir klasörde güvenli olmaz: başka bir program bunu kullanıp sessizce yönetici yetkisi alabilirdi.");
         WeeklyToggle.IsChecked = Automation.IsOn(Automation.WeeklyTask);
         WatchToggle.IsChecked = Automation.IsOn(Automation.WatchTask);
     }
@@ -102,6 +112,27 @@ public partial class CarePage : UserControl, IPage
 
     void OnWatch(object sender, RoutedEventArgs e) => SetAuto(WatchToggle, on => Automation.SetWatch(on, Environment.ProcessPath!),
         Loc.T("Startup watch", "Başlangıç bekçisi"));
+
+    void OnAdminTask(object sender, RoutedEventArgs e)
+    {
+        bool on = AdminToggle.IsChecked != true;
+        if (!Elevation.IsAdmin)
+        {
+            // Setting it up (or removing it) needs admin once: restart elevated to do it.
+            if (Elevation.RestartElevated($"--page care --admin-task {(on ? "on" : "off")}")) Application.Current.Shutdown();
+            else Banner.Show(BannerKind.Info, Loc.T("Cancelled.", "İptal edildi."));
+            return;
+        }
+        try
+        {
+            if (on) AdminTask.Enable(Environment.ProcessPath!); else AdminTask.Disable();
+            AdminToggle.IsChecked = AdminTask.IsOn;
+            Journal.Shared.Add(new ChangeRecord { Title = on ? Loc.T("Open as admin without asking: on", "Yönetici olarak açarken sorma: açık") : Loc.T("Open as admin without asking: off", "Yönetici olarak açarken sorma: kapalı"), Kind = "automation", CanUndo = false });
+            Banner.Show(BannerKind.Success, on ? Loc.T("Done. From now on Kestrel opens with admin rights and no prompt.", "Tamam. Kestrel artık soru sormadan yönetici yetkisiyle açılacak.")
+                                               : Loc.T("Off. Kestrel opens normally and asks when it needs admin rights.", "Kapalı. Kestrel normal açılır, yönetici yetkisi gerekince sorar."));
+        }
+        catch (Exception ex) { Banner.Show(BannerKind.Critical, ex.Message); }
+    }
 
     void SetAuto(Kestrel.Controls.Switch box, Action<bool> set, string what)
     {

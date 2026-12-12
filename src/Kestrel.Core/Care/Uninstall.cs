@@ -15,7 +15,7 @@ public static class Uninstall
         {
             try { Undo.Group(r.Group!, j); } catch (Exception ex) { ErrorLog.Write(ex, "Uninstall undo"); }
         }
-        foreach (var t in new[] { Automation.WeeklyTask, Automation.WatchTask })
+        foreach (var t in new[] { Automation.WeeklyTask, Automation.WatchTask, AdminTask.Name })
             TaskSource.Delete("\\" + t);
     }
 }

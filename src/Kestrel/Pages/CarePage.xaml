@@ -20,12 +20,21 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
-                    <Border Padding="18,12">
+                    <Border Padding="18,12" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
                         <DockPanel>
                             <c:Switch x:Name="WatchToggle" DockPanel.Dock="Right" ToggleRequested="OnWatch" Width="46" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock x:Name="WatchTitle" FontWeight="SemiBold" />
                                 <TextBlock x:Name="WatchText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Padding="18,12">
+                        <DockPanel>
+                            <c:Switch x:Name="AdminToggle" DockPanel.Dock="Right" ToggleRequested="OnAdminTask" Width="46" VerticalAlignment="Center" />
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock x:Name="AdminTitle" FontWeight="SemiBold" />
+                                <TextBlock x:Name="AdminText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" />
                             </StackPanel>
                         </DockPanel>
                     </Border>

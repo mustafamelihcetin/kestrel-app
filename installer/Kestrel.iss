@@ -1,8 +1,8 @@
 ; Kestrel installer (Inno Setup 6). Build: tools\build-setup.ps1
-; Per-user by default (no admin prompt); "Install for all users" is offered in the dialog.
+; All users (Program Files) by default, one admin prompt; "Only for me" is offered in the dialog.
 
 #ifndef AppVersion
-  #define AppVersion "1.3.0"
+  #define AppVersion "1.4.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"
@@ -20,7 +20,7 @@ AppUpdatesURL=https://github.com/mustafamelihcetin/kestrel-app/releases
 DefaultDirName={autopf}\Kestrel
 DefaultGroupName=Kestrel
 DisableProgramGroupPage=yes
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

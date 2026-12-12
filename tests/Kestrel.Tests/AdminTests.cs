@@ -99,6 +99,23 @@ public class AdminTests : IDisposable
         Assert.False(s.Denied);
     }
 
+    [Fact]
+    public void Admin_no_prompt_task_registers_and_removes()
+    {
+        if (!Admin) return;
+        var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "KestrelProbe", "Kestrel.exe");
+        Kestrel.Core.Care.AdminTask.Enable(exe);
+        try
+        {
+            Assert.True(Kestrel.Core.Care.AdminTask.IsOn);
+            Assert.Equal(exe, TaskSource.ExecPath("\\" + Kestrel.Core.Care.AdminTask.Name));
+            // The running test host is not that exe, so it must refuse to hand over.
+            Assert.False(Kestrel.Core.Care.AdminTask.TryRun("--page care"));
+        }
+        finally { Kestrel.Core.Care.AdminTask.Disable(); }
+        Assert.False(Kestrel.Core.Care.AdminTask.IsOn);
+    }
+
     static void Sc(string args)
     {
         using var p = Process.Start(new ProcessStartInfo("sc.exe", args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;

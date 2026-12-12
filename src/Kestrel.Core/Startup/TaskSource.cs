@@ -132,6 +132,15 @@ public static class TaskSource
         svc.GetFolder("\\").RegisterTask(name, xml, 6, null, null, 3);
     }
 
+    /// <summary>Runs a task on demand with one argument (its $(Arg0)).</summary>
+    public static bool Run(string taskPath, string arg)
+    {
+        dynamic svc = Connect();
+        dynamic task = svc.GetFolder("\\").GetTask(taskPath);
+        task.Run(arg);
+        return true;
+    }
+
     public static void Delete(string taskPath)
     {
         dynamic svc = Connect();

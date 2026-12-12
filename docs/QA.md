@@ -1,8 +1,8 @@
-# Kestrel — QA report (v1.3)
+# Kestrel — QA report (v1.4)
 
 How Kestrel was checked before release, and what is still open.
 
-## Automated (97 tests, `dotnet test`)
+## Automated (103 tests, `dotnet test`)
 
 | Area | What is verified |
 |---|---|
@@ -61,6 +61,19 @@ moves under the list, cards go 4 → 2 → 1 columns, filters wrap.
 * Default Startup filter "Programs you installed" hides Microsoft's own tasks and services.
 * Installer: per-user, no admin prompt, self-contained; verified install → run → uninstall
   leaves no files or Uninstall entry.
+
+## v1.4
+
+* **Open as admin without asking** (Care): a highest-privilege task for the current user, created
+  with one UAC prompt; normal starts and "Restart as admin" go through it. Refused unless Kestrel
+  is in Program Files, and refused if the task points at a different exe than the one running.
+  Registration/removal is tested on elevated CI; the prompt-free start itself can't be automated
+  (it needs a real UAC approval once) and was reasoned, not observed.
+* Installer defaults to all users (Program Files); in-app updates keep the install's scope.
+* Modern title bar: content extends into the caption, Windows draws its own buttons and Snap.
+* Overview loading state: spinning ring and one sentence instead of a "0" score and empty buttons.
+* Window size, position and maximised state are remembered (verified: 1000×650 at 150,120 and
+  maximised both restored).
 
 ## v1.3 updates without a server
 
