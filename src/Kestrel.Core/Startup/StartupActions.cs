@@ -1,0 +1,130 @@
+using Kestrel.Core.History;
+using Microsoft.Win32;
+
+namespace Kestrel.Core.Startup;
+
+/// <summary>Disable, enable and delay entries. Every change is journaled before it is made, so a
+/// crash in the middle never leaves an un-undoable state.</summary>
+public static class StartupActions
+{
+    public const int DefaultDelaySeconds = 60;
+
+    public static void Disable(AutostartEntry e, Journal j)
+    {
+        var group = Guid.NewGuid().ToString("N");
+        switch (e.Source)
+        {
+            case SourceKind.RunKey or SourceKind.StartupFolder:
+                SetApproved(e, enabled: false, j, group, Loc.T($"Disabled {e.Name} at startup", $"{e.Name} başlangıçta kapatıldı"));
+                break;
+            case SourceKind.ScheduledTask:
+                SetTask(e, false, j, group, Loc.T($"Disabled task {e.Name}", $"{e.Name} görevi kapatıldı"));
+                break;
+            case SourceKind.Service:
+                SetValue(e, e.Location, "Start", 3, RegistryValueKind.DWord, j, group,
+                    Loc.T($"Set service {e.Name} to manual start", $"{e.Name} servisi elle başlatmaya alındı"));
+                break;
+            case SourceKind.ImageHijack:
+                Capture(e, e.Data["key"], "Debugger", j, group, Loc.T($"Removed the hijack of {e.Name}", $"{e.Name} ele geçirmesi kaldırıldı"));
+                using (var k = RegistryUtil.Open(e.Data["key"], write: true)) k!.DeleteValue("Debugger", false);
+                break;
+            default:
+                throw new InvalidOperationException(Loc.T("This entry is shown for information only.", "Bu kayıt yalnızca bilgi içindir."));
+        }
+        e.State = EntryState.Disabled;
+    }
+
+    public static void Enable(AutostartEntry e, Journal j)
+    {
+        var group = Guid.NewGuid().ToString("N");
+        var title = Loc.T($"Enabled {e.Name} at startup", $"{e.Name} başlangıçta açıldı");
+        switch (e.Source)
+        {
+            case SourceKind.RunKey or SourceKind.StartupFolder:
+                SetApproved(e, enabled: true, j, group, title);
+                break;
+            case SourceKind.ScheduledTask when e.State == EntryState.Delayed:
+                // A Kestrel delay task: undoing the delay brings the original entry back.
+                var rec = j.Records.LastOrDefault(r => !r.Undone && r.Kind == "task-created" && r.Data.GetValueOrDefault("task") == e.Data["task"]);
+                if (rec?.Group is { } g) { Undo.Group(g, j); e.State = EntryState.Enabled; return; }
+                SetTask(e, true, j, group, title);
+                break;
+            case SourceKind.ScheduledTask:
+                SetTask(e, true, j, group, title);
+                break;
+            case SourceKind.Service:
+                SetValue(e, e.Location, "Start", 2, RegistryValueKind.DWord, j, group, title);
+                break;
+            default:
+                throw new InvalidOperationException(Loc.T("This entry is shown for information only.", "Bu kayıt yalnızca bilgi içindir."));
+        }
+        e.State = EntryState.Enabled;
+    }
+
+    /// <summary>Starts it later instead of at once: services become "Automatic (delayed)", Run and
+    /// startup-folder entries move to a Kestrel logon task with a delay.</summary>
+    public static void Delay(AutostartEntry e, Journal j, int seconds = DefaultDelaySeconds)
+    {
+        var group = Guid.NewGuid().ToString("N");
+        var title = Loc.T($"Delayed {e.Name} by {seconds} s", $"{e.Name} {seconds} sn ertelendi");
+        switch (e.Source)
+        {
+            case SourceKind.Service:
+                SetValue(e, e.Location, "DelayedAutostart", 1, RegistryValueKind.DWord, j, group, title);
+                break;
+            case SourceKind.RunKey or SourceKind.StartupFolder:
+                var (exe, args) = SplitCommand(e);
+                var taskPath = TaskSource.CreateDelayed(e.Name, exe, args, seconds);
+                j.Add(new ChangeRecord
+                {
+                    Title = title, Kind = "task-created", Group = group,
+                    Data = { ["target"] = e.Id, ["task"] = taskPath },
+                });
+                SetApproved(e, enabled: false, j, group, title);
+                break;
+            default:
+                throw new InvalidOperationException(Loc.T("This entry cannot be delayed.", "Bu kayıt ertelenemez."));
+        }
+        e.State = EntryState.Delayed;
+    }
+
+    static (string exe, string args) SplitCommand(AutostartEntry e)
+    {
+        var exe = e.ImagePath ?? e.Command;
+        var cmd = Environment.ExpandEnvironmentVariables(e.Command).Trim();
+        string args = "";
+        if (cmd.StartsWith('"')) { int end = cmd.IndexOf('"', 1); args = end > 0 ? cmd[(end + 1)..].Trim() : ""; }
+        else if (cmd.StartsWith(exe, StringComparison.OrdinalIgnoreCase)) args = cmd[exe.Length..].Trim();
+        return (exe, args);
+    }
+
+    static void SetApproved(AutostartEntry e, bool enabled, Journal j, string group, string title)
+    {
+        var key = e.Data["approvedKey"]; var name = e.Data["value"];
+        Capture(e, key, name, j, group, title);
+        RegistryUtil.Set(key, name, enabled ? StartupApproved.Enabled() : StartupApproved.Disabled(DateTime.UtcNow), RegistryValueKind.Binary);
+    }
+
+    static void SetValue(AutostartEntry e, string key, string name, int value, RegistryValueKind kind, Journal j, string group, string title)
+    {
+        Capture(e, key, name, j, group, title);
+        RegistryUtil.Set(key, name, value, kind);
+    }
+
+    static void Capture(AutostartEntry e, string key, string name, Journal j, string group, string title)
+    {
+        var d = RegistryUtil.Capture(key, name);
+        d["target"] = e.Id;
+        // Write access is checked before journaling, so a refused change leaves no phantom record.
+        using (var test = RegistryUtil.Open(key, write: true)) { }
+        j.Add(new ChangeRecord { Title = title, Kind = "regvalue", Group = group, Data = d });
+    }
+
+    static void SetTask(AutostartEntry e, bool enabled, Journal j, string group, string title)
+    {
+        var path = e.Data["task"];
+        bool old = TaskSource.GetEnabled(path);
+        TaskSource.SetEnabled(path, enabled); // throws before journaling if refused
+        j.Add(new ChangeRecord { Title = title, Kind = "task-enabled", Group = group, Data = { ["target"] = e.Id, ["task"] = path, ["old"] = old.ToString() } });
+    }
+}

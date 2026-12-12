@@ -1,0 +1,123 @@
+using System.Security;
+
+namespace Kestrel.Core.Startup;
+
+/// <summary>Scheduled tasks that start at boot or logon, through the Task Scheduler COM API.</summary>
+public static class TaskSource
+{
+    const int TriggerBoot = 8, TriggerLogon = 9, ActionExec = 0;
+    public const string DelayPrefix = "Kestrel delayed - ";
+
+    static dynamic Connect()
+    {
+        var t = Type.GetTypeFromProgID("Schedule.Service") ?? throw new InvalidOperationException("Task Scheduler unavailable");
+        dynamic svc = Activator.CreateInstance(t)!;
+        svc.Connect();
+        return svc;
+    }
+
+    public static IEnumerable<AutostartEntry> Scan()
+    {
+        var list = new List<AutostartEntry>();
+        dynamic svc = Connect();
+        Walk(svc.GetFolder("\\"), list);
+        return list;
+    }
+
+    static void Walk(dynamic folder, List<AutostartEntry> list)
+    {
+        dynamic tasks;
+        try { tasks = folder.GetTasks(1); } catch { return; } // 1 = include hidden
+        foreach (dynamic task in tasks)
+        {
+            try
+            {
+                dynamic def = task.Definition;
+                string? when = null;
+                foreach (dynamic trig in def.Triggers)
+                {
+                    int type = trig.Type;
+                    if (type == TriggerLogon) { when = "logon"; break; }
+                    if (type == TriggerBoot) when = "boot";
+                }
+                if (when is null) continue;
+                string cmd = "", exe = "";
+                foreach (dynamic act in def.Actions)
+                {
+                    if ((int)act.Type != ActionExec) continue;
+                    exe = act.Path ?? "";
+                    cmd = (exe + " " + (act.Arguments ?? "")).Trim();
+                    break;
+                }
+                string path = task.Path, name = task.Name;
+                bool isDelay = name.StartsWith(DelayPrefix, StringComparison.Ordinal);
+                list.Add(new AutostartEntry
+                {
+                    Id = $"task|{path}",
+                    Name = isDelay ? name[DelayPrefix.Length..] : name,
+                    Source = SourceKind.ScheduledTask,
+                    Location = Path.GetDirectoryName(path)?.Replace('/', '\\') ?? "\\",
+                    Command = string.IsNullOrEmpty(cmd) ? Loc.T("(COM handler)", "(COM işleyici)") : cmd,
+                    ImagePath = string.IsNullOrEmpty(exe) ? null : CommandLine.ExtractPath(exe.Contains(' ') && !exe.StartsWith('"') ? $"\"{exe}\"" : exe),
+                    MachineWide = when == "boot",
+                    State = !(bool)task.Enabled ? EntryState.Disabled : isDelay ? EntryState.Delayed : EntryState.Enabled,
+                    NeedsAdmin = !path.StartsWith("\\" + DelayPrefix, StringComparison.Ordinal),
+                    Description = (string?)def.RegistrationInfo.Description is { } d ? Indirect.Load(d) ?? "" : "",
+                    Data = { ["task"] = path, ["trigger"] = when },
+                });
+            }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { }
+        }
+        foreach (dynamic sub in folder.GetFolders(0)) Walk(sub, list);
+    }
+
+    public static bool GetEnabled(string taskPath)
+    {
+        dynamic svc = Connect();
+        return (bool)svc.GetFolder("\\").GetTask(taskPath).Enabled;
+    }
+
+    public static void SetEnabled(string taskPath, bool enabled)
+    {
+        dynamic svc = Connect();
+        try { svc.GetFolder("\\").GetTask(taskPath).Enabled = enabled; }
+        catch (UnauthorizedAccessException) { throw; }
+        catch (System.Runtime.InteropServices.COMException ex) when ((uint)ex.HResult == 0x80070005) { throw new UnauthorizedAccessException(ex.Message, ex); }
+    }
+
+    /// <summary>Creates a per-user logon task that runs the command after a delay. Returns its path.</summary>
+    public static string CreateDelayed(string name, string exe, string args, int seconds)
+    {
+        var taskName = DelayPrefix + Sanitize(name);
+        var user = SecurityElement.Escape(Environment.UserDomainName + "\\" + Environment.UserName);
+        var xml = $"""
+            <?xml version="1.0" encoding="UTF-16"?>
+            <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+              <RegistrationInfo><Author>Kestrel</Author><Description>{SecurityElement.Escape(Loc.T($"Starts {name} {seconds} s after you sign in. Created by Kestrel.", $"{name} programını oturum açtıktan {seconds} sn sonra başlatır. Kestrel oluşturdu."))}</Description></RegistrationInfo>
+              <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId><Delay>PT{seconds}S</Delay></LogonTrigger></Triggers>
+              <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+              <Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>7</Priority></Settings>
+              <Actions Context="Author"><Exec><Command>{SecurityElement.Escape(exe)}</Command><Arguments>{SecurityElement.Escape(args)}</Arguments></Exec></Actions>
+            </Task>
+            """;
+        dynamic svc = Connect();
+        svc.GetFolder("\\").RegisterTask(taskName, xml, 6, null, null, 3); // create or update, interactive token
+        return "\\" + taskName;
+    }
+
+    public static void Delete(string taskPath)
+    {
+        dynamic svc = Connect();
+        try { svc.GetFolder("\\").DeleteTask(taskPath.TrimStart('\\'), 0); }
+        catch (System.Runtime.InteropServices.COMException) { /* already gone */ }
+    }
+
+    public static bool Exists(string taskPath)
+    {
+        try { dynamic svc = Connect(); svc.GetFolder("\\").GetTask(taskPath); return true; }
+        catch { return false; }
+    }
+
+    internal static string Sanitize(string s) =>
+        new(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == '\\' ? '_' : c).ToArray());
+}
