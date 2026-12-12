@@ -42,7 +42,14 @@ public static partial class CleanupScanner
         }
     }
 
-    public static CleanResult Clean(CleanTarget t, CancellationToken ct = default)
+    /// <summary>The files a cleaner would remove, largest first, for the "see files" view.</summary>
+    public static List<FileInfo> ListFiles(CleanTarget t, int max = 5000, CancellationToken ct = default) =>
+        t.IsRecycleBin ? [] : t.Roots().SelectMany(r => Files(r, t, ct)).OrderByDescending(f => f.Length).Take(max).ToList();
+
+    public static CleanResult Clean(CleanTarget t, CancellationToken ct = default) => Clean(t, null, ct);
+
+    /// <summary>Cleans, leaving out the files the user unticked.</summary>
+    public static CleanResult Clean(CleanTarget t, IReadOnlySet<string>? keep, CancellationToken ct = default)
     {
         if (t.IsRecycleBin)
         {
@@ -54,6 +61,7 @@ public static partial class CleanupScanner
         {
             foreach (var f in Files(root, t, ct).ToList())
             {
+                if (keep is not null && keep.Contains(f.FullName)) continue; // the user chose to keep it
                 try
                 {
                     long len = f.Length;

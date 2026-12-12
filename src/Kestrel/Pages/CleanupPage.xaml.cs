@@ -31,9 +31,16 @@ public sealed class TargetVm(CleanTarget t) : INotifyPropertyChanged
     public bool Worthwhile => !Scanned || Bytes > 0 && !NeedsElevation;
     public bool NeedsElevation => Target.NeedsAdmin && !Elevation.IsAdmin;
     public long Bytes { get; set; }
+    /// <summary>Files the user unticked in "See files"; never cleaned.</summary>
+    public HashSet<string> Keep { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public long KeptBytes { get; set; }
+    public long Effective => Math.Max(0, Bytes - KeptBytes);
+    public string FilesLabel => Keep.Count == 0 ? Loc.T("See files", "Dosyaları gör") : Loc.T($"See files · {Keep.Count} kept", $"Dosyaları gör · {Keep.Count} korunuyor");
+    public string FilesName => Loc.T($"See files: {Name}", $"Dosyaları gör: {Name}");
+    public Visibility FilesVisibility => Scanned && Bytes > 0 && !NeedsElevation && !Target.IsRecycleBin ? Visibility.Visible : Visibility.Collapsed;
     public bool Scanned { get; set; }
     public bool Available => Scanned && Bytes > 0 && !NeedsElevation;
-    public string SizeText => !Scanned ? "…" : NeedsElevation ? "—" : Bytes == 0 ? Loc.T("Empty", "Boş") : Format.Bytes(Bytes);
+    public string SizeText => !Scanned ? "…" : NeedsElevation ? "—" : Bytes == 0 ? Loc.T("Empty", "Boş") : Format.Bytes(Effective);
     public string AccessibleName => $"{Name}, {SizeText}, {BadgeText}. {AdviceText}";
 
     bool _selected;
@@ -48,7 +55,8 @@ public sealed class TargetVm(CleanTarget t) : INotifyPropertyChanged
     public event Action? SelectionChanged;
 
     public void Refresh() { foreach (var p in new[] { nameof(Bytes), nameof(Available), nameof(SizeText), nameof(Selected), nameof(AccessibleName),
-        nameof(AdviceText), nameof(BadgeText), nameof(BadgeBrush), nameof(BadgeVisibility), nameof(AdviceVisibility) }) Changed(p); }
+        nameof(AdviceText), nameof(BadgeText), nameof(BadgeBrush), nameof(BadgeVisibility), nameof(AdviceVisibility),
+        nameof(FilesLabel), nameof(FilesVisibility) }) Changed(p); }
     public event PropertyChangedEventHandler? PropertyChanged;
     void Changed([CallerMemberName] string? n = null) => PropertyChanged?.Invoke(this, new(n));
 }
@@ -118,6 +126,8 @@ public partial class CleanupPage : UserControl, IPage
             Dispatcher.Invoke(() =>
             {
                 i.Bytes = s.Bytes; i.Scanned = true;
+                i.Keep.RemoveWhere(p => !File.Exists(p));
+                i.KeptBytes = i.Keep.Sum(p => { try { return new FileInfo(p).Length; } catch { return 0L; } });
                 i.SetAdvice(CleanupAdvice.For(i.Target, s.Bytes), _touched.Contains(i.Target.Id));
                 i.Refresh(); UpdateTotal();
             });
@@ -133,7 +143,7 @@ public partial class CleanupPage : UserControl, IPage
 
     void UpdateTotal()
     {
-        long sel = _items.Where(i => i.Selected).Sum(i => i.Bytes);
+        long sel = _items.Where(i => i.Selected).Sum(i => i.Effective);
         Total.Text = Loc.T($"{Format.Bytes(sel)} selected", $"{Format.Bytes(sel)} seçildi");
         CleanButton.Content = Loc.T($"Clean {Format.Bytes(sel)}", $"{Format.Bytes(sel)} temizle");
         CleanButton.IsEnabled = sel > 0 && !_busy;
@@ -154,7 +164,8 @@ public partial class CleanupPage : UserControl, IPage
         foreach (var i in chosen)
         {
             LoadingText.Text = i.Name;
-            var r = await Task.Run(() => CleanupScanner.Clean(i.Target));
+            var keep = i.Keep.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var r = await Task.Run(() => CleanupScanner.Clean(i.Target, keep));
             freed += r.FreedBytes; skipped += r.Skipped;
         }
         Journal.Shared.Add(new ChangeRecord
@@ -168,6 +179,19 @@ public partial class CleanupPage : UserControl, IPage
         await ScanAll();
         Banner.Show(BannerKind.Success, Loc.T($"Freed {Format.Bytes(freed)}.", $"{Format.Bytes(freed)} yer açıldı.")
             + (skipped > 0 ? Loc.T($" {skipped} files were in use and were left alone.", $" {skipped} dosya kullanımda olduğu için bırakıldı.") : ""));
+    }
+
+    void OnFiles(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: TargetVm v }) return;
+        var w = new FilesWindow(v.Target, v.Keep) { Owner = Window.GetWindow(this) };
+        if (w.ShowDialog() != true) return;
+        v.Keep.Clear();
+        v.Keep.UnionWith(w.Keep);
+        v.KeptBytes = v.Keep.Sum(p => { try { return new FileInfo(p).Length; } catch { return 0L; } });
+        if (v.Effective == 0 && v.Selected) v.Selected = false;
+        v.Refresh();
+        UpdateTotal();
     }
 
     void OnRescan(object sender, RoutedEventArgs e) => _ = ScanAll();

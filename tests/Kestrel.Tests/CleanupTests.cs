@@ -53,6 +53,19 @@ public class CleanupTests : IDisposable
     }
 
     [Fact]
+    public void Files_the_user_keeps_are_not_cleaned()
+    {
+        var keep = Make(@"sub\keep.tmp", 10);
+        Make("gone.tmp", 20);
+        var listed = CleanupScanner.ListFiles(Target());
+        Assert.Equal("gone.tmp", listed[0].Name); // largest first
+        var r = CleanupScanner.Clean(Target(), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { keep });
+        Assert.Equal(20, r.FreedBytes);
+        Assert.True(File.Exists(keep));
+        Assert.True(Directory.Exists(Path.GetDirectoryName(keep)));
+    }
+
+    [Fact]
     public void Files_in_use_are_skipped_not_fatal()
     {
         var p = Make("locked.tmp", 10);
