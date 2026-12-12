@@ -36,6 +36,18 @@ public sealed class BootReport
             .OrderByDescending(x => x.Item4 * x.Item5).ToList();
 }
 
+public static class BootStats
+{
+    /// <summary>The typical value: unlike the mean, one boot left waiting at the sign-in screen
+    /// for ten minutes doesn't drag it up.</summary>
+    public static double Median(IEnumerable<double> values)
+    {
+        var v = values.OrderBy(x => x).ToArray();
+        if (v.Length == 0) return 0;
+        return v.Length % 2 == 1 ? v[v.Length / 2] : (v[v.Length / 2 - 1] + v[v.Length / 2]) / 2;
+    }
+}
+
 /// <summary>Reads boot performance from Windows' own event logs.</summary>
 public static class BootHistory
 {

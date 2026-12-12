@@ -46,6 +46,13 @@ public class BootParserTests
     }
 
     [Fact]
+    public void Median_ignores_outliers()
+    {
+        Assert.Equal(36_000, BootStats.Median([30_000, 35_000, 40_000, 600_000, 34_000, 36_000, 900_000]) , 0);
+        Assert.Equal(0, BootStats.Median([]));
+    }
+
+    [Fact]
     public void Reads_this_pc_without_throwing() => _ = BootHistory.Read(5);
 }
 

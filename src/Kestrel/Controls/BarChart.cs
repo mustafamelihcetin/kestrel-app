@@ -12,13 +12,17 @@ public sealed class BarChart : FrameworkElement
     public IReadOnlyList<(string label, double value, bool highlight)> Items { get; private set; } = [];
     public Func<double, string> FormatValue { get; set; } = v => v.ToString("0");
     public double? Average { get; private set; }
+    /// <summary>Bars above this are drawn at full height with an arrow, so one outlier doesn't
+    /// flatten every other bar.</summary>
+    public double? Cap { get; private set; }
 
     public BarChart() { MinHeight = 160; }
 
-    public void SetData(IReadOnlyList<(string label, double value, bool highlight)> items, string name)
+    public void SetData(IReadOnlyList<(string label, double value, bool highlight)> items, string name, double? reference = null, double? cap = null)
     {
         Items = items;
-        Average = items.Count > 0 ? items.Average(i => i.value) : null;
+        Average = reference ?? (items.Count > 0 ? items.Average(i => i.value) : null);
+        Cap = cap;
         AutomationProperties.SetName(this, name);
         ToolTip = null;
         InvalidateVisual();
@@ -36,7 +40,8 @@ public sealed class BarChart : FrameworkElement
         var face = new Typeface("Segoe UI");
 
         double labelH = 20, top = 18, h = ActualHeight - labelH - top, w = ActualWidth;
-        double max = Math.Max(Items.Max(i => i.value), 1) * 1.1;
+        double top0 = Cap is { } c ? Math.Min(Items.Max(i => i.value), c) : Items.Max(i => i.value);
+        double max = Math.Max(top0, 1) * 1.1;
         double slot = w / Items.Count, bw = Math.Clamp(slot * 0.62, 4, 36);
         int every = Math.Max(1, (int)Math.Ceiling(Items.Count / Math.Max(1, w / 56)));
 
@@ -44,12 +49,13 @@ public sealed class BarChart : FrameworkElement
         for (int i = 0; i < Items.Count; i++)
         {
             var (label, value, highlight) = Items[i];
-            double bh = Math.Max(2, value / max * h);
+            bool clipped = Cap is { } cp && value > cp;
+            double bh = Math.Max(2, Math.Min(value, max / 1.1) / max * h);
             double x = i * slot + (slot - bw) / 2;
             dc.DrawRoundedRectangle(highlight ? hot : bar, null, new Rect(x, top + h - bh, bw, bh), 3, 3);
-            if (highlight || i == Items.Count - 1)
+            if (highlight || i == Items.Count - 1 || clipped)
             {
-                var t = new FormattedText(FormatValue(value), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, 11, sub, dpi);
+                var t = new FormattedText((clipped ? "↑ " : "") + FormatValue(value), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, 11, sub, dpi);
                 dc.DrawText(t, new Point(Math.Clamp(x + bw / 2 - t.Width / 2, 0, w - t.Width), top + h - bh - t.Height - 2));
             }
             if (i % every == 0 || i == Items.Count - 1)

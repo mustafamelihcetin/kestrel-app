@@ -24,7 +24,7 @@ public partial class BootPage : UserControl, IPage
         CulpritHeader.Text = Loc.T("What slowed it down", "Ne yavaşlattı");
         CulpritNote.Text = Loc.T("Programs Windows itself reported as delaying startup, worst first.", "Windows'un açılışı geciktirdi diye bildirdiği programlar, en kötüsü önce.");
         System.Windows.Automation.AutomationProperties.SetName(Culprits, CulpritHeader.Text);
-        Chart.FormatValue = v => $"{v / 1000:0}s";
+        Chart.FormatValue = v => Format.Seconds(v);
     }
 
     public void OnShown() => _ = Load(false);
@@ -45,11 +45,11 @@ public partial class BootPage : UserControl, IPage
                 Chart.SetData([], Summary.Text);
                 return;
             }
-            var avg = boots.Average(b => b.TotalMs);
+            var avg = BootStats.Median(boots.Select(b => b.TotalMs));
             var last = boots[^1];
             var best = boots.Min(b => b.TotalMs);
             string trend = boots.Count >= 4
-                ? (boots.TakeLast(3).Average(b => b.TotalMs) - boots.Take(boots.Count - 3).Average(b => b.TotalMs)) switch
+                ? (BootStats.Median(boots.TakeLast(3).Select(b => b.TotalMs)) - BootStats.Median(boots.Take(boots.Count - 3).Select(b => b.TotalMs))) switch
                 {
                     < -3000 => Loc.T("Getting faster.", "Hızlanıyor."),
                     > 3000 => Loc.T("Getting slower.", "Yavaşlıyor."),
@@ -57,11 +57,13 @@ public partial class BootPage : UserControl, IPage
                 } : "";
             Summary.Text = Loc.T($"Last boot took {Format.Seconds(last.TotalMs)}. {trend}", $"Son açılış {Format.Seconds(last.TotalMs)} sürdü. {trend}");
             ChartNote.Text = r.Detailed
-                ? Loc.T("Power-on until the desktop is ready, as measured by Windows. Dashed line: average.", "Güç düğmesinden masaüstü hazır olana kadar, Windows'un ölçümüyle. Kesikli çizgi: ortalama.")
-                : Loc.T("From Windows starting until you could sign in. Dashed line: average.", "Windows'un başlamasından oturum açılabilene kadar. Kesikli çizgi: ortalama.");
+                ? Loc.T("Power-on until the desktop is ready, as measured by Windows. Dashed line: typical boot.", "Güç düğmesinden masaüstü hazır olana kadar, Windows'un ölçümüyle. Kesikli çizgi: tipik açılış.")
+                : Loc.T("From Windows starting until you signed in — time spent at the sign-in screen counts too, so a few bars may be long (↑). Dashed line: typical boot.",
+                        "Windows'un başlamasından oturum açana kadar — oturum ekranında beklenen süre de sayılır, bu yüzden bazı çubuklar uzun olabilir (↑). Kesikli çizgi: tipik açılış.");
             Chart.SetData(boots.Select(b => (b.Time.ToString("d MMM"), b.TotalMs, b == last)).ToList(),
-                Loc.T($"Boot times for the last {boots.Count} starts. Average {Format.Seconds(avg)}, last {Format.Seconds(last.TotalMs)}.",
-                      $"Son {boots.Count} açılışın süreleri. Ortalama {Format.Seconds(avg)}, son {Format.Seconds(last.TotalMs)}."));
+                Loc.T($"Boot times for the last {boots.Count} starts. Typical {Format.Seconds(avg)}, last {Format.Seconds(last.TotalMs)}.",
+                      $"Son {boots.Count} açılışın süreleri. Tipik {Format.Seconds(avg)}, son {Format.Seconds(last.TotalMs)}."),
+                reference: avg, cap: avg * 3);
 
             Figures.Children.Clear();
             void Fig(string label, string value)
@@ -72,7 +74,7 @@ public partial class BootPage : UserControl, IPage
                 Figures.Children.Add(sp);
             }
             Fig(Loc.T("Last", "Son"), Format.Seconds(last.TotalMs));
-            Fig(Loc.T("Average", "Ortalama"), Format.Seconds(avg));
+            Fig(Loc.T("Typical", "Tipik"), Format.Seconds(avg));
             Fig(Loc.T("Best", "En iyi"), Format.Seconds(best));
             if (r.Detailed && last.MainPathMs > 0) Fig(Loc.T("Until sign-in", "Oturum açmaya kadar"), Format.Seconds(last.MainPathMs));
 
