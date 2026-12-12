@@ -2,7 +2,7 @@
 
 How Kestrel was checked before release, and what is still open.
 
-## Automated (98 tests, `dotnet test`)
+## Automated (97 tests, `dotnet test`)
 
 | Area | What is verified |
 |---|---|
