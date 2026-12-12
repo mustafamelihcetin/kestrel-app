@@ -1,4 +1,4 @@
-# Draws the app icon (a hovering kestrel seen from below, amber wings, on a slate squircle)
+﻿# Draws the app icon (a hovering kestrel seen from below, amber wings, on a slate squircle)
 # into a multi-size .ico and a 256 px PNG. Each size is drawn at 4x and downsampled.
 # Run once; the output is committed.
 param([string]$Out = "$PSScriptRoot\..\src\Kestrel\Assets\kestrel.ico")
@@ -56,7 +56,7 @@ function New-Frame([int]$size) {
     $g.SmoothingMode = 'AntiAlias'
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $m = [single]($s * 0.04); $w = [single]($s - 2 * $m); $d = [single]($s * 0.45)
+    $m = [single]($s * 0.01); $w = [single]($s - 2 * $m); $d = [single]($s * 0.45)
     $sq = New-Object System.Drawing.Drawing2D.GraphicsPath
     $sq.AddArc($m, $m, $d, $d, 180, 90); $sq.AddArc($m + $w - $d, $m, $d, $d, 270, 90)
     $sq.AddArc($m + $w - $d, $m + $w - $d, $d, $d, 0, 90); $sq.AddArc($m, $m + $w - $d, $d, $d, 90, 90)
@@ -64,6 +64,7 @@ function New-Frame([int]$size) {
     $rect = New-Object System.Drawing.RectangleF 0, 0, $s, $s
     $bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush $rect, ([System.Drawing.Color]::FromArgb(255, 44, 54, 74)), ([System.Drawing.Color]::FromArgb(255, 16, 20, 30)), 90
     $g.FillPath($bg, $sq)
+    $g.TranslateTransform([single]($s / 2), [single]($s / 2)); $g.ScaleTransform(1.12, 1.12); $g.TranslateTransform([single](-$s / 2), [single](-$s / 2))
     # Faint sky ring behind the bird
     $ring = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(40, 242, 169, 59)), ([single]($s * 0.02))
     $g.DrawEllipse($ring, [single]($s * 0.14), [single]($s * 0.14), [single]($s * 0.72), [single]($s * 0.72))
