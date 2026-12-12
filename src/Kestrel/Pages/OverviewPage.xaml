@@ -21,22 +21,18 @@
                         <TextBlock x:Name="Verdict" Style="{StaticResource Title}" FontSize="24" />
                         <TextBlock x:Name="VerdictDetail" Style="{StaticResource Body}" Margin="0,6,0,16"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" MaxWidth="560" HorizontalAlignment="Left" />
-                        <WrapPanel>
+                        <WrapPanel x:Name="Actions" Visibility="Collapsed">
                             <Button x:Name="TidyButton" Style="{StaticResource PrimaryButton}" Click="OnTidy" Margin="0,0,8,8" Padding="20,7" />
                             <Button x:Name="QuickButton" Click="OnQuick" Margin="0,0,8,8" />
                             <Button x:Name="RecheckButton" Click="OnRecheck" Margin="0,0,8,8" />
                         </WrapPanel>
                     </StackPanel>
-                    <StackPanel x:Name="Loading" Grid.ColumnSpan="2" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                VerticalAlignment="Center" HorizontalAlignment="Stretch">
-                        <ProgressBar IsIndeterminate="True" Width="220" />
-                        <TextBlock x:Name="LoadingText" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,8,0,0" />
-                    </StackPanel>
+
                 </Grid>
             </Border>
 
             <!-- Stats -->
-            <ItemsControl x:Name="Stats" Margin="0,16,0,0" Focusable="False">
+            <ItemsControl x:Name="Stats" Margin="0,16,0,0" Focusable="False" Visibility="Collapsed">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid x:Name="StatsGrid" Columns="4" />
@@ -59,7 +55,7 @@
             </ItemsControl>
 
             <!-- What to do -->
-            <TextBlock x:Name="TodoHeader" Style="{StaticResource Subtitle}" Margin="0,12,0,10" />
+            <TextBlock x:Name="TodoHeader" Style="{StaticResource Subtitle}" Margin="0,12,0,10" Visibility="Collapsed" />
             <ItemsControl x:Name="Todo" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>

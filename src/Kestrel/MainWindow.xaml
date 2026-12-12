@@ -4,30 +4,42 @@
         Title="Kestrel" Width="1180" Height="760" MinWidth="640" MinHeight="480"
         WindowStartupLocation="CenterScreen" Icon="Assets/kestrel.ico"
         SizeChanged="OnSizeChanged">
+    <!-- Content runs into the title bar (like Windows 11 Settings). Windows keeps drawing its own
+         minimise / maximise / close buttons, Snap layouts and the window shadow. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44" GlassFrameThickness="-1" UseAeroCaptionButtons="True"
+                      ResizeBorderThickness="6" CornerRadius="0" />
+    </WindowChrome.WindowChrome>
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="Refresh" />
     </Window.InputBindings>
-    <Grid>
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TitleRow" Height="44" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="RailColumn" Width="220" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Navigation rail: brand, sections, then the admin button last in tab order -->
-        <Grid Margin="0,8,0,8">
+        <!-- Title bar: drag anywhere except the menu button; the system buttons sit on the right. -->
+        <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center">
+            <Button x:Name="RailToggle" Click="OnRailToggle" Width="44" Height="36" Padding="0" Background="Transparent" BorderThickness="0"
+                    WindowChrome.IsHitTestVisibleInChrome="True">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE700;" HorizontalAlignment="Center" />
+            </Button>
+            <Image x:Name="BrandIcon" Source="Assets/kestrel.ico" Width="18" Height="18" Margin="8,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
+            <TextBlock x:Name="Brand" Text="Kestrel" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Navigation rail: sections, then the admin button last in tab order -->
+        <Grid Grid.Row="1" Margin="0,4,0,8">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="6,4,8,12">
-                <Button x:Name="RailToggle" Click="OnRailToggle" Width="44" Height="40" Padding="0" Background="Transparent" BorderThickness="0">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE700;" HorizontalAlignment="Center" />
-                </Button>
-                <Image x:Name="BrandIcon" Source="Assets/kestrel.ico" Width="22" Height="22" Margin="6,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
-                <TextBlock x:Name="Brand" Text="Kestrel" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
-            </StackPanel>
-            <ListBox x:Name="Nav" Grid.Row="1" SelectionChanged="OnNavigate" BorderThickness="0" Background="Transparent"
+            <ListBox x:Name="Nav" SelectionChanged="OnNavigate" BorderThickness="0" Background="Transparent"
                      ItemContainerStyle="{StaticResource NavItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
@@ -39,7 +51,7 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-            <StackPanel Grid.Row="2" Margin="8,8,8,0">
+            <StackPanel Grid.Row="1" Margin="8,8,8,0">
                 <Button x:Name="AdminButton" Click="OnRestartAdmin" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" MinHeight="40">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xEA18;" Foreground="{DynamicResource Accent}" />
@@ -49,7 +61,7 @@
             </StackPanel>
         </Grid>
 
-        <Border Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"
+        <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
             <ContentControl x:Name="Host" Focusable="False" />
         </Border>

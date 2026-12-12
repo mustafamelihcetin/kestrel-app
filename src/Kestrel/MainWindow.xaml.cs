@@ -56,6 +56,15 @@ public partial class MainWindow : Window
             : Loc.T("Restart Kestrel as administrator to change settings that affect every user.", "Tüm kullanıcıları etkileyen ayarları değiştirmek için Kestrel'i yönetici olarak yeniden aç.");
         AutomationProperties.SetName(AdminButton, AdminLabel.Text);
         _railPref = LoadRailPref();
+        WindowPlacement.Restore(this);
+        Closing += (_, _) => WindowPlacement.Save(this);
+        // A maximised window with custom chrome reaches past the screen edge by the frame width.
+        StateChanged += (_, _) => Root.Margin = WindowState == WindowState.Maximized
+            ? new Thickness(SystemParameters.WindowResizeBorderThickness.Left + SystemParameters.FixedFrameVerticalBorderWidth,
+                            SystemParameters.WindowResizeBorderThickness.Top + SystemParameters.FixedFrameHorizontalBorderHeight - 1,
+                            SystemParameters.WindowResizeBorderThickness.Right + SystemParameters.FixedFrameVerticalBorderWidth,
+                            SystemParameters.WindowResizeBorderThickness.Bottom + SystemParameters.FixedFrameHorizontalBorderHeight)
+            : new Thickness(0);
 
         CommandBindings.Add(new CommandBinding(NavigationCommands.Refresh, (_, _) => (Host.Content as IPage)?.OnShown()));
         // Ctrl+1..9 jump to a section.
@@ -126,7 +135,7 @@ public partial class MainWindow : Window
     {
         bool open = _width == WidthClass.Narrow ? _railOpenNarrow : _railPref ?? _width == WidthClass.Wide;
         RailColumn.Width = new GridLength(open ? 220 : 56);
-        Brand.Visibility = BrandIcon.Visibility = AdminLabel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        AdminLabel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         foreach (var entry in _entries) entry.LabelVisibility = open ? Visibility.Visible : Visibility.Collapsed;
         var label = open ? Loc.T("Collapse menu", "Menüyü daralt") : Loc.T("Expand menu", "Menüyü genişlet");
         RailToggle.ToolTip = label;

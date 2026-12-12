@@ -31,7 +31,6 @@ public partial class OverviewPage : UserControl, IPage
         SubGreeting.Text = Loc.T("Here is how your PC is doing.", "Bilgisayarının durumu burada.");
         TidyButton.Content = Loc.T("Review startup", "Başlangıcı gözden geçir");
         RecheckButton.Content = Loc.T("Check again", "Yeniden kontrol et");
-        LoadingText.Text = Loc.T("Checking your PC…", "Bilgisayarın kontrol ediliyor…");
         TodoHeader.Text = Loc.T("Suggestions", "Öneriler");
         System.Windows.Automation.AutomationProperties.SetName(Stats, Loc.T("Key figures", "Temel göstergeler"));
         System.Windows.Automation.AutomationProperties.SetName(Todo, TodoHeader.Text);
@@ -72,7 +71,9 @@ public partial class OverviewPage : UserControl, IPage
     {
         if (_busy) return;
         _busy = true;
-        Loading.Visibility = Visibility.Visible;
+        Busy(true, Loc.T("Checking your PC…", "Bilgisayarın kontrol ediliyor…"),
+                   Loc.T("Looking at what starts with Windows, recent boots and free space. A few seconds.",
+                         "Windows ile başlayanlara, son açılışlara ve boş alana bakılıyor. Birkaç saniye."));
         try
         {
             var startupTask = SystemState.Startup(refresh);
@@ -97,6 +98,7 @@ public partial class OverviewPage : UserControl, IPage
                 UnexpectedShutdowns30d = boot.UnexpectedShutdowns30d, Reclaimable = reclaim,
             });
 
+            Busy(false);
             Ring.Value = score;
             Verdict.Text = Health.Verdict(score);
             var worst = factors.FirstOrDefault(f => f.Severity != Severity.Good);
@@ -132,6 +134,7 @@ public partial class OverviewPage : UserControl, IPage
                 f.Page is not null ? Loc.T("Open", "Aç") : f.Key == "crashes" ? (crashlens is null ? Loc.T("Get Crashlens", "Crashlens'i edin") : Loc.T("Open Crashlens", "Crashlens'i aç")) : null,
                 f.Page is not null ? () => Go(f.Page, f.Key) : f.Key == "crashes" ? () => OpenCrashlens(crashlens) : null)).ToList();
             TodoHeader.Visibility = Todo.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Stats.Visibility = Actions.Visibility = Visibility.Visible;
 
             var fresh = Watch.RecentlyAdded(7);
             NewCard.Visibility = fresh.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -144,9 +147,19 @@ public partial class OverviewPage : UserControl, IPage
         }
         finally
         {
-            Loading.Visibility = Visibility.Collapsed;
+            if (Ring.IsBusy) Busy(false);
             _busy = false;
         }
+    }
+
+    /// <summary>The hero card's checking state: spinning ring, a plain sentence, no buttons.</summary>
+    void Busy(bool on, string? title = null, string? detail = null)
+    {
+        Ring.IsBusy = on;
+        if (!on) return;
+        Verdict.Text = title ?? "";
+        VerdictDetail.Text = detail ?? "";
+        Actions.Visibility = Visibility.Collapsed;
     }
 
     static void Go(string page, string? key = null)
@@ -165,10 +178,8 @@ public partial class OverviewPage : UserControl, IPage
     async void OnQuick(object sender, RoutedEventArgs e)
     {
         QuickButton.IsEnabled = false;
-        Loading.Visibility = Visibility.Visible;
-        LoadingText.Text = Loc.T("Cleaning temporary files and caches…", "Geçici dosyalar ve önbellekler temizleniyor…");
+        Busy(true, Loc.T("Cleaning…", "Temizleniyor…"), Loc.T("Temporary files and caches. Files in use are left alone.", "Geçici dosyalar ve önbellekler. Kullanımdaki dosyalar bırakılır."));
         var r = await Task.Run(() => Core.Care.Maintenance.Run(Core.History.Journal.Shared, Loc.T("Quick clean", "Hızlı temizlik")));
-        LoadingText.Text = Loc.T("Checking your PC…", "Bilgisayarın kontrol ediliyor…");
         await Load(true);
         Banner.Show(BannerKind.Success, Loc.T($"Freed {Format.Bytes(r.FreedBytes)}.", $"{Format.Bytes(r.FreedBytes)} yer açıldı.")
             + (r.Skipped > 0 ? Loc.T($" {r.Skipped} files in use were left alone.", $" Kullanımdaki {r.Skipped} dosya bırakıldı.") : ""));

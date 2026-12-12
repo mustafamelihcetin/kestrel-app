@@ -12,6 +12,27 @@ public sealed class HealthRing : FrameworkElement
         nameof(Value), typeof(double), typeof(HealthRing), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((HealthRing)d).UpdateName()));
 
     public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
+
+    bool _busy;
+    readonly System.Windows.Media.Animation.DoubleAnimation _spin = new(0, 360, TimeSpan.FromSeconds(1.2)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever };
+
+    /// <summary>While checking: a quiet spinning arc and no number (a "0" would read as a score).
+    /// Still when Windows' animation effects are off.</summary>
+    public bool IsBusy
+    {
+        get => _busy;
+        set
+        {
+            _busy = value;
+            var rot = RenderTransform as RotateTransform ?? new RotateTransform();
+            RenderTransform = rot;
+            RenderTransformOrigin = new Point(0.5, 0.5);
+            if (value && SystemParameters.ClientAreaAnimation) rot.BeginAnimation(RotateTransform.AngleProperty, _spin);
+            else { rot.BeginAnimation(RotateTransform.AngleProperty, null); rot.Angle = 0; }
+            AutomationProperties.SetName(this, value ? Kestrel.Core.Loc.T("Checking", "Kontrol ediliyor") : $"{Value:0} / 100");
+            InvalidateVisual();
+        }
+    }
     public string Caption { get; set; } = "";
 
     public HealthRing() { Width = Height = 132; Focusable = false; }
@@ -29,7 +50,8 @@ public sealed class HealthRing : FrameworkElement
         var sub = (TryFindResource("TextFillColorSecondaryBrush") as Brush) ?? Brushes.Gray;
 
         dc.DrawEllipse(null, new Pen(track, stroke), c, r, r);
-        double frac = Math.Clamp(Value / 100, 0, 0.9999);
+        if (_busy) brush = (TryFindResource("Accent") as Brush) ?? brush;
+        double frac = _busy ? 0.22 : Math.Clamp(Value / 100, 0, 0.9999);
         if (frac > 0)
         {
             double a = frac * 2 * Math.PI;
@@ -43,6 +65,7 @@ public sealed class HealthRing : FrameworkElement
             }
             dc.DrawGeometry(null, new Pen(brush, stroke) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, g);
         }
+        if (_busy) return;
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var face = new Typeface(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         var num = new FormattedText(Value.ToString("0"), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, size * 0.30, text, dpi);
