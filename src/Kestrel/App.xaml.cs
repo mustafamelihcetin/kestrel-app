@@ -15,6 +15,30 @@ public partial class App : Application
 
     bool _showingError;
 
+    /// <summary>QA/Store hook: --shot file.png draws the window at 1920×1080 into a PNG and exits, whatever the monitors are.</summary>
+    static void Screenshot(Window w, string file)
+    {
+        w.Width = 1280; w.Height = 720; w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        w.ContentRendered += async (_, _) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15));
+            if (w.Content is not FrameworkElement root) return;
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                var bg = (w.TryFindResource("SolidBackgroundFillColorBaseBrush") as Brush) ?? Brushes.Black;
+                dc.DrawRectangle(bg, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            }
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(root.ActualWidth * 1.5), (int)(root.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using (var fs = System.IO.File.Create(file)) enc.Save(fs);
+            Current.Shutdown();
+        };
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -32,6 +56,8 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, a) => { if (a.ExceptionObject is Exception x) ErrorLog.Write(x, "AppDomain"); };
         TaskScheduler.UnobservedTaskException += (_, a) => { ErrorLog.Write(a.Exception, "Task"); a.SetObserved(); };
 
+        // QA hook: --lang en|tr shows the UI in that language (Store screenshots).
+        if (Arg(e, "--lang") is "en" or "tr") Loc.IsTurkish = Arg(e, "--lang") == "tr";
         // QA hook: --theme light|dark forces a theme without touching Windows settings.
         var theme = Arg(e, "--theme");
         if (theme is "light" or "dark") { ThemeMode = theme == "light" ? ThemeMode.Light : ThemeMode.Dark; _forcedLight = theme == "light"; }
@@ -47,7 +73,9 @@ public partial class App : Application
         if (e.Args.Contains("--qa"))
         {
             Core.Care.SelfHeal.Run();
-            new MainWindow(Arg(e, "--page")).Show();
+            var qa = new MainWindow(Arg(e, "--page"));
+            if (Arg(e, "--shot") is { } qaShot) Screenshot(qa, qaShot);
+            qa.Show();
             return;
         }
 
@@ -99,7 +127,9 @@ public partial class App : Application
 
         Core.Care.SelfHeal.Run();
         if (double.TryParse(Arg(e, "--textscale"), out var ts)) TextScale.Override = ts;
-        new MainWindow(Arg(e, "--page")).Show();
+        var main = new MainWindow(Arg(e, "--page"));
+        if (Arg(e, "--shot") is { } shot) Screenshot(main, shot);
+        main.Show();
     }
 
     static bool Acquire(Mutex m, TimeSpan wait)
