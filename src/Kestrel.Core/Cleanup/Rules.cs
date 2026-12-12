@@ -122,7 +122,7 @@ public static class Rules
         {
             Id = "dev-caches", Category = CleanCategory.Developer, DefaultOn = false,
             Name = Loc.T("Package manager caches", "Paket yöneticisi önbellekleri"),
-            Description = Loc.T("npm, NuGet HTTP, pip and Yarn download caches. Packages download again when needed.", "npm, NuGet HTTP, pip ve Yarn indirme önbellekleri. Paketler gerektiğinde yeniden iner."),
+            Description = Loc.T("Downloaded packages kept by npm, NuGet, pip and Yarn.", "npm, NuGet, pip ve Yarn'ın sakladığı indirilmiş paketler."),
             Roots = () => new[] { Path.Combine(Local, "npm-cache"), Path.Combine(Local, @"NuGet\v3-cache"), Path.Combine(Local, @"pip\cache"), Path.Combine(Local, @"Yarn\Cache") }
                 .Where(Directory.Exists),
         },
@@ -130,7 +130,7 @@ public static class Rules
         {
             Id = "gradle", Category = CleanCategory.Developer, DefaultOn = false,
             Name = Loc.T("Gradle caches", "Gradle önbellekleri"),
-            Description = Loc.T("Android and Java build caches. The next build will be slower.", "Android ve Java derleme önbellekleri. Sonraki derleme daha yavaş olur."),
+            Description = Loc.T("Build files kept by Android Studio and Java projects.", "Android Studio ve Java projelerinin sakladığı derleme dosyaları."),
             Roots = () => [Path.Combine(Home, @".gradle\caches")],
         },
         new()

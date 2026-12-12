@@ -28,7 +28,7 @@ public sealed class EntryVm(AutostartEntry e) : INotifyPropertyChanged
         EntryState.Disabled => (Loc.T("Off", "Kapalı"), "\uE711", "TextFillColorSecondaryBrush"),
         EntryState.Delayed => (Loc.T("Delayed", "Ertelendi"), "\uE916", "Info"),
         _ when Entry.Trust == TrustClass.Missing => (Loc.T("File missing", "Dosya yok"), "\uE7BA", "Caution"),
-        _ when Entry.Trust == TrustClass.Unsigned => (Loc.T("Unsigned", "İmzasız"), "\uE7BA", "Caution"),
+        _ when Entry.Trust == TrustClass.Unsigned => (Loc.T("Unsigned", "İmzasız"), "\uE946", "TextFillColorSecondaryBrush"),
         _ => null,
     };
     public Visibility BadgeVisibility => Badge is null ? Visibility.Collapsed : Visibility.Visible;
@@ -210,6 +210,9 @@ public partial class StartupPage : UserControl, IPage
         AdviceGlyph.Text = glyph;
         AdviceGlyph.SetResourceReference(TextBlock.ForegroundProperty, brush);
         DNote.Text = !string.IsNullOrEmpty(e.Note) ? e.Note : e.Description;
+        if (e.Trust == TrustClass.Unsigned)
+            DNote.Text = (DNote.Text.Length > 0 ? DNote.Text + " " : "") + Loc.T("It isn't digitally signed, which is common for small tools — it doesn't mean it's harmful.",
+                                                                                   "Dijital imzası yok; küçük araçlarda bu yaygındır — zararlı olduğu anlamına gelmez.");
         DNote.Visibility = string.IsNullOrEmpty(DNote.Text) ? Visibility.Collapsed : Visibility.Visible;
 
         bool leftover = e.Source == SourceKind.RunKey && e.Trust == TrustClass.Missing;

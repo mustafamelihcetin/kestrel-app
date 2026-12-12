@@ -42,8 +42,8 @@ public static class CleanupAdvice
         }
         if (bytes < 10 * MB)
             return new(AdviceLevel.Skip, Loc.T($"Only {Format.Bytes(bytes)} — cleaning it won't make a difference.", $"Yalnızca {Format.Bytes(bytes)} — temizlemek fark yaratmaz."), false);
-        return new(AdviceLevel.Safe, Loc.T("Safe to clean. Nothing you use is lost; programs recreate what they need.",
-                                           "Güvenle temizlenebilir. Kullandığın hiçbir şey kaybolmaz; programlar gerekeni yeniden oluşturur."), t.DefaultOn);
+        // The "Safe" badge says it all; no sentence needed.
+        return new(AdviceLevel.Safe, "", t.DefaultOn);
     }
 
     public static string Label(AdviceLevel l) => l switch

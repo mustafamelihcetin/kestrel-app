@@ -26,6 +26,9 @@ public sealed class TargetVm(CleanTarget t) : INotifyPropertyChanged
         _ => "TextFillColorSecondaryBrush",
     }) as System.Windows.Media.Brush;
     public Visibility BadgeVisibility => Scanned ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility AdviceVisibility => string.IsNullOrEmpty(AdviceText) ? Visibility.Collapsed : Visibility.Visible;
+    /// <summary>Worth showing up top: something there and Kestrel can reach it.</summary>
+    public bool Worthwhile => !Scanned || Bytes > 0 && !NeedsElevation;
     public bool NeedsElevation => Target.NeedsAdmin && !Elevation.IsAdmin;
     public long Bytes { get; set; }
     public bool Scanned { get; set; }
@@ -45,7 +48,7 @@ public sealed class TargetVm(CleanTarget t) : INotifyPropertyChanged
     public event Action? SelectionChanged;
 
     public void Refresh() { foreach (var p in new[] { nameof(Bytes), nameof(Available), nameof(SizeText), nameof(Selected), nameof(AccessibleName),
-        nameof(AdviceText), nameof(BadgeText), nameof(BadgeBrush), nameof(BadgeVisibility) }) Changed(p); }
+        nameof(AdviceText), nameof(BadgeText), nameof(BadgeBrush), nameof(BadgeVisibility), nameof(AdviceVisibility) }) Changed(p); }
     public event PropertyChangedEventHandler? PropertyChanged;
     void Changed([CallerMemberName] string? n = null) => PropertyChanged?.Invoke(this, new(n));
 }
@@ -70,6 +73,7 @@ public partial class CleanupPage : UserControl, IPage
         RescanButton.Content = Loc.T("Scan again", "Yeniden tara");
         LoadingText.Text = Loc.T("Measuring…", "Ölçülüyor…");
         System.Windows.Automation.AutomationProperties.SetName(Groups, Header.Text);
+        System.Windows.Automation.AutomationProperties.SetName(Rest, Loc.T("Nothing to clean right now", "Şu an temizlenecek bir şey yok"));
         Build();
     }
 
@@ -77,13 +81,25 @@ public partial class CleanupPage : UserControl, IPage
     {
         _items = Rules.All().Select(t => new TargetVm(t)).ToList();
         foreach (var i in _items) i.SelectionChanged += () => { _touched.Add(i.Target.Id); UpdateTotal(); };
-        Groups.ItemsSource = _items.GroupBy(i => i.Target.Category).Select(g => new GroupVm(g.Key switch
-        {
-            CleanCategory.Windows => "Windows",
-            CleanCategory.Browsers => Loc.T("Browsers", "Tarayıcılar"),
-            CleanCategory.Apps => Loc.T("Apps and games", "Uygulamalar ve oyunlar"),
-            _ => Loc.T("Developer tools", "Geliştirici araçları"),
-        }, g.ToList())).ToList();
+        Regroup();
+    }
+
+    /// <summary>Categories with something to clean first, biggest first; empty and admin-only
+    /// items wait in a closed section at the bottom so the list stays short.</summary>
+    void Regroup()
+    {
+        var main = _items.Where(i => i.Worthwhile).ToList();
+        var rest = _items.Where(i => !i.Worthwhile).ToList();
+        // Two plain groups instead of technical categories: what Kestrel recommends, and the rest.
+        var recommended = main.Where(i => !i.Scanned || i.Advice?.Preselect == true).OrderByDescending(i => i.Bytes).ToList();
+        var optional = main.Except(recommended).OrderByDescending(i => i.Bytes).ToList();
+        var groups = new List<GroupVm>();
+        if (recommended.Count > 0) groups.Add(new GroupVm(Loc.T("Recommended", "Önerilen"), recommended));
+        if (optional.Count > 0) groups.Add(new GroupVm(Loc.T("If you like", "İstersen"), optional));
+        Groups.ItemsSource = groups;
+        Rest.ItemsSource = rest;
+        RestExpander.Visibility = rest.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RestExpander.Header = Loc.T($"Nothing to clean right now ({rest.Count})", $"Şu an temizlenecek bir şey yok ({rest.Count})");
     }
 
     public void OnShown() { if (!_loaded) { _loaded = true; _ = ScanAll(); } }
@@ -107,6 +123,7 @@ public partial class CleanupPage : UserControl, IPage
             });
         })));
         Loading.Visibility = Visibility.Collapsed;
+        Regroup();
         _busy = false; RescanButton.IsEnabled = true;
         UpdateTotal();
         if (!Elevation.IsAdmin && _items.Any(i => i.Target.NeedsAdmin))
