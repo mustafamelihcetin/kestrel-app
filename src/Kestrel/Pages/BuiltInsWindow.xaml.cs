@@ -50,6 +50,10 @@ public partial class BuiltInsWindow : Window
     {
         var chosen = _items.Where(i => i.Selected).Select(i => i.App).ToList();
         if (chosen.Count == 0) return;
+        if (!Safety.Confirm(this, Loc.T(
+                $"Remove these {chosen.Count} app(s)?\n\n{string.Join("\n", chosen.Select(c => "• " + c.Name))}\n\nKestrel can't undo this; each one can be installed again from the Microsoft Store.",
+                $"Bu {chosen.Count} uygulama kaldırılsın mı?\n\n{string.Join("\n", chosen.Select(c => "• " + c.Name))}\n\nKestrel bunu geri alamaz; her biri Microsoft Store'dan yeniden yüklenebilir.")))
+            return;
         RemoveButton.IsEnabled = false;
         Status.Text = Loc.T("Removing…", "Kaldırılıyor…");
         var failed = await Task.Run(() => BuiltInApps.Remove(chosen));

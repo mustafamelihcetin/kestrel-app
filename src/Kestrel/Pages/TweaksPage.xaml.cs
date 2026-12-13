@@ -136,6 +136,10 @@ public partial class TweaksPage : UserControl, IPage
         {
             if (!v.IsOn)
             {
+                if (v.T.Risk == Risk.Advanced && !Safety.Confirm(this, Loc.T(
+                        $"Turn on \"{v.Name}\"?\n\n{v.Description}\n\nThis is an advanced setting. It can be switched back here or in History.",
+                        $"\"{v.Name}\" açılsın mı?\n\n{v.Description}\n\nBu ileri düzey bir ayar. Buradan ya da Geçmiş'ten geri alınabilir.")))
+                    return;
                 v.T.Apply(Journal.Shared);
                 After(v, Loc.T($"Turned on: {v.Name}", $"Açıldı: {v.Name}"));
             }

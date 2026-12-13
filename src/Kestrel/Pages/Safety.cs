@@ -27,4 +27,14 @@ static class Safety
                                                    "Windows yönetici olsan bile bunu reddetti; genellikle bir güvenlik yazılımı ya da korunan bir ayar yüzünden.")
                                              + (ex is null ? "" : " (" + ex.Message + ")"));
     }
+
+    /// <summary>For the few changes that are risky or can't be undone: say what happens and ask, with "No" as the default.</summary>
+    public static bool Confirm(System.Windows.DependencyObject owner, string what)
+    {
+        var w = System.Windows.Window.GetWindow(owner);
+        var r = w is null
+            ? System.Windows.MessageBox.Show(what, "Kestrel", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No)
+            : System.Windows.MessageBox.Show(w, what, "Kestrel", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No);
+        return r == System.Windows.MessageBoxResult.Yes;
+    }
 }

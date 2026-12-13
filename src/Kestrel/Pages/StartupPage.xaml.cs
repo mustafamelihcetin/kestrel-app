@@ -295,6 +295,14 @@ public partial class StartupPage : UserControl, IPage, IRefreshable
 
     async void Apply(EntryVm v, Action<AutostartEntry, Journal> action)
     {
+        // Windows' own services and any driver: switching one off can break sign-in, sound, network or booting.
+        var en = v.Entry;
+        if (action == StartupActions.Disable && (en.Source == SourceKind.Driver
+                || en.Source == SourceKind.Service && en.Trust is TrustClass.Windows or TrustClass.Microsoft)
+            && !Safety.Confirm(this, Loc.T(
+                $"Turn off {en.Name}?\n\nThis is part of Windows or a driver. Turning it off can stop a feature, a device or even Windows from starting. Do it only if you know what it does.\n\nIt can be turned back on here or in History (after a restart if Windows doesn't start, use the restore point).",
+                $"{en.Name} kapatılsın mı?\n\nBu Windows'un bir parçası ya da bir sürücü. Kapatmak bir özelliği, bir cihazı, hatta Windows'un açılmasını durdurabilir. Ne işe yaradığını biliyorsan yap.\n\nBuradan ya da Geçmiş'ten yeniden açılabilir (Windows açılmazsa geri yükleme noktasını kullan).")))
+            return;
         await Safety.Before(Banner, Loc.T("startup", "başlangıç"));
         var before = Journal.Shared.Records.Count;
         try
