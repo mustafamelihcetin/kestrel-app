@@ -51,6 +51,12 @@ public partial class RegistryPage : UserControl, IPage, IRefreshable
         List.ItemsSource = _items;
         Empty.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Summary.Text = Loc.T($"{_items.Count} entries point to things that are gone", $"{_items.Count} kayıt artık olmayan şeyleri gösteriyor");
+        int ready = _items.Count(i => i.Available);
+        Stats.Set([
+            new("\uE7BA", _items.Count.ToString(), Loc.T("broken entries", "bozuk kayıt"), _items.Count > 0 ? Tone.Caution : Tone.Success),
+            new("\uE73E", ready.ToString(), Loc.T("can be fixed now", "şimdi düzeltilebilir"), Tone.Success),
+            new("\uE8C8", Loc.T("Backed up", "Yedekli"), Loc.T("every fix saved as .reg", "her düzeltme .reg olarak saklanır"), Tone.Info),
+        ]);
         FixButton.Content = Loc.T("Back up and remove selected", "Yedekle ve seçilenleri kaldır");
         FixButton.IsEnabled = _items.Any(i => i.Available);
         if (_items.Any(i => !i.Available) && !Elevation.IsAdmin)

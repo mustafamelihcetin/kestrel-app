@@ -156,6 +156,13 @@ public partial class CleanupPage : UserControl, IPage, IRefreshable
         Total.Text = Loc.T($"{Format.Bytes(sel)} selected", $"{Format.Bytes(sel)} seçildi");
         CleanButton.Content = Loc.T($"Clean {Format.Bytes(sel)}", $"{Format.Bytes(sel)} temizle");
         CleanButton.IsEnabled = sel > 0 && !_busy;
+        long found = _items.Sum(i => i.Effective);
+        int safe = _items.Count(i => i.Advice?.Level == AdviceLevel.Safe && i.Effective > 0);
+        Stats.Set([
+            new("\uE74D", Format.Bytes(sel), Loc.T("selected", "seçili"), Tone.Accent, found == 0 ? 0 : (double)sel / found),
+            new("\uEDA2", Format.Bytes(found), Loc.T("found in total", "toplam bulunan"), Tone.Info),
+            new("\uE73E", safe.ToString(), Loc.T("safe to clean", "güvenle temizlenebilir"), Tone.Success),
+        ]);
     }
 
     async void OnClean(object sender, RoutedEventArgs e)

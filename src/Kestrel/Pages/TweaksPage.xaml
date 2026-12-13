@@ -19,7 +19,10 @@
                 <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
             </StackPanel>
         </DockPanel>
-        <c:Banner x:Name="Banner" Grid.Row="1" Margin="0,16,0,0" />
+        <StackPanel Grid.Row="1">
+            <c:StatStrip x:Name="Stats" Visibility="Collapsed" />
+            <c:Banner x:Name="Banner" Margin="0,16,0,0" />
+        </StackPanel>
         <ScrollViewer Grid.Row="2" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="Groups" Focusable="False">
                 <ItemsControl.ItemTemplate>
@@ -33,10 +36,12 @@
                                             <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="18,12">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <StackPanel Margin="0,0,16,0">
+                                                    <ContentControl Content="{Binding Tile}" Focusable="False" VerticalAlignment="Top" Margin="0,2,14,0" />
+                                                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
                                                         <WrapPanel>
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" />
                                                             <Border Style="{StaticResource Badge}">
@@ -46,7 +51,7 @@
                                                         <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" />
                                                         <TextBlock Text="{Binding Notes}" Style="{StaticResource Caption}" Margin="0,3,0,0" Visibility="{Binding NotesVisibility}" />
                                                     </StackPanel>
-                                                    <c:Switch Grid.Column="1" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanChange}"
+                                                    <c:Switch Grid.Column="2" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanChange}"
                                                               ToggleRequested="OnToggle" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" VerticalAlignment="Center" Width="46" />
                                                 </Grid>
                                             </Border>

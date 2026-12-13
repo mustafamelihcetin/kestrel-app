@@ -53,6 +53,16 @@ public partial class ContextMenuPage : UserControl, IPage, IRefreshable
         System.Windows.Automation.AutomationProperties.SetName(List, Header.Text);
     }
 
+    void UpdateStats(IReadOnlyCollection<MenuVm> items)
+    {
+        int hidden = items.Count(i => !i.On);
+        Stats.Set([
+            new("\uE8FD", items.Count.ToString(), Loc.T("added by programs", "programların eklediği"), Tone.Accent),
+            new("\uE7B3", (items.Count - hidden).ToString(), Loc.T("showing", "görünüyor"), Tone.Info),
+            new("\uED1A", hidden.ToString(), Loc.T("hidden by you", "gizlediğin"), Tone.Success),
+        ]);
+    }
+
     public void OnShown() { if (!_loaded || _stale) { _loaded = true; _stale = false; _ = Load(); } }
     public void SetLayout(WidthClass w) { }
     public void Reload() => _ = Load();
@@ -62,6 +72,7 @@ public partial class ContextMenuPage : UserControl, IPage, IRefreshable
         Loading.Visibility = Visibility.Visible; Empty.Visibility = Visibility.Collapsed; RescanButton.IsEnabled = false;
         var items = await Task.Run(() => ContextMenus.Scan().Select(e => new MenuVm(e) { Icon = FileIcons.For(e.Program) }).ToList());
         List.ItemsSource = items;
+        UpdateStats(items);
         Loading.Visibility = Visibility.Collapsed; RescanButton.IsEnabled = true;
         Empty.Text = Loc.T("No program has added anything to the right-click menu.", "Hiçbir program sağ tık menüsüne bir şey eklememiş.");
         Empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -89,6 +100,7 @@ public partial class ContextMenuPage : UserControl, IPage, IRefreshable
             await Safety.Before(Banner, Loc.T("right-click menu", "sağ tık menüsü"));
             ContextMenus.Set(v.E, !v.E.Enabled, Journal.Shared);
             v.Refresh();
+            if (List.ItemsSource is IReadOnlyCollection<MenuVm> all) UpdateStats(all);
             ExplorerButton.Visibility = Visibility.Visible;
             Banner.Show(BannerKind.Success, v.E.Enabled
                 ? Loc.T($"{v.Name} is back in the menu.", $"{v.Name} menüye geri geldi.")

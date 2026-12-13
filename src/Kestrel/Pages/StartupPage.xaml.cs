@@ -172,9 +172,14 @@ public partial class StartupPage : UserControl, IPage, IRefreshable
     {
         int on = SystemState.AppsOn(_all.Select(v => v.Entry));
         int off = _all.Count(v => v.Entry.State != EntryState.Enabled);
-        Summary.Text = Loc.T(
-            $"{on} apps start with your PC · {off} turned off or delayed · {_all.Count} places checked",
-            $"{on} uygulama bilgisayarla başlıyor · {off} kapalı ya da ertelenmiş · {_all.Count} kayıt tarandı");
+        Summary.Text = Loc.T("Everything that starts with Windows, and what each one is.", "Windows ile birlikte açılan her şey ve her birinin ne olduğu.");
+        int risky = _all.Count(v => v.Entry.Trust is TrustClass.Unsigned or TrustClass.Missing && v.Entry.State == EntryState.Enabled);
+        Stats.Set([
+            new("\uE7E8", on.ToString(), Loc.T("start with your PC", "bilgisayarla başlıyor"), Tone.Accent),
+            new("\uE769", off.ToString(), Loc.T("off or delayed", "kapalı ya da ertelenmiş"), Tone.Success),
+            new("\uE7BA", risky.ToString(), Loc.T("unsigned or missing", "imzasız ya da kayıp"), risky > 0 ? Tone.Caution : Tone.Neutral),
+            new("\uE721", _all.Count.ToString(), Loc.T("places checked", "kayıt tarandı"), Tone.Info),
+        ]);
     }
 
     void OnFilter(object sender, RoutedEventArgs e) => ApplyFilter();

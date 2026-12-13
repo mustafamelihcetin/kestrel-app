@@ -80,7 +80,7 @@
             <TextBlock x:Name="AboutHeader" Style="{StaticResource Subtitle}" Margin="0,24,0,8" />
             <Border Style="{StaticResource Card}">
                 <DockPanel>
-                    <Image DockPanel.Dock="Left" Source="/Assets/kestrel.ico" Width="40" Height="40" Margin="0,0,16,0" VerticalAlignment="Top" />
+                    <Image DockPanel.Dock="Left" Source="/Assets/kestrel.png" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,16,0" VerticalAlignment="Top" />
                     <StackPanel>
                         <TextBlock x:Name="AboutVersion" FontWeight="SemiBold" />
                         <TextBlock x:Name="AboutText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,10" />

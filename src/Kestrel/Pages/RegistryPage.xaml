@@ -14,7 +14,10 @@
             <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
             <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
         </StackPanel>
-        <c:Banner x:Name="Banner" Grid.Row="1" Margin="0,16,0,0" />
+        <StackPanel Grid.Row="1">
+            <c:StatStrip x:Name="Stats" Visibility="Collapsed" />
+            <c:Banner x:Name="Banner" Margin="0,16,0,0" />
+        </StackPanel>
         <Border Grid.Row="2" CornerRadius="8" Padding="16,12" Margin="0,16,0,0" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
             <DockPanel>
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Margin="0,2,12,0" VerticalAlignment="Top" Foreground="{DynamicResource Info}" />
@@ -43,7 +46,7 @@
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="32" HorizontalAlignment="Center" Foreground="{DynamicResource Success}" />
                     <TextBlock x:Name="EmptyText" Style="{StaticResource Body}" TextAlignment="Center" Margin="0,12,0,0" />
                 </StackPanel>
-                <ProgressBar x:Name="Loading" IsIndeterminate="True" Width="220" VerticalAlignment="Center" />
+                <c:Spinner x:Name="Loading" />
             </Grid>
         </Border>
         <DockPanel Grid.Row="4" Margin="0,16,0,0" LastChildFill="False">

@@ -29,7 +29,7 @@
                     WindowChrome.IsHitTestVisibleInChrome="True">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE700;" HorizontalAlignment="Center" />
             </Button>
-            <Image x:Name="BrandIcon" Source="Assets/kestrel.ico" Width="18" Height="18" Margin="8,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
+            <Image x:Name="BrandIcon" Source="Assets/kestrel.png" Width="18" Height="18" Margin="8,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
             <TextBlock x:Name="Brand" Text="Kestrel" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
 

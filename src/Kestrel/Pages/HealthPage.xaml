@@ -43,14 +43,14 @@
                 <Border Style="{StaticResource Card}" Padding="0">
                     <Grid>
                         <ItemsControl x:Name="SecurityList" ItemTemplate="{StaticResource HealthRow}" Focusable="False" />
-                        <ProgressBar x:Name="SecurityLoading" IsIndeterminate="True" Width="200" Margin="0,24" />
+                        <c:Spinner x:Name="SecurityLoading" />
                     </Grid>
                 </Border>
                 <TextBlock x:Name="DiskHeader" Style="{StaticResource Subtitle}" Margin="0,24,0,8" />
                 <Border Style="{StaticResource Card}" Padding="0">
                     <Grid>
                         <ItemsControl x:Name="DiskList" ItemTemplate="{StaticResource HealthRow}" Focusable="False" />
-                        <ProgressBar x:Name="DiskLoading" IsIndeterminate="True" Width="200" Margin="0,24" />
+                        <c:Spinner x:Name="DiskLoading" />
                     </Grid>
                 </Border>
                 <TextBlock x:Name="DiskNote" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,8,0,0" />

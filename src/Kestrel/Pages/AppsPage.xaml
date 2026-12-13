@@ -30,7 +30,10 @@
                 <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
             </StackPanel>
         </DockPanel>
-        <c:Banner x:Name="Banner" Grid.Row="1" Margin="0,16,0,0" />
+        <StackPanel Grid.Row="1">
+            <c:StatStrip x:Name="Stats" Visibility="Collapsed" />
+            <c:Banner x:Name="Banner" Margin="0,16,0,0" />
+        </StackPanel>
 
         <!-- Leftovers after an uninstall -->
         <Border x:Name="LeftoverCard" Grid.Row="2" Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="Collapsed"
@@ -99,10 +102,12 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <StackPanel x:Name="Loading" VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <ProgressBar IsIndeterminate="True" Width="220" />
+                <Border x:Name="Loading" Style="{StaticResource LoaderPill}">
+                    <StackPanel>
+                    <c:Spinner />
                     <TextBlock x:Name="LoadingText" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,8,0,0" />
                 </StackPanel>
+                </Border>
             </Grid>
         </Border>
     </Grid>

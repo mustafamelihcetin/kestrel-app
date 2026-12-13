@@ -22,7 +22,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\kestrel.ico" />
-    <None Remove="Assets\kestrel.png" />
+    <Resource Include="Assets\kestrel.png" />
   </ItemGroup>
 
   <ItemGroup>

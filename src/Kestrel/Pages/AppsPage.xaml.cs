@@ -98,9 +98,13 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
     void UpdateSummary()
     {
         int apps = _all.Count(a => !a.App.IsComponent), broken = _all.Count(a => a.App.Broken);
-        Summary.Text = Loc.T($"{apps} apps · {_all.Count - apps} drivers and components · {Format.Bytes(_all.Sum(a => a.App.Bytes))}",
-                             $"{apps} uygulama · {_all.Count - apps} sürücü ve bileşen · {Format.Bytes(_all.Sum(a => a.App.Bytes))}")
-                       + (broken > 0 ? Loc.T($" · {broken} with a missing uninstaller", $" · {broken} tanesinin kaldırıcısı yok") : "");
+        Summary.Text = Loc.T("Installed programs. Uninstalling also finds what they leave behind.", "Kurulu programlar. Kaldırırken geride bıraktıklarını da bulur.");
+        Stats.Set([
+            new("\uE71D", apps.ToString(), Loc.T("apps", "uygulama"), Tone.Accent),
+            new("\uEDA2", Format.Bytes(_all.Sum(a => a.App.Bytes)), Loc.T("on disk", "diskte"), Tone.Info),
+            new("\uEA86", (_all.Count - apps).ToString(), Loc.T("drivers and components", "sürücü ve bileşen"), Tone.Neutral),
+            new("\uE7BA", broken.ToString(), Loc.T("missing uninstaller", "kaldırıcısı yok"), broken > 0 ? Tone.Caution : Tone.Success),
+        ]);
     }
 
     void OnFilter(object sender, RoutedEventArgs e) => Apply();

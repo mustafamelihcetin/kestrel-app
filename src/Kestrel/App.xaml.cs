@@ -24,7 +24,8 @@ public partial class App : Application
         w.Height = size?.Length == 2 && double.TryParse(size[1], out var sh) ? sh : 720; w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         w.ContentRendered += async (_, _) =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(15));
+            var delay = Environment.GetCommandLineArgs().SkipWhile(a => a != "--shot-delay").Skip(1).FirstOrDefault();
+            await Task.Delay(TimeSpan.FromSeconds(double.TryParse(delay, System.Globalization.CultureInfo.InvariantCulture, out var ds) ? ds : 15));
             if (w.Content is not FrameworkElement root) return;
             var dv = new DrawingVisual();
             using (var dc = dv.RenderOpen())

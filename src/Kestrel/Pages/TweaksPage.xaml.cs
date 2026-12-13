@@ -18,6 +18,18 @@ public sealed class TweakVm(Tweak t) : INotifyPropertyChanged
     public string Name => T.Name;
     public string Description => T.Description;
     public bool IsOn { get; private set; }
+    Border? _tile;
+    /// <summary>Category colour and symbol, so a long list can be scanned by eye.</summary>
+    public Border Tile => _tile ??= T.Category switch
+    {
+        TweakCategory.Privacy => StatStrip.Tile("\uEA18", Tone.Success, 32),
+        TweakCategory.AI => StatStrip.Tile("\uE99A", Tone.Info, 32),
+        TweakCategory.Edge => StatStrip.Tile("\uE774", Tone.Info, 32),
+        TweakCategory.Explorer => StatStrip.Tile("\uEC50", Tone.Accent, 32),
+        TweakCategory.Performance => StatStrip.Tile("\uE945", Tone.Caution, 32),
+        TweakCategory.Gaming => StatStrip.Tile("\uE7FC", Tone.Critical, 32),
+        _ => StatStrip.Tile("\uE895", Tone.Neutral, 32),
+    };
     public bool CanChange => !T.NeedsAdmin || Elevation.IsAdmin;
     public string RiskText => T.Risk switch
     {
@@ -72,9 +84,26 @@ public partial class TweaksPage : UserControl, IPage
         }, g.ToList())).ToList();
     }
 
+    void UpdateStats()
+    {
+        int On(Func<TweakVm, bool> f) => _items.Count(i => f(i) && i.IsOn);
+        int All(Func<TweakVm, bool> f) => _items.Count(f);
+        bool Priv(TweakVm i) => i.T.Category == TweakCategory.Privacy;
+        bool Ai(TweakVm i) => i.T.Category is TweakCategory.AI or TweakCategory.Edge;
+        bool Fast(TweakVm i) => i.T.Category is TweakCategory.Performance or TweakCategory.Gaming or TweakCategory.Explorer or TweakCategory.Updates;
+        int on = On(_ => true), total = _items.Count;
+        Stats.Set([
+            new("\uE713", $"{on}/{total}", Loc.T("settings on", "ayar açık"), Tone.Accent, total == 0 ? 0 : (double)on / total),
+            new("\uEA18", $"{On(Priv)}/{All(Priv)}", Loc.T("privacy", "gizlilik"), Tone.Success, (double)On(Priv) / Math.Max(1, All(Priv))),
+            new("\uE99A", $"{On(Ai)}/{All(Ai)}", Loc.T("AI and Edge", "yapay zekâ ve Edge"), Tone.Info, (double)On(Ai) / Math.Max(1, All(Ai))),
+            new("\uE945", $"{On(Fast)}/{All(Fast)}", Loc.T("speed and Explorer", "hız ve Gezgin"), Tone.Caution, (double)On(Fast) / Math.Max(1, All(Fast))),
+        ]);
+    }
+
     public void OnShown()
     {
         foreach (var i in _items) i.Refresh();
+        UpdateStats();
         // A big Windows update can quietly put settings back. Kestrel turned these on and they're off again.
         var reset = _items.Where(i => i.CanChange && i.T.WasTurnedBack(Journal.Shared)).ToList();
         if (reset.Count > 0)
@@ -136,6 +165,7 @@ public partial class TweaksPage : UserControl, IPage
     void After(TweakVm v, string message)
     {
         v.Refresh();
+        UpdateStats();
         if (v.T.RestartExplorer) ExplorerButton.Visibility = Visibility.Visible;
         Banner.Show(BannerKind.Success, message + (v.T.SignOut ? Loc.T(" Sign out to see it.", " Görmek için oturumu kapatıp aç.") : ""));
     }
@@ -155,6 +185,7 @@ public partial class TweaksPage : UserControl, IPage
         if (todo.Count == 0) { Banner.Show(BannerKind.Info, Loc.T("All recommended settings are already on.", "Önerilen ayarların hepsi zaten açık.")); return; }
         await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
         foreach (var v in todo) { v.T.Apply(Journal.Shared); v.Refresh(); }
+        UpdateStats();
         if (todo.Any(t => t.T.RestartExplorer)) ExplorerButton.Visibility = Visibility.Visible;
         Banner.Show(BannerKind.Success, Loc.T($"Turned on {todo.Count} recommended settings. Each can be switched back here or in History.",
                                               $"{todo.Count} önerilen ayar açıldı. Her biri burada ya da Geçmiş'te geri alınabilir."));
@@ -180,6 +211,7 @@ public partial class TweaksPage : UserControl, IPage
                             "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
         foreach (var v in todo) { v.T.Apply(Journal.Shared); v.Refresh(); }
+        UpdateStats();
         if (todo.Any(t => t.T.RestartExplorer)) ExplorerButton.Visibility = Visibility.Visible;
         Banner.Show(BannerKind.Success, Loc.T($"Turned on {todo.Count} settings.", $"{todo.Count} ayar açıldı."));
     }
