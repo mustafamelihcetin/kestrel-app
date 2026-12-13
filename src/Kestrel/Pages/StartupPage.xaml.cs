@@ -16,7 +16,13 @@ public sealed class EntryVm(AutostartEntry e) : INotifyPropertyChanged
 {
     public AutostartEntry Entry { get; } = e;
     public string Name => Entry.Name;
-    public string Subline => string.Join("  ·  ", new[] { Entry.Publisher, Labels.Source(Entry.Source), RunningText }.Where(s => !string.IsNullOrEmpty(s)));
+    public string Subline => string.Join("  ·  ", new[] { Entry.Publisher, Labels.Source(Entry.Source), TriggerText, RunningText }.Where(s => !string.IsNullOrEmpty(s)));
+    string TriggerText => Entry.Data.GetValueOrDefault("trigger") switch
+    {
+        "logon" => Loc.T("runs when you sign in", "oturum açınca çalışır"),
+        "boot" => Loc.T("runs when Windows starts", "Windows açılınca çalışır"),
+        _ => "",
+    };
     string RunningText => Entry.Data.GetValueOrDefault("running") switch
     {
         "True" => Loc.T("running now", "şu an çalışıyor"),

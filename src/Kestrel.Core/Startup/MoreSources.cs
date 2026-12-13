@@ -153,7 +153,7 @@ public static class MoreSources
     {
         var sys = Environment.SystemDirectory;
         string Dll(string n) => Path.IsPathRooted(n) ? Environment.ExpandEnvironmentVariables(n)
-            : Path.Combine(sys, n.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? n : n + ".dll");
+            : Path.Combine(sys, Path.HasExtension(n) ? n : n + ".dll");
         AutostartEntry E(string id, string name, string where, string cmd, string? path) => new()
         {
             Id = "expert|" + id, Name = name, Source = SourceKind.Expert, Location = where, Command = cmd, ImagePath = path,
@@ -191,6 +191,57 @@ public static class MoreSources
                 var exe = n.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).SkipWhile(w => w is "autocheck" or "autoconv").FirstOrDefault() ?? n;
                 list.Add(E($"bootexec|{n}", "Boot Execute: " + exe, $@"{sm} (BootExecute)", n, Path.Combine(sys, exe.EndsWith(".exe") ? exe : exe + ".exe")));
             }
-        return list;
+        // Explorer: icon overlays and ShellExecute hooks load into every Explorer window.
+        const string ex = @"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer";
+        using (var k = RegistryUtil.Open(ex + @"\ShellIconOverlayIdentifiers"))
+            foreach (var n in k?.GetSubKeyNames() ?? [])
+            {
+                using var c = k!.OpenSubKey(n);
+                if (c?.GetValue(null) is string clsid && Inproc(clsid) is { } dll)
+                    list.Add(E($"overlay|{n}", Loc.T("Icon overlay: ", "Simge katmanı: ") + n.Trim(), $@"{ex}\ShellIconOverlayIdentifiers\{n}", clsid, dll));
+            }
+        using (var k = RegistryUtil.Open(ex + @"\ShellExecuteHooks"))
+            foreach (var clsid in k?.GetValueNames() ?? [])
+                if (Inproc(clsid) is { } dll) list.Add(E($"sehook|{clsid}", "ShellExecute hook: " + Path.GetFileName(dll), $@"{ex}\ShellExecuteHooks", clsid, dll));
+
+        // Audio/video codecs every media app loads.
+        foreach (var root in new[] { @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32", @"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\Drivers32" })
+            using (var k = RegistryUtil.Open(root))
+                foreach (var n in k?.GetValueNames() ?? [])
+                    if (k!.GetValue(n) is string d && d.Contains('.') && (n.StartsWith("msacm", StringComparison.OrdinalIgnoreCase) || n.StartsWith("vidc", StringComparison.OrdinalIgnoreCase)))
+                        list.Add(E($"codec|{root}|{n}", "Codec: " + n, root, d,
+                            root.Contains("WOW6432") && !Path.IsPathRooted(d) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), d) : Dll(d)));
+
+        // Winsock: name-space providers and layered providers sit inside every network connection.
+        foreach (var cat in new[] { "NameSpace_Catalog5", "Protocol_Catalog9" })
+        {
+            var root = $@"HKLM\SYSTEM\CurrentControlSet\Services\WinSock2\Parameters\{cat}\Catalog_Entries";
+            using var k = RegistryUtil.Open(root);
+            foreach (var n in k?.GetSubKeyNames() ?? [])
+            {
+                using var c = k!.OpenSubKey(n);
+                var path = c?.GetValue("LibraryPath") as string
+                           ?? (c?.GetValue("PackedCatalogItem") is byte[] b ? System.Text.Encoding.ASCII.GetString(b).Split('\0')[0] : null);
+                if (string.IsNullOrWhiteSpace(path)) continue;
+                var full = Environment.ExpandEnvironmentVariables(path);
+                list.Add(E($"winsock|{cat}|{n}", "Winsock: " + ((c!.GetValue("DisplayString") as string) ?? Path.GetFileName(full)), $@"{root}\{n}", path, full));
+            }
+        }
+        // Several Winsock entries share a DLL; one row each is enough.
+        return list.DistinctBy(e => e.Id.StartsWith("expert|winsock") ? "ws|" + e.ImagePath : e.Id, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    // Shipped inside Windows but stamped with the original maker's name (MP3 and Cinepak codecs).
+    static readonly HashSet<string> InboxThirdParty = new(StringComparer.OrdinalIgnoreCase) { "l3codeca.acm", "l3codecp.acm", "iccvid.dll" };
+
+    public static bool IsInboxThirdParty(string? path) =>
+        path is not null && InboxThirdParty.Contains(Path.GetFileName(path))
+        && Path.GetDirectoryName(path) is { } d
+        && (d.Equals(Environment.SystemDirectory, StringComparison.OrdinalIgnoreCase) || d.Equals(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), StringComparison.OrdinalIgnoreCase));
+
+    static string? Inproc(string clsid)
+    {
+        using var k = RegistryUtil.Open($@"HKCR\CLSID\{clsid}\InprocServer32");
+        return k?.GetValue(null) is string p && p.Length > 0 ? CommandLine.ExtractPath(Environment.ExpandEnvironmentVariables(p)) ?? p : null;
     }
 }

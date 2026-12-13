@@ -51,9 +51,14 @@ public partial class App : Application
             a.Handled = true;
             if (_showingError) return; // one notice at a time; a repeating fault must not flood the screen
             _showingError = true;
-            try { MessageBox.Show(Loc.T($"Something went wrong, but nothing was changed.\n\n{a.Exception.Message}\n\nDetails were saved to {ErrorLog.Path}.",
-                                  $"Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi.\n\n{a.Exception.Message}\n\nAyrıntılar {ErrorLog.Path} dosyasına kaydedildi."),
-                "Kestrel", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            try
+            {
+                var r = MessageBox.Show(Loc.T($"Something went wrong, but nothing was changed.\n\n{a.Exception.Message}\n\nDetails were saved to {ErrorLog.Path}.\n\nReport it on GitHub? You'll see the text first; your name and folders are hidden.",
+                                              $"Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi.\n\n{a.Exception.Message}\n\nAyrıntılar {ErrorLog.Path} dosyasına kaydedildi.\n\nGitHub'da bildirmek ister misin? Göndermeden önce metni görürsün; adın ve klasörlerin gizlenir."),
+                    "Kestrel", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (r == MessageBoxResult.Yes)
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(CrashReport.IssueUrl(a.Exception, Core.Updates.Current.ToString(3))) { UseShellExecute = true });
+            }
             finally { _showingError = false; }
         };
         AppDomain.CurrentDomain.UnhandledException += (_, a) => { if (a.ExceptionObject is Exception x) ErrorLog.Write(x, "AppDomain"); };

@@ -47,7 +47,7 @@ public static class Scanner
 
         Parallel.ForEach(all, e => { Classifier.Fill(e); KnownEntries.Annotate(e); });
         // Deep hooks only matter when something other than Windows sits in them.
-        all.RemoveAll(e => e.Source == SourceKind.Expert && e.Trust == TrustClass.Windows);
+        all.RemoveAll(e => e.Source == SourceKind.Expert && (e.Trust == TrustClass.Windows || MoreSources.IsInboxThirdParty(e.ImagePath)));
         return all;
     }
 

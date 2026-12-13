@@ -21,6 +21,9 @@ public static partial class Winapp2
     [GeneratedRegex(@"download|save|backup|cookie|history|session|password|bookmark|favorite|recent|mru|login|profile|document|setting|config", RegexOptions.IgnoreCase)]
     private static partial Regex Personal();
 
+    [GeneratedRegex(@"^\*\.(log|tmp|temp|dmp|old|etl)$", RegexOptions.IgnoreCase)]
+    private static partial Regex JunkExt();
+
     static readonly Dictionary<string, string> Vars = new(StringComparer.OrdinalIgnoreCase)
     {
         ["%LocalAppData%"] = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -74,12 +77,17 @@ public static partial class Winapp2
         var files = keys.Where(k => k.k.StartsWith("FileKey", StringComparison.OrdinalIgnoreCase)).Select(k => k.v.Split('|')).ToList();
         if (files.Count == 0) return null;
         var patterns = files.Select(f => f.Length > 1 && f[1].Length > 0 ? f[1] : "*").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (patterns.Count != 1 || patterns[0].Contains(';')) return null;   // one simple pattern per rule keeps it predictable
+        if (patterns.Count != 1) return null;   // one pattern set per rule keeps it predictable
+        var parts = patterns[0].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // A list of only log/temp/dump extensions is safe even outside a cache-named folder, but never recursively.
+        bool junkOnly = parts.All(x => JunkExt().IsMatch(x));
         var roots = new List<string>();
         foreach (var f in files)
         {
             var root = Expand(f[0], Vars);
-            if (root is null || !CacheLike().IsMatch(f[0]) || f[0].Contains("..")) return null;
+            if (root is null || f[0].Contains("..")) return null;
+            if (!CacheLike().IsMatch(f[0]) && !junkOnly) return null;
+            if (!CacheLike().IsMatch(f[0]) && f.Length > 2 && f[2].Length > 0) return null;
             roots.Add(root);
         }
         if (installedOnly && !Detected(keys)) return null;
@@ -89,7 +97,7 @@ public static partial class Winapp2
         {
             Id = id, Category = CleanCategory.Apps, DefaultOn = false, Community = true, MinAgeHours = 24,
             Name = name, Description = Loc.T("Community rule", "Topluluk kuralı") + " · " + Credit,
-            FilePattern = patterns[0], Recursive = recurse,
+            FilePattern = string.Join(';', parts), Recursive = recurse,
             Roots = () => roots.SelectMany(Rules.Expand),
         };
     }

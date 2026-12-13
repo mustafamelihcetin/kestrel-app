@@ -19,13 +19,17 @@ public static class Rules
     {
         int star = pattern.IndexOf('*');
         if (star < 0) { if (Directory.Exists(pattern)) yield return pattern; yield break; }
-        var parent = Path.GetDirectoryName(pattern[..(star + 1)])!;
-        var rest = pattern[(star + 1)..].TrimStart('\\');
-        if (!Directory.Exists(parent)) yield break;
-        IEnumerable<string> dirs;
-        try { dirs = Directory.EnumerateDirectories(parent).ToList(); } catch (UnauthorizedAccessException) { yield break; }
+        // The folder name holding the first '*' is matched as a pattern ("*Cache*", "Studio *"), not as "any folder".
+        int start = pattern.LastIndexOf('\\', star) + 1, end = pattern.IndexOf('\\', star);
+        var parent = pattern[..Math.Max(0, start - 1)];
+        var segment = end < 0 ? pattern[start..] : pattern[start..end];
+        var rest = end < 0 ? "" : pattern[(end + 1)..];
+        if (parent.Length == 0 || !Directory.Exists(parent)) yield break;
+        List<string> dirs;
+        try { dirs = Directory.EnumerateDirectories(parent, segment).ToList(); } catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or ArgumentException) { yield break; }
         foreach (var d in dirs)
-            foreach (var r in Expand(Path.Combine(d, rest))) yield return r;
+            if (rest.Length == 0) yield return d;
+            else foreach (var r in Expand(Path.Combine(d, rest))) yield return r;
     }
 
     /// <summary>The built-in cleaners plus any extra ones fetched from the project's rules file (opt-in, cache folders only).</summary>

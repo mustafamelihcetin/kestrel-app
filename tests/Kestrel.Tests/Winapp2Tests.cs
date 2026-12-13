@@ -54,3 +54,20 @@ public class CommunityAdviceTests
         Assert.Equal(AdviceLevel.Mild, a.Level); Assert.False(a.Preselect);
     }
 }
+
+public class ExpandTests
+{
+    [Fact]
+    public void Partial_wildcard_matches_only_its_name()
+    {
+        var root = Directory.CreateTempSubdirectory("kx").FullName;
+        try
+        {
+            foreach (var d in new[] { @"Foo Studio 3\cache", @"Other\cache", @"Foo Studio 4\data" }) Directory.CreateDirectory(Path.Combine(root, d));
+            var hits = Rules.Expand(Path.Combine(root, @"Foo Studio *\cache")).ToList();
+            Assert.Equal([Path.Combine(root, @"Foo Studio 3\cache")], hits);
+            Assert.Equal(3, Rules.Expand(Path.Combine(root, "*")).Count());
+        }
+        finally { Directory.Delete(root, true); }
+    }
+}

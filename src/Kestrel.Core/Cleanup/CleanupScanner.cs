@@ -36,7 +36,7 @@ public static partial class CleanupScanner
             ct.ThrowIfCancellationRequested();
             var d = stack.Pop();
             FileInfo[] files; DirectoryInfo[] dirs;
-            try { files = d.GetFiles(t.FilePattern, Walk); dirs = t.Recursive ? d.GetDirectories("*", Walk) : []; }
+            try { files = t.FilePattern.Split(';').SelectMany(p => d.GetFiles(p, Walk)).DistinctBy(f => f.FullName).ToArray(); dirs = t.Recursive ? d.GetDirectories("*", Walk) : []; }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { continue; }
             foreach (var f in files)
                 if (t.MinAgeHours == 0 || f.LastWriteTime < cutoff) yield return f;
