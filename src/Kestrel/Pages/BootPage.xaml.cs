@@ -60,7 +60,7 @@ public partial class BootPage : UserControl, IPage
                 ? Loc.T("Power-on until the desktop is ready, as measured by Windows. Dashed line: typical boot.", "Güç düğmesinden masaüstü hazır olana kadar, Windows'un ölçümüyle. Kesikli çizgi: tipik açılış.")
                 : Loc.T("From Windows starting until you signed in — time spent at the sign-in screen counts too, so a few bars may be long (↑). Dashed line: typical boot.",
                         "Windows'un başlamasından oturum açana kadar — oturum ekranında beklenen süre de sayılır, bu yüzden bazı çubuklar uzun olabilir (↑). Kesikli çizgi: tipik açılış.");
-            Chart.SetData(boots.Select(b => (b.Time.ToString("d MMM"), b.TotalMs, b == last)).ToList(),
+            Chart.SetData(boots.Select(b => (b.Time.ToString("d MMM", Loc.Culture), b.TotalMs, b == last)).ToList(),
                 Loc.T($"Boot times for the last {boots.Count} starts. Typical {Format.Seconds(avg)}, last {Format.Seconds(last.TotalMs)}.",
                       $"Son {boots.Count} açılışın süreleri. Tipik {Format.Seconds(avg)}, son {Format.Seconds(last.TotalMs)}."),
                 reference: avg, cap: avg * 3);

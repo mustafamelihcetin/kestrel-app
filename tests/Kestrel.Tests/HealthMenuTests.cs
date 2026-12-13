@@ -97,3 +97,24 @@ public class DiskHistoryTests
         finally { File.Delete(f); }
     }
 }
+
+public class BootMergeTests
+{
+    [Fact]
+    public void Every_boot_listed_detailed_where_windows_measured_it()
+    {
+        var t = new DateTime(2026, 12, 13, 10, 0, 0);
+        var approx = new List<Kestrel.Core.Boot.BootRecord>
+        {
+            new() { Time = t, TotalMs = 50000, Approximate = true },
+            new() { Time = t.AddDays(-1), TotalMs = 40000, Approximate = true },
+            new() { Time = t.AddDays(-200), TotalMs = 60000, Approximate = true },
+        };
+        var detailed = new List<Kestrel.Core.Boot.BootRecord> { new() { Time = t.AddDays(-200).AddMinutes(1), TotalMs = 36522 } };
+        var m = Kestrel.Core.Boot.BootHistory.Merge(detailed, approx, 30);
+        Assert.Equal(3, m.Count);
+        Assert.Equal(t, m[0].Time);
+        Assert.Equal(36522, m[2].TotalMs);
+        Assert.False(m[2].Approximate);
+    }
+}

@@ -55,16 +55,27 @@ public static class BootHistory
 
     public static BootReport Read(int max = 30)
     {
-        var boots = new List<BootRecord>();
-        bool detailed = false;
-        try
-        {
-            boots = ReadDetailed(max);
-            detailed = true;
-        }
+        var detailed = new List<BootRecord>();
+        try { detailed = ReadDetailed(max); }
         catch (Exception ex) when (ex is UnauthorizedAccessException or EventLogException) { }
-        if (boots.Count == 0) boots = ReadApproximate(max);
-        return new BootReport { Boots = boots, Detailed = detailed && boots.Any(b => !b.Approximate), UnexpectedShutdowns30d = CountUnexpected(30) };
+        var boots = Merge(detailed, ReadApproximate(max), max);
+        return new BootReport { Boots = boots, Detailed = boots.Any(b => !b.Approximate), UnexpectedShutdowns30d = CountUnexpected(30) };
+    }
+
+    /// <summary>Windows writes its detailed boot timing (event 100) only for some boots; on some PCs it
+    /// stops for months. Every boot is still in the System log, so list those and use the detailed
+    /// figure where Windows has one for the same boot.</summary>
+    internal static List<BootRecord> Merge(List<BootRecord> detailed, List<BootRecord> approx, int max)
+    {
+        if (approx.Count == 0) return detailed.Take(max).ToList();
+        var list = new List<BootRecord>();
+        foreach (var a in approx)
+        {
+            // Event 100's time is the end of the boot; the kernel start is minutes before at most.
+            var d = detailed.FirstOrDefault(x => x.Time >= a.Time && x.Time <= a.Time.AddMinutes(15));
+            list.Add(d ?? a);
+        }
+        return list.OrderByDescending(b => b.Time).Take(max).ToList();
     }
 
     static List<BootRecord> ReadDetailed(int max)
