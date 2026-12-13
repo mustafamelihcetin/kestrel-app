@@ -76,6 +76,11 @@ public partial class App : Application
         // Headless runs from Kestrel's scheduled tasks don't take the single-instance lock.
         if (e.Args.Contains("--maintain")) { WatchCheck.Maintain(); Shutdown(); return; }
         if (e.Args.Contains("--uninstall")) { Core.Care.Uninstall.Run(); Shutdown(); return; }
+        if (e.Args.Contains("--enable-admin-task"))
+        {
+            try { Core.Care.AdminTask.EnableFromInstaller(Environment.ProcessPath); } catch (Exception ex) { ErrorLog.Write(ex, "Installer admin task"); }
+            Shutdown(); return;
+        }
         if (e.Args.Contains("--check")) { ShutdownMode = ShutdownMode.OnExplicitShutdown; WatchCheck.Run(); return; }
 
         // QA runs (UI automation) next to the user's own Kestrel: no instance lock, no hand-over.

@@ -163,3 +163,34 @@ public class MenuAdminTests
         finally { File.Delete(journal); }
     }
 }
+
+public class OldCopyTests
+{
+    const string PfExe = @"C:\Program Files\Kestrel\Kestrel.exe";
+    const string NoKey = @"HKCU\Software\KestrelTestNoSuchKey_9x";
+
+    [Fact]
+    public void Removes_orphaned_kestrel_folder_only()
+    {
+        var d = Directory.CreateTempSubdirectory("kold").FullName;
+        File.WriteAllText(Path.Combine(d, "Kestrel.exe"), "");
+        Kestrel.Core.Care.SelfHeal.RemoveOldUserCopy(PfExe, d, NoKey);
+        Assert.False(Directory.Exists(d));
+    }
+
+    [Fact]
+    public void Keeps_unrelated_folder_and_non_program_files_runs()
+    {
+        var d = Directory.CreateTempSubdirectory("kold").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(d, "other.txt"), "");
+            Kestrel.Core.Care.SelfHeal.RemoveOldUserCopy(PfExe, d, NoKey);
+            Assert.True(Directory.Exists(d));
+            File.WriteAllText(Path.Combine(d, "Kestrel.exe"), "");
+            Kestrel.Core.Care.SelfHeal.RemoveOldUserCopy(@"C:\Users\x\AppData\Local\Programs\Kestrel\Kestrel.exe", d, NoKey);
+            Assert.True(Directory.Exists(d));
+        }
+        finally { Directory.Delete(d, true); }
+    }
+}

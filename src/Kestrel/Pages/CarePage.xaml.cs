@@ -144,6 +144,7 @@ public partial class CarePage : UserControl, IPage
         try
         {
             if (on) AdminTask.Enable(Environment.ProcessPath!); else AdminTask.Disable();
+            AdminTask.UserTurnedOff = !on;
             AdminToggle.IsChecked = AdminTask.IsOn;
             Journal.Shared.Add(new ChangeRecord { Title = on ? Loc.T("Open as admin without asking: on", "Yönetici olarak açarken sorma: açık") : Loc.T("Open as admin without asking: off", "Yönetici olarak açarken sorma: kapalı"), Kind = "automation", CanUndo = false });
             Banner.Show(BannerKind.Success, on ? Loc.T("Done. From now on Kestrel opens with admin rights and no prompt.", "Tamam. Kestrel artık soru sormadan yönetici yetkisiyle açılacak.")

@@ -46,6 +46,24 @@ public static class AdminTask
 
     public static void Disable() => TaskSource.Delete("\\" + Name);
 
+    static string OffFile => AppData.File("admintask-off.txt");
+
+    /// <summary>The user switched it off in Care: installs and updates must not switch it back on.</summary>
+    public static bool UserTurnedOff
+    {
+        get => File.Exists(OffFile);
+        set { try { if (value) File.WriteAllText(OffFile, DateTime.Now.ToString("O")); else File.Delete(OffFile); } catch (IOException) { } }
+    }
+
+    /// <summary>Run by the all-users installer (already elevated): open without a prompt from now on,
+    /// unless the user said no before. Only from Program Files, where no other program can swap the exe.</summary>
+    public static bool EnableFromInstaller(string? exe)
+    {
+        if (exe is null || UserTurnedOff || !IsSafeLocation(exe) || !Elevation.IsAdmin) return false;
+        Enable(exe);
+        return true;
+    }
+
     /// <summary>Starts Kestrel elevated through the task. False if it isn't set up or the
     /// task points at a different exe (moved or replaced Kestrel: fall back to the UAC prompt).</summary>
     public static bool TryRun(string args)

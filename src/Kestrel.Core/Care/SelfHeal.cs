@@ -20,5 +20,23 @@ public static class SelfHeal
             }
         }
         catch (Exception ex) { ErrorLog.Write(ex, "SelfHeal"); }
+        RemoveOldUserCopy(Environment.ProcessPath);
+    }
+
+    /// <summary>After moving to Program Files, the old just-for-me folder can survive the installer
+    /// (a file was still open). Once its uninstall entry is gone it is nobody's: remove it.</summary>
+    internal static void RemoveOldUserCopy(string? exe, string? folder = null, string? uninstallKey = null)
+    {
+        try
+        {
+            if (!AdminTask.IsSafeLocation(exe)) return;
+            folder ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Kestrel");
+            uninstallKey ??= @"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6C1E2B8A-4F7D-4E52-9B4C-2A8F0E6D7C31}_is1";
+            if (!Directory.Exists(folder) || RegistryUtil.KeyExists(uninstallKey)) return;
+            // Only a Kestrel folder: never delete something that merely has the same name.
+            if (!File.Exists(Path.Combine(folder, "Kestrel.exe")) && !File.Exists(Path.Combine(folder, "Kestrel.dll"))) return;
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorLog.Write(ex, "Remove old user copy"); }
     }
 }

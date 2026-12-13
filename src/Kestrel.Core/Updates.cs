@@ -64,7 +64,9 @@ public static class Updates
             }
         }
         // Update where it is installed: Program Files (all users) or the user's own folder.
-        var scope = Care.AdminTask.IsSafeLocation(Environment.ProcessPath) ? "/ALLUSERS" : "/CURRENTUSER";
+        // Always all users: a just-for-me copy moves to Program Files on its next update (one UAC prompt),
+        // after which Kestrel opens as admin without asking. The installer removes the old copy.
+        var scope = "/ALLUSERS";
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,
             $"/SILENT /SUPPRESSMSGBOXES {scope} /NORESTART") { UseShellExecute = true });
         return true;
