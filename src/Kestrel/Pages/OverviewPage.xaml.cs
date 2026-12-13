@@ -52,8 +52,8 @@ public partial class OverviewPage : UserControl, IPage
         if (File.Exists(f) || Environment.GetCommandLineArgs().Contains("--qa")) return false;
         try { File.WriteAllText(f, DateTime.Now.ToString("O")); } catch (IOException) { }
         Banner.Show(BannerKind.Info, Loc.T(
-            "Welcome. 1) Kestrel only suggests; nothing changes until you press a button. 2) Every change can be undone in History. 3) Start here: the cards below show what's worth doing on this PC.",
-            "Hoş geldin. 1) Kestrel yalnız önerir; sen bir düğmeye basmadan hiçbir şey değişmez. 2) Her değişiklik Geçmiş'ten geri alınabilir. 3) Buradan başla: aşağıdaki kartlar bu bilgisayarda yapmaya değer olanları gösterir."));
+            "Welcome. Kestrel only suggests — nothing changes until you choose, and everything can be undone.",
+            "Hoş geldin. Kestrel yalnızca önerir; sen seçmeden hiçbir şey değişmez ve her şey geri alınabilir."));
         return true;
     }
 
