@@ -177,13 +177,13 @@ public partial class CarePage : UserControl, IPage
         try
         {
             var rel = await Updates.LatestRelease();
-            if (rel is null) Banner.Show(BannerKind.Caution, Loc.T("Couldn't reach GitHub. Try again later.", "GitHub'a ulaşılamadı. Sonra yeniden dene."));
-            else if (Updates.IsNewer(rel.Version, Updates.Current)) OfferUpdate(Banner, rel);
-            else Banner.Show(BannerKind.Success, Loc.T("You have the latest version.", "En son sürümü kullanıyorsun."));
+            if (rel is null) AboutBanner.Show(BannerKind.Caution, Loc.T("Couldn't reach GitHub. Try again later.", "GitHub'a ulaşılamadı. Sonra yeniden dene."));
+            else if (Updates.IsNewer(rel.Version, Updates.Current)) OfferUpdate(AboutBanner, rel);
+            else AboutBanner.Show(BannerKind.Success, Loc.T("You have the latest version.", "En son sürümü kullanıyorsun."));
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
-            Banner.Show(BannerKind.Caution, Loc.T("Couldn't reach GitHub. Check your connection.", "GitHub'a ulaşılamadı. Bağlantını kontrol et."));
+            AboutBanner.Show(BannerKind.Caution, Loc.T("Couldn't reach GitHub. Check your connection.", "GitHub'a ulaşılamadı. Bağlantını kontrol et."));
         }
         finally { UpdateButton.IsEnabled = true; }
     }

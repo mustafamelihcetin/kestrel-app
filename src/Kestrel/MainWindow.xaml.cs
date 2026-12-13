@@ -54,6 +54,8 @@ public partial class MainWindow : Window
 
         AdminLabel.Text = Elevation.IsAdmin ? Loc.T("Running as admin", "Yönetici olarak çalışıyor") : Loc.T("Restart as admin", "Yönetici olarak aç");
         AdminButton.IsEnabled = !Elevation.IsAdmin;
+        // Already admin (the usual case since installs open without a prompt): nothing to do, so no box.
+        AdminButton.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
         AdminButton.ToolTip = Elevation.IsAdmin
             ? Loc.T("Kestrel can change machine-wide settings.", "Kestrel tüm bilgisayarı etkileyen ayarları değiştirebilir.")
             : Loc.T("Restart Kestrel as administrator to change settings that affect every user.", "Tüm kullanıcıları etkileyen ayarları değiştirmek için Kestrel'i yönetici olarak yeniden aç.");

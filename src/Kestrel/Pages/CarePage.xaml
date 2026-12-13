@@ -93,6 +93,8 @@
                             <Button x:Name="SourceButton" Click="OnSource" Margin="0,0,8,8" />
                             <Button x:Name="DataButton" Click="OnData" Margin="0,0,8,8" />
                         </WrapPanel>
+                        <!-- The answer to "Check for updates" appears right here, next to the button that asked. -->
+                        <c:Banner x:Name="AboutBanner" Margin="0,4,0,0" />
                     </StackPanel>
                 </DockPanel>
             </Border>
