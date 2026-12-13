@@ -84,7 +84,7 @@ public partial class App : Application
         if (e.Args.Contains("--check")) { ShutdownMode = ShutdownMode.OnExplicitShutdown; WatchCheck.Run(); return; }
 
         // QA runs (UI automation) next to the user's own Kestrel: no instance lock, no hand-over.
-        if (e.Args.Contains("--qa"))
+        if (e.Args.Contains("--qa") && !Installed)
         {
             Core.Care.SelfHeal.Run();
             var qa = new MainWindow(Arg(e, "--page"));
@@ -152,7 +152,13 @@ public partial class App : Application
         catch (AbandonedMutexException) { return true; } // the previous Kestrel was killed
     }
 
-    static string? Arg(StartupEventArgs e, string name) => e.Args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+    static string? Arg(StartupEventArgs e, string name) =>
+        QaOnly.Contains(name) && Installed ? null : e.Args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+
+    /// <summary>Test switches. The no-prompt admin task passes any arguments through and any program on the PC
+    /// can start it, so an installed Kestrel ignores these (--shot could write a file anywhere as admin).</summary>
+    static readonly HashSet<string> QaOnly = ["--qa", "--shot", "--shot-size", "--shot-delay", "--textscale", "--theme", "--lang"];
+    static bool Installed => Core.Care.AdminTask.IsSafeLocation(Environment.ProcessPath);
 
     protected override void OnExit(ExitEventArgs e)
     {
