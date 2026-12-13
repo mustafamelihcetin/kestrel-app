@@ -12,6 +12,8 @@
         </Grid.RowDefinitions>
         <DockPanel>
             <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top">
+                <Button x:Name="BatchButton" Style="{StaticResource PrimaryButton}" Click="OnBatch" Margin="0,0,8,0" Visibility="Collapsed" />
+                <Button x:Name="WatchButton" Click="OnWatch" Margin="0,0,8,0" />
                 <Button x:Name="BuiltInsButton" Click="OnBuiltIns" Margin="0,0,8,0" />
                 <Button x:Name="StoreButton" Click="OnStore" Margin="0,0,8,0" />
                 <Button x:Name="WingetButton" Click="OnWinget" />
@@ -65,7 +67,10 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
+                                <CheckBox Grid.Column="4" IsChecked="{Binding Selected}" Click="OnSelect" Margin="12,0,0,0" MinWidth="0" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{Binding SelectName}" ToolTip="{Binding SelectName}" />
                                 <Image Source="{Binding Icon}" Width="20" Height="20" />
                                 <TextBlock Text="&#xE74C;" Style="{StaticResource Icon}" Visibility="{Binding GlyphVisibility}" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

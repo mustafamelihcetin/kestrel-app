@@ -91,9 +91,10 @@ public static partial class InstalledApps
 
     /// <summary>Runs the program's own uninstaller and waits for it. MSI installs are switched from
     /// /I (repair) to /X (remove).</summary>
-    public static async Task<int> Uninstall(InstalledApp app)
+    public static async Task<int> Uninstall(InstalledApp app, bool quiet = false)
     {
-        var cmd = app.UninstallString.Trim();
+        // Only the app's own declared quiet command; Kestrel never guesses silent switches.
+        var cmd = (quiet && app.QuietUninstallString.Trim().Length > 0 ? app.QuietUninstallString : app.UninstallString).Trim();
         var m = MsiGuid().Match(cmd);
         ProcessStartInfo psi;
         if (cmd.Contains("msiexec", StringComparison.OrdinalIgnoreCase) && m.Success)

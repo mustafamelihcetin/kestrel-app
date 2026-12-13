@@ -77,3 +77,23 @@ public class BatteryTests
     [Fact] public void Worn_battery_warns() => Assert.Equal(HealthState.Warn, Battery.Judge(50000, 25000, 900).State);
     [Fact] public void Reading_never_throws() => Battery.Read();
 }
+
+public class DiskHistoryTests
+{
+    [Fact]
+    public void Flags_new_errors_and_fast_wear()
+    {
+        var f = Path.GetTempFileName();
+        try
+        {
+            var d0 = new Kestrel.Core.Checks.DiskInfo("D1", "SSD", 1L << 40, "Healthy", 20, 40, 70, 100, 0);
+            Kestrel.Core.Checks.DiskHistory.Track([d0], new DateTime(2026, 1, 1), f);
+            var r = Kestrel.Core.Checks.DiskHistory.Track([d0 with { Wear = 35, UncorrectedErrors = 3 }], new DateTime(2026, 2, 1), f)[0];
+            Assert.Equal(31, r.Days); Assert.Equal(15, r.WearRise); Assert.Equal(3, r.NewErrors);
+            Assert.Equal(Kestrel.Core.Checks.HealthState.Bad, r.Verdict().State);
+            var ok = Kestrel.Core.Checks.DiskHistory.Track([d0 with { Wear = 35 }], new DateTime(2026, 2, 2), f)[0];
+            Assert.Equal(Kestrel.Core.Checks.HealthState.Info, ok.Verdict().State);
+        }
+        finally { File.Delete(f); }
+    }
+}

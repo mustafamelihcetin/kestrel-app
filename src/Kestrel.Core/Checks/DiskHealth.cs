@@ -7,6 +7,11 @@ public sealed record DiskInfo(string Name, string Kind, long Size, string Health
                               long? PowerOnHours, long? UncorrectedErrors)
 {
     /// <summary>The plain verdict: worst signal wins.</summary>
+    /// <summary>Change since the oldest reading kept (up to ~90 days), set by DiskHistory.</summary>
+    public int? WearRise { get; init; }
+    public long? NewErrors { get; init; }
+    public int? Days { get; init; }
+
     public HealthItem Verdict()
     {
         var title = $"{Name} · {Kind} · {Format.Bytes(Size)}";
@@ -22,12 +27,17 @@ public sealed record DiskInfo(string Name, string Kind, long Size, string Health
         if (UncorrectedErrors is > 0)
             return new(title, HealthState.Bad, Loc.T($"The disk couldn't read some data ({UncorrectedErrors} errors). Back up your files soon.",
                                                      $"Disk bazı verileri okuyamadı ({UncorrectedErrors} hata). Dosyalarını yakında yedekle.") + tail);
+        if (NewErrors is > 0 && Days is int nd)
+            return new(title, HealthState.Warn, Loc.T($"{NewErrors} new read errors in the last {nd} days. Back up your files.",
+                                                      $"Son {nd} günde {NewErrors} yeni okuma hatası. Dosyalarını yedekle.") + tail);
         if (Health == "Warning" || Wear is >= 90)
             return new(title, HealthState.Warn, Loc.T("Getting near the end of its life. Keep a backup of anything important.",
                                                       "Ömrünün sonuna yaklaşıyor. Önemli dosyalarının yedeğini tut.") + tail);
         int hot = Kind == "HDD" ? 55 : 70;
         if (Temperature is int temp && temp >= hot)
             return new(title, HealthState.Warn, Loc.T("Running hot. Check the PC's airflow and fans.", "Fazla ısınıyor. Bilgisayarın hava akışını ve fanlarını kontrol et.") + tail);
+        if (WearRise is >= 10 && Days is int wd and <= 90)
+            return new(title, HealthState.Info, Loc.T($"Wearing fast: {WearRise}% in {wd} days.", $"Hızlı yıpranıyor: {wd} günde %{WearRise}.") + tail);
         if (Wear is >= 70)
             return new(title, HealthState.Info, Loc.T("Healthy, but well used. A backup is a good idea.", "Sağlıklı ama epey kullanılmış. Yedek almak iyi olur.") + tail);
         if (Health == "Unknown")
@@ -75,4 +85,36 @@ public static class DiskHealth
 
     static int? Num(object? o) => o is null ? null : Convert.ToInt32(o);
     static long? Long(object? o) => o is null ? null : Convert.ToInt64(o);
+}
+
+/// <summary>One line per disk per day in disk-history.csv, so a slow change becomes visible. Kept to 90 days.</summary>
+public static class DiskHistory
+{
+    static string FilePath => AppData.File("disk-history.csv");
+
+    public static List<DiskInfo> Track(List<DiskInfo> now, DateTime? today = null, string? file = null)
+    {
+        var day = (today ?? DateTime.Today).Date;
+        var path = file ?? FilePath;
+        var rows = new List<string[]>();
+        try { if (File.Exists(path)) rows = File.ReadAllLines(path).Select(l => l.Split('\t')).Where(r => r.Length == 4).ToList(); } catch (IOException) { }
+        rows = rows.Where(r => DateTime.TryParse(r[0], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) && (day - d).TotalDays <= 90).ToList();
+        var stamp = day.ToString("yyyy-MM-dd");
+        var result = new List<DiskInfo>();
+        foreach (var d in now)
+        {
+            var first = rows.FirstOrDefault(r => r[1] == d.Name);
+            if (!rows.Any(r => r[0] == stamp && r[1] == d.Name)) rows.Add([stamp, d.Name, d.Wear?.ToString() ?? "", d.UncorrectedErrors?.ToString() ?? ""]);
+            if (first is null) { result.Add(d); continue; }
+            int days = (int)(day - DateTime.Parse(first[0], System.Globalization.CultureInfo.InvariantCulture)).TotalDays;
+            result.Add(d with
+            {
+                Days = days,
+                WearRise = d.Wear is int w && int.TryParse(first[2], out var w0) ? w - w0 : null,
+                NewErrors = d.UncorrectedErrors is long e && long.TryParse(first[3], out var e0) ? e - e0 : null,
+            });
+        }
+        try { File.WriteAllLines(path, rows.Select(r => string.Join('\t', r))); } catch (IOException) { }
+        return result;
+    }
 }

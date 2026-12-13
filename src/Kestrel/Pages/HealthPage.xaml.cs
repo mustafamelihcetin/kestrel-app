@@ -69,7 +69,7 @@ public partial class HealthPage : UserControl, IPage, IRefreshable
         var sec = Task.Run(SecurityCheck.Run);
         var disks = Task.Run(() =>
         {
-            var l = DiskHealth.Read().Select(d => d.Verdict()).ToList();
+            var l = DiskHistory.Track(DiskHealth.Read()).Select(d => d.Verdict()).ToList();
             if (Battery.Read() is { } b) l.Add(b);
             return l;
         });

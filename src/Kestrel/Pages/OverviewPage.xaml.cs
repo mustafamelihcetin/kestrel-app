@@ -42,7 +42,19 @@ public partial class OverviewPage : UserControl, IPage
     public void OnShown()
     {
         _ = Load(false);
-        if (!_updateChecked) { _updateChecked = true; _ = CheckUpdate(); }
+        if (!_updateChecked) { _updateChecked = true; if (!Welcome()) _ = CheckUpdate(); }
+    }
+
+    /// <summary>Once, on the very first start: three lines on how Kestrel works. Never shown again.</summary>
+    bool Welcome()
+    {
+        var f = AppData.File("welcome.txt");
+        if (File.Exists(f) || Environment.GetCommandLineArgs().Contains("--qa")) return false;
+        try { File.WriteAllText(f, DateTime.Now.ToString("O")); } catch (IOException) { }
+        Banner.Show(BannerKind.Info, Loc.T(
+            "Welcome. 1) Kestrel only suggests; nothing changes until you press a button. 2) Every change can be undone in History. 3) Start here: the cards below show what's worth doing on this PC.",
+            "Hoş geldin. 1) Kestrel yalnız önerir; sen bir düğmeye basmadan hiçbir şey değişmez. 2) Her değişiklik Geçmiş'ten geri alınabilir. 3) Buradan başla: aşağıdaki kartlar bu bilgisayarda yapmaya değer olanları gösterir."));
+        return true;
     }
 
     async Task CheckUpdate()

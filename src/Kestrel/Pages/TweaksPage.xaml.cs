@@ -53,6 +53,9 @@ public partial class TweaksPage : UserControl, IPage
         Summary.Text = Loc.T("Plain switches for settings Windows hides. Each one can be switched back exactly as it was.",
                              "Windows'un sakladığı ayarlar için sade anahtarlar. Her biri tam eski hâline döndürülebilir.");
         RecommendedButton.Content = Loc.T("Turn on all recommended", "Önerilenlerin hepsini aç");
+        StrictButton.Content = Loc.T("Strict privacy…", "Sıkı gizlilik…");
+        StrictButton.ToolTip = Loc.T("Recommended settings plus every optional privacy, AI and Edge setting. You see the list first.",
+                                     "Önerilenler ve tüm isteğe bağlı gizlilik, yapay zekâ ve Edge ayarları. Önce listeyi görürsün.");
         ExplorerButton.Content = Loc.T("Restart Explorer", "Explorer'ı yeniden başlat");
         System.Windows.Automation.AutomationProperties.SetName(Groups, Header.Text);
         _items = Catalog.All().Select(t => new TweakVm(t)).ToList();
@@ -136,6 +139,21 @@ public partial class TweaksPage : UserControl, IPage
         if (todo.Any(t => t.T.RestartExplorer)) ExplorerButton.Visibility = Visibility.Visible;
         Banner.Show(BannerKind.Success, Loc.T($"Turned on {todo.Count} recommended settings. Each can be switched back here or in History.",
                                               $"{todo.Count} önerilen ayar açıldı. Her biri burada ya da Geçmiş'te geri alınabilir."));
+    }
+
+    async void OnStrict(object sender, RoutedEventArgs e)
+    {
+        var todo = _items.Where(i => !i.IsOn && i.CanChange && (i.T.Risk == Risk.Recommended
+                       || i.T.Risk == Risk.Optional && i.T.Category is TweakCategory.Privacy or TweakCategory.AI or TweakCategory.Edge)).ToList();
+        if (todo.Count == 0) { Banner.Show(BannerKind.Info, Loc.T("Everything in strict privacy is already on.", "Sıkı gizlilikteki her şey zaten açık.")); return; }
+        var list = string.Join("\n", todo.Select(t => "• " + t.T.Name));
+        if (MessageBox.Show(Window.GetWindow(this), Loc.T($"These {todo.Count} settings will be turned on:\n\n{list}\n\nEach can be switched back later.",
+                                                         $"Şu {todo.Count} ayar açılacak:\n\n{list}\n\nHer biri sonra geri alınabilir."),
+                            "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
+        foreach (var v in todo) { v.T.Apply(Journal.Shared); v.Refresh(); }
+        if (todo.Any(t => t.T.RestartExplorer)) ExplorerButton.Visibility = Visibility.Visible;
+        Banner.Show(BannerKind.Success, Loc.T($"Turned on {todo.Count} settings.", $"{todo.Count} ayar açıldı."));
     }
 
     void OnRestartExplorer(object sender, RoutedEventArgs e)

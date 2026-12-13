@@ -141,7 +141,7 @@ public partial class MainWindow : Window
         AdminLabel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         foreach (var entry in _entries) entry.LabelVisibility = open ? Visibility.Visible : Visibility.Collapsed;
         var label = open ? Loc.T("Collapse menu", "Menüyü daralt") : Loc.T("Expand menu", "Menüyü genişlet");
-        RailToggle.ToolTip = label;
+        RailToggle.ToolTip = label; System.Windows.Automation.AutomationProperties.SetName(RailToggle, label);
         AutomationProperties.SetName(RailToggle, label);
     }
 

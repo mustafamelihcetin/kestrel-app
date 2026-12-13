@@ -127,3 +127,16 @@ public class BuiltInAppsTests
         Assert.DoesNotContain(list, a => a.Package.Contains("WindowsStore", StringComparison.OrdinalIgnoreCase));
     }
 }
+
+public class InstallWatchTests
+{
+    [Fact]
+    public void Snapshot_sees_this_pc_and_diff_shows_only_new()
+    {
+        var a = Kestrel.Core.Apps.InstallWatch.Snapshot();
+        Assert.Contains(a, x => x.StartsWith("folder|")); Assert.Contains(a, x => x.StartsWith("service|"));
+        var b = new HashSet<string>(a, StringComparer.OrdinalIgnoreCase) { "folder|C:\\New", "app|New App" };
+        var d = Kestrel.Core.Apps.InstallWatch.Added(a, b);
+        Assert.Equal(2, d.Count); Assert.Contains(("app", "New App"), d);
+    }
+}

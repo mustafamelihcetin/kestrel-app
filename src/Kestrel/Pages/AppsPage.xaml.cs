@@ -19,6 +19,8 @@ public sealed class AppVm(InstalledApp a)
     public Visibility GlyphVisibility => Icon is null ? Visibility.Visible : Visibility.Collapsed;
     public string UninstallLabel => Loc.T("Uninstall", "Kaldır");
     public string UninstallName => Loc.T($"Uninstall {Name}", $"{Name} kaldır");
+    public bool Selected { get; set; }
+    public string SelectName => Loc.T($"Select {Name} to uninstall with others", $"{Name} toplu kaldırma için seç");
     public override string ToString() => $"{Name}, {Sub}";
 }
 
@@ -45,6 +47,9 @@ public partial class AppsPage : UserControl, IPage
     {
         InitializeComponent();
         Header.Text = Loc.T("Apps", "Uygulamalar");
+        WatchButton.Content = Loc.T("Watch an install", "Kurulumu izle");
+        WatchButton.ToolTip = Loc.T("Click before installing something, then again when it's done: Kestrel shows what the installer added.",
+                                    "Bir şey kurmadan önce tıkla, bitince tekrar tıkla: Kestrel kurulumun neler eklediğini gösterir.");
         WingetButton.Content = Loc.T("Update all apps", "Tüm uygulamaları güncelle");
         WingetButton.ToolTip = Loc.T("Runs “winget upgrade --all” in a window you can watch.", "“winget upgrade --all” komutunu izleyebileceğin bir pencerede çalıştırır.");
         StoreButton.Content = Loc.T("Store apps…", "Mağaza uygulamaları…");
@@ -96,36 +101,99 @@ public partial class AppsPage : UserControl, IPage
         if (MessageBox.Show(Window.GetWindow(this)!, Loc.T($"Uninstall {v.Name}? Its own uninstaller will open.", $"{v.Name} kaldırılsın mı? Kendi kaldırıcısı açılacak."),
                 "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         b.IsEnabled = false;
-        Banner.Show(BannerKind.Info, Loc.T($"Waiting for {v.Name}'s uninstaller to finish…", $"{v.Name} kaldırıcısının bitmesi bekleniyor…"));
+        if (!await UninstallOne(v, quiet: false)) { b.IsEnabled = true; return; }
+        await ShowLeftovers([v]);
+    }
+
+    void OnSelect(object sender, RoutedEventArgs e) => UpdateBatch();
+
+    HashSet<string>? _before;
+
+    async void OnWatch(object sender, RoutedEventArgs e)
+    {
+        WatchButton.IsEnabled = false;
         try
         {
-            await InstalledApps.Uninstall(v.App);
+            if (_before is null)
+            {
+                _before = await Task.Run(InstallWatch.Snapshot);
+                WatchButton.Content = Loc.T("Install finished — show changes", "Kurulum bitti — değişiklikleri göster");
+                Banner.Show(BannerKind.Info, Loc.T("Ready. Install the program now, then press the button again.", "Hazır. Programı şimdi kur, sonra düğmeye tekrar bas."));
+                return;
+            }
+            var added = InstallWatch.Added(_before, await Task.Run(InstallWatch.Snapshot));
+            _before = null;
+            WatchButton.Content = Loc.T("Watch an install", "Kurulumu izle");
+            if (added.Count == 0) { Banner.Show(BannerKind.Info, Loc.T("Nothing new was added.", "Yeni bir şey eklenmedi.")); return; }
+            string Kind(string k) => k switch
+            {
+                "folder" => Loc.T("Folder", "Klasör"), "app" => Loc.T("App", "Uygulama"),
+                "startup" => Loc.T("Starts with Windows", "Windows ile açılır"), "service" => Loc.T("Service", "Hizmet"), _ => k,
+            };
+            Banner.Hide();
+            MessageBox.Show(Window.GetWindow(this)!, Loc.T("The installer added:\n\n", "Kurulum şunları ekledi:\n\n") + string.Join("\n", added.Take(40).Select(a => $"• {Kind(a.Kind)}: {a.Item}"))
+                            + (added.Count > 40 ? $"\n… +{added.Count - 40}" : ""), "Kestrel", MessageBoxButton.OK, MessageBoxImage.Information);
+            await Load();
         }
-        catch (Exception ex)
-        {
-            Banner.Show(BannerKind.Critical, ex.Message);
-            b.IsEnabled = true;
-            return;
-        }
+        finally { WatchButton.IsEnabled = true; }
+    }
+
+    void UpdateBatch()
+    {
+        int n = _all.Count(a => a.Selected);
+        BatchButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BatchButton.Content = Loc.T($"Uninstall {n} selected", $"Seçilen {n} uygulamayı kaldır");
+    }
+
+    /// <summary>One after another; apps that offer a quiet uninstaller use it, the rest open their own.</summary>
+    async void OnBatch(object sender, RoutedEventArgs e)
+    {
+        var picked = _all.Where(a => a.Selected).ToList();
+        if (picked.Count == 0) return;
+        var list = string.Join("\n", picked.Select(p => "• " + p.Name));
+        if (MessageBox.Show(Window.GetWindow(this)!, Loc.T($"Uninstall these {picked.Count} apps, one after another?\n\n{list}\n\nSome will open their own uninstaller.",
+                                                          $"Bu {picked.Count} uygulama sırayla kaldırılsın mı?\n\n{list}\n\nBazıları kendi kaldırıcısını açacak."),
+                "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        BatchButton.IsEnabled = false;
+        var done = new List<AppVm>();
+        foreach (var v in picked) if (await UninstallOne(v, quiet: true)) done.Add(v);
+        BatchButton.IsEnabled = true;
+        UpdateBatch();
+        if (done.Count < picked.Count)
+            Banner.Show(BannerKind.Caution, Loc.T($"{done.Count} of {picked.Count} removed. The rest are still installed.", $"{picked.Count} uygulamanın {done.Count} tanesi kaldırıldı. Diğerleri hâlâ kurulu."));
+        if (done.Count > 0) await ShowLeftovers(done, keepBanner: done.Count < picked.Count);
+    }
+
+    async Task<bool> UninstallOne(AppVm v, bool quiet)
+    {
+        Banner.Show(BannerKind.Info, Loc.T($"Waiting for {v.Name}'s uninstaller to finish…", $"{v.Name} kaldırıcısının bitmesi bekleniyor…"));
+        try { await InstalledApps.Uninstall(v.App, quiet); }
+        catch (Exception ex) { Banner.Show(BannerKind.Critical, ex.Message); return false; }
         if (InstalledApps.StillInstalled(v.App))
         {
             Banner.Show(BannerKind.Caution, Loc.T($"{v.Name} is still installed — the uninstaller was cancelled or needs a restart.", $"{v.Name} hâlâ kurulu — kaldırıcı iptal edildi ya da yeniden başlatma gerekiyor."));
-            b.IsEnabled = true;
-            return;
+            return false;
         }
         Journal.Shared.Add(new ChangeRecord { Title = Loc.T($"Uninstalled {v.Name}", $"{v.Name} kaldırıldı"), Kind = "uninstall", CanUndo = false });
+        v.Selected = false;
         _all.Remove(v);
         Apply();
+        return true;
+    }
+
+    async Task ShowLeftovers(List<AppVm> gone, bool keepBanner = false)
+    {
         var still = _all.Select(a => a.App).ToList();
-        var leftovers = await Task.Run(() => Leftovers.Find(v.App, still));
+        var leftovers = await Task.Run(() => gone.SelectMany(v => Leftovers.Find(v.App, still)).DistinctBy(l => l.Path).ToList());
+        var names = string.Join(", ", gone.Select(v => v.Name));
         if (leftovers.Count == 0)
         {
-            Banner.Show(BannerKind.Success, Loc.T($"{v.Name} is gone, and it left nothing behind.", $"{v.Name} kaldırıldı ve geride bir şey bırakmadı."));
+            if (!keepBanner) Banner.Show(BannerKind.Success, Loc.T($"{names}: removed, nothing left behind.", $"{names}: kaldırıldı, geride bir şey kalmadı."));
             return;
         }
-        Banner.Hide();
-        _lastApp = v.Name;
-        LeftoverTitle.Text = Loc.T($"{v.Name} left {leftovers.Count} thing(s) behind", $"{v.Name} geride {leftovers.Count} şey bıraktı");
+        if (!keepBanner) Banner.Hide();
+        _lastApp = names;
+        LeftoverTitle.Text = Loc.T($"{names} left {leftovers.Count} thing(s) behind", $"{names} geride {leftovers.Count} şey bıraktı");
         LeftoverNote.Text = Loc.T("Folders go to the Recycle Bin; registry keys are backed up first. Only sure matches are ticked.",
                                   "Klasörler Geri Dönüşüm Kutusu'na gider; kayıt anahtarları önce yedeklenir. Yalnız kesin eşleşmeler işaretli.");
         LeftoverList.ItemsSource = leftovers.Select(l => new LeftoverVm(l)).ToList();
