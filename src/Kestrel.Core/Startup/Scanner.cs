@@ -38,8 +38,16 @@ public static class Scanner
         Try("Drivers", () => ScanServices(drivers: true));
         Try("Winlogon", ScanWinlogon);
         Try("Image hijacks", ScanIfeo);
+        Try("Office add-ins", MoreSources.ScanOfficeAddins);
+        Try("Policy Run", MoreSources.ScanPolicyRun);
+        Try("Active Setup", MoreSources.ScanActiveSetup);
+        Try("WMI", MoreSources.ScanWmi);
+
+        Try("Expert", MoreSources.ScanExpert);
 
         Parallel.ForEach(all, e => { Classifier.Fill(e); KnownEntries.Annotate(e); });
+        // Deep hooks only matter when something other than Windows sits in them.
+        all.RemoveAll(e => e.Source == SourceKind.Expert && e.Trust == TrustClass.Windows);
         return all;
     }
 

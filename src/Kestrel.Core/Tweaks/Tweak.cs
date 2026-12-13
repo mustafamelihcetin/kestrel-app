@@ -3,7 +3,7 @@ using Microsoft.Win32;
 
 namespace Kestrel.Core.Tweaks;
 
-public enum TweakCategory { Privacy, Explorer, Performance, Gaming, Updates }
+public enum TweakCategory { Privacy, AI, Edge, Explorer, Performance, Gaming, Updates }
 
 /// <summary>Recommended: safe for nearly everyone. Optional: taste. Advanced: know why you want it.</summary>
 public enum Risk { Recommended, Optional, Advanced }

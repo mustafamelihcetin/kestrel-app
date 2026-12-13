@@ -114,7 +114,7 @@ public partial class CleanupPage : UserControl, IPage, IRefreshable
         RestExpander.Header = Loc.T($"Nothing to clean right now ({rest.Count})", $"Şu an temizlenecek bir şey yok ({rest.Count})");
     }
 
-    public void OnShown() { if (!_loaded) { _loaded = true; _ = ScanAll(); _ = RemoteRules.RefreshAsync(); } }
+    public void OnShown() { if (!_loaded) { _loaded = true; _ = ScanAll(); _ = RemoteRules.RefreshAsync(); _ = Winapp2.RefreshAsync(); } }
     public void SetLayout(WidthClass w) { }
     public void Reload() => _ = ScanAll();
 

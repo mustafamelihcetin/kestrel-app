@@ -15,6 +15,11 @@ public static class Labels
         SourceKind.Winlogon => "Winlogon",
         SourceKind.ImageHijack => Loc.T("Image hijack", "Program ele geçirme"),
         SourceKind.AppInit => "AppInit",
+        SourceKind.OfficeAddin => Loc.T("Office add-in", "Office eklentisi"),
+        SourceKind.Wmi => Loc.T("WMI event", "WMI olayı"),
+        SourceKind.ActiveSetup => "Active Setup",
+        SourceKind.Expert => Loc.T("Deep system hook", "Derin sistem kancası"),
+        SourceKind.PolicyRun => Loc.T("Startup app (policy)", "Başlangıç uygulaması (ilke)"),
         _ => s.ToString(),
     };
 
@@ -25,6 +30,7 @@ public static class Labels
         SourceKind.ScheduledTask => "\uE823",
         SourceKind.Service => "\uE912",
         SourceKind.Driver => "\uE964",
+        SourceKind.OfficeAddin => "\uE8A5",
         _ => "\uE83D",
     };
 

@@ -42,6 +42,9 @@ public static class CleanupAdvice
         }
         if (bytes < 10 * MB)
             return new(AdviceLevel.Skip, Loc.T($"Only {Format.Bytes(bytes)} — cleaning it won't make a difference.", $"Yalnızca {Format.Bytes(bytes)} — temizlemek fark yaratmaz."), false);
+        if (t.Community)
+            return new(AdviceLevel.Mild, Loc.T("From the Winapp2 community list, not checked by Kestrel. The app rebuilds it.",
+                                               "Winapp2 topluluk listesinden; Kestrel tek tek denetlemedi. Uygulama bunu yeniden oluşturur."), false);
         // The "Safe" badge says it all; no sentence needed.
         return new(AdviceLevel.Safe, "", t.DefaultOn);
     }

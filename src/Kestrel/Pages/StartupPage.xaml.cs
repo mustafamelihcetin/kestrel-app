@@ -90,6 +90,7 @@ public partial class StartupPage : UserControl, IPage
             Loc.T("Services", "Servisler"),
             Loc.T("Drivers", "Sürücüler"),
             Loc.T("System hooks", "Sistem kancaları"),
+            Loc.T("Office add-ins", "Office eklentileri"),
         };
         SourceFilter.SelectedIndex = 0;
         System.Windows.Automation.AutomationProperties.SetName(ShowFilter, Loc.T("Show", "Göster"));
@@ -179,17 +180,18 @@ public partial class StartupPage : UserControl, IPage
                                   && !(v.Entry.Trust == TrustClass.Microsoft && v.Entry.Source is SourceKind.ScheduledTask or SourceKind.Service)),
             1 => items.Where(v => v.Entry.Trust != TrustClass.Windows),
             3 => items.Where(v => v.Entry.State != EntryState.Enabled),
-            4 => items.Where(v => v.Entry.Trust is TrustClass.Missing or TrustClass.Unsigned || v.Entry.Source == SourceKind.ImageHijack
+            4 => items.Where(v => v.Entry.Trust is TrustClass.Missing or TrustClass.Unsigned || v.Entry.Source is SourceKind.ImageHijack or SourceKind.Wmi or SourceKind.Expert
                                   || v.Entry.Source == SourceKind.Winlogon && v.Entry.Data.GetValueOrDefault("default") == "False"),
             _ => items,
         };
         items = SourceFilter.SelectedIndex switch
         {
-            1 => items.Where(v => v.Entry.Source is SourceKind.RunKey or SourceKind.StartupFolder),
+            1 => items.Where(v => v.Entry.Source is SourceKind.RunKey or SourceKind.StartupFolder or SourceKind.PolicyRun),
             2 => items.Where(v => v.Entry.Source == SourceKind.ScheduledTask),
             3 => items.Where(v => v.Entry.Source == SourceKind.Service),
             4 => items.Where(v => v.Entry.Source == SourceKind.Driver),
-            5 => items.Where(v => v.Entry.Source is SourceKind.Winlogon or SourceKind.ImageHijack or SourceKind.AppInit),
+            5 => items.Where(v => v.Entry.Source is SourceKind.Winlogon or SourceKind.ImageHijack or SourceKind.AppInit or SourceKind.Wmi or SourceKind.ActiveSetup or SourceKind.Expert),
+            6 => items.Where(v => v.Entry.Source == SourceKind.OfficeAddin),
             _ => items,
         };
         if (q.Length > 0)

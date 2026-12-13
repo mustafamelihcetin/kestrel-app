@@ -1,6 +1,6 @@
 namespace Kestrel.Core.Startup;
 
-public enum SourceKind { RunKey, StartupFolder, ScheduledTask, Service, Driver, Winlogon, ImageHijack, AppInit }
+public enum SourceKind { RunKey, StartupFolder, ScheduledTask, Service, Driver, Winlogon, ImageHijack, AppInit, OfficeAddin, Wmi, ActiveSetup, PolicyRun, Expert }
 
 /// <summary>Who made the program, as far as Kestrel can tell from the file alone.</summary>
 public enum TrustClass { Windows, Microsoft, Signed, Unsigned, Missing }

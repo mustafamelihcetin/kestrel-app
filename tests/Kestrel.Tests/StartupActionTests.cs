@@ -92,3 +92,37 @@ public class LeftoverRemovalTests : IDisposable
         File.Delete(_journal);
     }
 }
+
+public class MoreSourcesTests
+{
+    [Fact]
+    public void New_sources_never_throw()
+    {
+        Assert.NotNull(Kestrel.Core.Startup.MoreSources.ScanOfficeAddins().ToList());
+        Assert.NotNull(Kestrel.Core.Startup.MoreSources.ScanPolicyRun().ToList());
+        Assert.NotNull(Kestrel.Core.Startup.MoreSources.ScanActiveSetup().ToList());
+        Assert.NotNull(Kestrel.Core.Startup.MoreSources.ScanWmi().ToList());
+    }
+
+    [Fact]
+    public void An_office_addin_turns_off_and_back_on_with_LoadBehavior()
+    {
+        const string key = @"HKCU\Software\KestrelTests\OfficeAddin";
+        var journal = Path.Combine(Path.GetTempPath(), $"kestrel-office-{Guid.NewGuid():N}.json");
+        Kestrel.Core.RegistryUtil.Set(key, "LoadBehavior", 3, Microsoft.Win32.RegistryValueKind.DWord);
+        try
+        {
+            var e = new Kestrel.Core.Startup.AutostartEntry
+            {
+                Id = "office|test", Name = "Test (Outlook)", Source = Kestrel.Core.Startup.SourceKind.OfficeAddin, Location = key,
+                State = Kestrel.Core.Startup.EntryState.Enabled, Data = { ["key"] = key },
+            };
+            var j = new Kestrel.Core.History.Journal(journal);
+            Kestrel.Core.Startup.StartupActions.Disable(e, j);
+            using (var k = Kestrel.Core.RegistryUtil.Open(key)) Assert.Equal(2, k!.GetValue("LoadBehavior"));
+            Kestrel.Core.History.Undo.Group(j.Records.Last().Group!, j);
+            using (var k = Kestrel.Core.RegistryUtil.Open(key)) Assert.Equal(3, k!.GetValue("LoadBehavior"));
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\KestrelTests\OfficeAddin", false); File.Delete(journal); }
+    }
+}

@@ -59,6 +59,8 @@ public partial class TweaksPage : UserControl, IPage
         Groups.ItemsSource = _items.GroupBy(i => i.T.Category).Select(g => new TweakGroup(g.Key switch
         {
             TweakCategory.Privacy => Loc.T("Privacy and ads", "Gizlilik ve reklamlar"),
+            TweakCategory.AI => Loc.T("Windows AI", "Windows yapay zekâsı"),
+            TweakCategory.Edge => "Microsoft Edge",
             TweakCategory.Explorer => Loc.T("File Explorer", "Dosya Gezgini"),
             TweakCategory.Performance => Loc.T("Speed", "Hız"),
             TweakCategory.Gaming => Loc.T("Gaming", "Oyun"),

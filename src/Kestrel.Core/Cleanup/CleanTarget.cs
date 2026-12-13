@@ -19,6 +19,8 @@ public sealed class CleanTarget
     public bool NeedsAdmin { get; init; }
     public bool DefaultOn { get; init; }
     public bool IsRecycleBin { get; init; }
+    /// <summary>From the Winapp2 community database: shown in its own group, never preselected.</summary>
+    public bool Community { get; init; }
     /// <summary>A caution shown before cleaning, e.g. "close your browser first".</summary>
     public string? Caution { get; init; }
 }

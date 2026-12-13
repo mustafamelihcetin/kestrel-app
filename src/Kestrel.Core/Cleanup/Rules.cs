@@ -29,7 +29,12 @@ public static class Rules
     }
 
     /// <summary>The built-in cleaners plus any extra ones fetched from the project's rules file (opt-in, cache folders only).</summary>
-    public static List<CleanTarget> All() => [.. Builtin(), .. RemoteRules.Load().Where(r => Builtin().All(b => b.Id != r.Id))];
+    public static List<CleanTarget> All()
+    {
+        var builtin = Builtin();
+        var extra = RemoteRules.Load().Where(r => builtin.All(b => b.Id != r.Id)).ToList();
+        return [.. builtin, .. extra, .. Winapp2.Load().Where(w => builtin.Concat(extra).All(b => b.Id != w.Id)).DistinctBy(w => w.Id)];
+    }
 
     static List<CleanTarget> Builtin() =>
     [

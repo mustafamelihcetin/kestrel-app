@@ -24,6 +24,10 @@ public static class StartupActions
                 SetValue(e, e.Location, "Start", 3, RegistryValueKind.DWord, j, group,
                     Loc.T($"Set service {e.Name} to manual start", $"{e.Name} servisi elle başlatmaya alındı"));
                 break;
+            case SourceKind.OfficeAddin:
+                SetValue(e, e.Data["key"], "LoadBehavior", 2, RegistryValueKind.DWord, j, group,
+                    Loc.T($"Office add-in {e.Name} won't load at start", $"{e.Name} Office eklentisi açılışta yüklenmeyecek"));
+                break;
             case SourceKind.ImageHijack:
                 Capture(e, e.Data["key"], "Debugger", j, group, Loc.T($"Removed the hijack of {e.Name}", $"{e.Name} ele geçirmesi kaldırıldı"));
                 using (var k = RegistryUtil.Open(e.Data["key"], write: true)) k!.DeleteValue("Debugger", false);
@@ -54,6 +58,9 @@ public static class StartupActions
                 break;
             case SourceKind.Service when e.State == EntryState.Delayed:
                 SetValue(e, e.Location, "DelayedAutostart", 0, RegistryValueKind.DWord, j, group, title);
+                break;
+            case SourceKind.OfficeAddin:
+                SetValue(e, e.Data["key"], "LoadBehavior", 3, RegistryValueKind.DWord, j, group, title);
                 break;
             case SourceKind.Service:
                 SetValue(e, e.Location, "Start", 2, RegistryValueKind.DWord, j, group, title);
