@@ -78,14 +78,17 @@ public partial class BootPage : UserControl, IPage
             Fig(Loc.T("Best", "En iyi"), Format.Seconds(best));
             if (r.Detailed && last.MainPathMs > 0) Fig(Loc.T("Until sign-in", "Oturum açmaya kadar"), Format.Seconds(last.MainPathMs));
 
-            if (!r.Detailed)
-            {
+            // Not admin: Windows hides the detailed report. Admin but still no detail: Windows didn't write one
+            // for these boots (it skips some, and on some PCs stops for months). Two different things to say.
+            if (!r.Detailed && !Elevation.IsAdmin)
                 Banner.Show(BannerKind.Info,
                     Loc.T("Windows keeps the detailed boot report (which programs slowed it) where only admins can read it.",
                           "Windows ayrıntılı açılış raporunu (hangi programların yavaşlattığını) yalnız yöneticilerin okuyabildiği yerde tutar."),
-                    Elevation.IsAdmin ? null : Loc.T("Restart as admin", "Yönetici olarak aç"),
-                    Elevation.IsAdmin ? null : () => MainWindow.Current?.RestartAsAdmin());
-            }
+                    Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
+            else if (!r.Detailed)
+                Banner.Show(BannerKind.Info,
+                    Loc.T("Windows didn't write its detailed boot report for these boots, so times are measured from start to sign-in and slow programs can't be named.",
+                          "Windows bu açılışlar için ayrıntılı açılış raporu yazmamış. Süreler başlangıçtan oturum açmaya kadar ölçüldü; yavaşlatan programlar bu yüzden belirlenemiyor."));
             var rank = r.Ranking().Take(12).ToList();
             double top = rank.Count > 0 ? rank.Max(x => x.AvgMs) : 1;
             Culprits.ItemsSource = rank.Select(x => new CulpritVm(x.Friendly,
@@ -94,7 +97,9 @@ public partial class BootPage : UserControl, IPage
             CulpritEmpty.Visibility = rank.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             CulpritEmpty.Text = r.Detailed
                 ? Loc.T("Windows didn't blame any program. Nice.", "Windows hiçbir programı suçlamadı. Güzel.")
-                : Loc.T("Available when Kestrel runs as admin.", "Kestrel yönetici olarak çalışınca görünür.");
+                : Elevation.IsAdmin
+                    ? Loc.T("Windows hasn't reported slow programs for these boots.", "Windows bu açılışlar için yavaşlatan program bildirmedi.")
+                    : Loc.T("Available when Kestrel runs as admin.", "Kestrel yönetici olarak çalışınca görünür.");
         }
         finally
         {
