@@ -18,7 +18,10 @@ public partial class App : Application
     /// <summary>QA/Store hook: --shot file.png draws the window at 1920×1080 into a PNG and exits, whatever the monitors are.</summary>
     static void Screenshot(Window w, string file)
     {
-        w.Width = 1280; w.Height = 720; w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        // --shot-size WxH (logical px) for small-window checks; default 1280×720 → 1920×1080.
+        var size = Environment.GetCommandLineArgs().SkipWhile(a => a != "--shot-size").Skip(1).FirstOrDefault()?.Split('x');
+        w.Width = size?.Length == 2 && double.TryParse(size[0], out var sw) ? sw : 1280;
+        w.Height = size?.Length == 2 && double.TryParse(size[1], out var sh) ? sh : 720; w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         w.ContentRendered += async (_, _) =>
         {
             await Task.Delay(TimeSpan.FromSeconds(15));

@@ -60,7 +60,7 @@
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Background="{Binding BadgeBrush}" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Badge}" FontSize="11" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                <TextBlock Text="{Binding Badge}" FontSize="12" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                             </Border>
                                         </StackPanel>
                                         <TextBlock Text="{Binding Advice}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />

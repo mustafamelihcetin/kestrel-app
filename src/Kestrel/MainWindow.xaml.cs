@@ -10,6 +10,9 @@ using Kestrel.Pages;
 namespace Kestrel;
 
 /// <summary>A page knows how to refresh itself and how to lay itself out for the window width.</summary>
+/// <summary>A page whose F5 means "check again", not just "shown".</summary>
+public interface IRefreshable { void Reload(); }
+
 public interface IPage
 {
     void OnShown();
@@ -66,7 +69,7 @@ public partial class MainWindow : Window
                             SystemParameters.WindowResizeBorderThickness.Bottom + SystemParameters.FixedFrameHorizontalBorderHeight)
             : new Thickness(0);
 
-        CommandBindings.Add(new CommandBinding(NavigationCommands.Refresh, (_, _) => (Host.Content as IPage)?.OnShown()));
+        CommandBindings.Add(new CommandBinding(NavigationCommands.Refresh, (_, _) => { if (Host.Content is IRefreshable r) r.Reload(); else (Host.Content as IPage)?.OnShown(); }));
         // Ctrl+1..9 jump to a section.
         for (int i = 0; i < Math.Min(9, _entries.Count); i++)
         {

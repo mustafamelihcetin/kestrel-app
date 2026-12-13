@@ -34,7 +34,7 @@ public sealed class MenuVm(MenuEntry e) : INotifyPropertyChanged
 }
 
 /// <summary>What programs added to the right-click menu, each with a switch. Windows' own entries aren't listed.</summary>
-public partial class ContextMenuPage : UserControl, IPage
+public partial class ContextMenuPage : UserControl, IPage, IRefreshable
 {
     bool _loaded;
 
@@ -51,6 +51,7 @@ public partial class ContextMenuPage : UserControl, IPage
 
     public void OnShown() { if (!_loaded) { _loaded = true; _ = Load(); } }
     public void SetLayout(WidthClass w) { }
+    public void Reload() => _ = Load();
 
     async Task Load()
     {
@@ -60,6 +61,9 @@ public partial class ContextMenuPage : UserControl, IPage
         Loading.Visibility = Visibility.Collapsed; RescanButton.IsEnabled = true;
         Empty.Text = Loc.T("No program has added anything to the right-click menu.", "Hiçbir program sağ tık menüsüne bir şey eklememiş.");
         Empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!Elevation.IsAdmin && items.Any(i => i.E.NeedsAdmin))
+            Banner.Show(BannerKind.Info, Loc.T("Most of these are set for every user, so changing them needs admin.", "Bunların çoğu tüm kullanıcılar için ayarlı; değiştirmek yönetici gerektirir."),
+                        Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
     }
 
     void OnRescan(object sender, RoutedEventArgs e) => _ = Load();

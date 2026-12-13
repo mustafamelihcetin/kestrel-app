@@ -1,5 +1,5 @@
 ; Kestrel installer (Inno Setup 6). Build: tools\build-setup.ps1
-; All users (Program Files) by default, one admin prompt; "Only for me" is offered in the dialog.
+; All users (Program Files), one admin prompt, no questions. /CURRENTUSER on the command line still works (in-app updates).
 
 #ifndef AppVersion
   #define AppVersion "1.6.0"
@@ -20,7 +20,7 @@ AppUpdatesURL=https://github.com/mustafamelihcetin/kestrel-app/releases
 DefaultDirName={autopf}\Kestrel
 DefaultGroupName=Kestrel
 PrivilegesRequired=admin
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
@@ -34,6 +34,7 @@ WizardSmallImageFile=small-light-55.bmp,small-light-110.bmp
 WizardSmallImageFileDynamicDark=small-dark-55.bmp,small-dark-110.bmp
 DisableWelcomePage=yes
 DisableReadyPage=yes
+DisableFinishedPage=yes
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 ShowLanguageDialog=auto
@@ -47,8 +48,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Messages]
-en.ReadyLabel2b=Click Install to continue.
-tr.ReadyLabel2b=Kurmak için Kur'a tıkla.
+en.ReadyLabel2b=Click Install. It takes a few seconds, then Kestrel opens by itself.
+tr.ReadyLabel2b=Kur'a tıkla. Birkaç saniye sürer, sonra Kestrel kendiliğinden açılır.
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -59,7 +60,7 @@ Name: "{autoprograms}\Kestrel"; Filename: "{app}\Kestrel.exe"
 Name: "{autodesktop}\Kestrel"; Filename: "{app}\Kestrel.exe"
 
 [Run]
-Filename: "{app}\Kestrel.exe"; Description: "{cm:LaunchProgram,Kestrel}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Kestrel.exe"; Flags: nowait skipifsilent
 ; After an in-app update (/SILENT), start Kestrel again.
 Filename: "{app}\Kestrel.exe"; Flags: nowait; Check: WizardSilent
 

@@ -68,7 +68,7 @@
                                     </StackPanel>
                                     <Border Grid.Column="2" Style="{StaticResource Badge}" Margin="0,0,12,0" Visibility="{Binding BadgeVisibility}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding StateGlyph}" Style="{StaticResource Icon}" FontSize="11" Foreground="{Binding StateBrush}" />
+                                            <TextBlock Text="{Binding StateGlyph}" Style="{StaticResource Icon}" FontSize="12" Foreground="{Binding StateBrush}" />
                                             <TextBlock Text="{Binding StateText}" FontSize="12" Margin="4,0,0,0" />
                                         </StackPanel>
                                     </Border>

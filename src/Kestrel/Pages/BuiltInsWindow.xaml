@@ -29,7 +29,7 @@
                                     <WrapPanel>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" />
                                         <Border Style="{StaticResource Badge}">
-                                            <TextBlock Text="{Binding Tag}" FontSize="11" Foreground="{Binding TagBrush}" />
+                                            <TextBlock Text="{Binding Tag}" FontSize="12" Foreground="{Binding TagBrush}" />
                                         </Border>
                                     </WrapPanel>
                                     <TextBlock Text="{Binding Why}" Style="{StaticResource Caption}" Margin="0,2,0,0" />

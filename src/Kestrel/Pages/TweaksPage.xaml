@@ -39,7 +39,7 @@
                                                         <WrapPanel>
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" />
                                                             <Border Style="{StaticResource Badge}">
-                                                                <TextBlock Text="{Binding RiskText}" FontSize="11" Foreground="{Binding RiskBrush}" />
+                                                                <TextBlock Text="{Binding RiskText}" FontSize="12" Foreground="{Binding RiskBrush}" />
                                                             </Border>
                                                         </WrapPanel>
                                                         <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" />

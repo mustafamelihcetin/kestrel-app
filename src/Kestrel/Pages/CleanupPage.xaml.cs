@@ -65,7 +65,7 @@ public sealed class TargetVm(CleanTarget t) : INotifyPropertyChanged
 
 public sealed record GroupVm(string Name, List<TargetVm> Items);
 
-public partial class CleanupPage : UserControl, IPage
+public partial class CleanupPage : UserControl, IPage, IRefreshable
 {
     List<TargetVm> _items = [];
     readonly HashSet<string> _touched = [];
@@ -116,6 +116,7 @@ public partial class CleanupPage : UserControl, IPage
 
     public void OnShown() { if (!_loaded) { _loaded = true; _ = ScanAll(); _ = RemoteRules.RefreshAsync(); } }
     public void SetLayout(WidthClass w) { }
+    public void Reload() => _ = ScanAll();
 
     async Task ScanAll()
     {

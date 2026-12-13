@@ -32,7 +32,9 @@ public sealed class FileGroupVm(FileGroup g, List<FileVm> files) : INotifyProper
     public string Advice => Group.Advice;
     public string Folder => Group.Folder;
     public string Badge => Group.Safe ? Loc.T("Safe to clean", "Güvenle silinir") : Loc.T("Have a look", "Bir bak");
-    public Brush BadgeBrush => new SolidColorBrush(Group.Safe ? Color.FromArgb(0x33, 0x4C, 0xC3, 0x8A) : Color.FromArgb(0x40, 0xF2, 0xA9, 0x3B));
+    // Tinted from the theme's own status colours, so high contrast and light mode follow.
+    public Brush BadgeBrush => Application.Current.TryFindResource(Group.Safe ? "Success" : "Caution") is SolidColorBrush b
+        ? new SolidColorBrush(b.Color) { Opacity = 0.25 } : Brushes.Transparent;
     public string SizeText => Loc.T($"{Format.Bytes(Group.Bytes)} · {Files.Count} files", $"{Format.Bytes(Group.Bytes)} · {Files.Count} dosya");
     public bool? Checked => Files.All(f => f.Selected) ? true : Files.Any(f => f.Selected) ? null : false;
     public bool Open { get; set; }

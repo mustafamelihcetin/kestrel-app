@@ -37,7 +37,7 @@ public sealed class HealthVm(HealthItem i)
 }
 
 /// <summary>Is my PC safe, and are my disks well? Read-only checks, each with one sentence and a way to fix it.</summary>
-public partial class HealthPage : UserControl, IPage
+public partial class HealthPage : UserControl, IPage, IRefreshable
 {
     bool _loaded, _busy;
 
@@ -58,6 +58,7 @@ public partial class HealthPage : UserControl, IPage
 
     public void OnShown() { if (!_loaded) { _loaded = true; _ = Load(); } }
     public void SetLayout(WidthClass w) { }
+    public void Reload() => _ = Load();
 
     async Task Load()
     {
@@ -82,6 +83,9 @@ public partial class HealthPage : UserControl, IPage
         int bad = all.Count(i => i.State == HealthState.Bad), warn = all.Count(i => i.State == HealthState.Warn);
         if (bad > 0) Banner.Show(BannerKind.Critical, Loc.T($"{bad} thing(s) need attention now.", $"{bad} konu hemen ilgilenilmeli."));
         else if (warn > 0) Banner.Show(BannerKind.Caution, Loc.T($"{warn} thing(s) are worth a look.", $"{warn} konuya bakmaya değer."));
+        else if (!Elevation.IsAdmin)
+            Banner.Show(BannerKind.Info, Loc.T("Some checks (encryption, disk wear) need admin.", "Bazı denetimler (şifreleme, disk yıpranması) yönetici gerektirir."),
+                        Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
         else Banner.Show(BannerKind.Success, Loc.T("All good. Your PC is protected and your disks are well.", "Her şey yolunda. Bilgisayarın korunuyor, disklerin iyi."));
         _busy = false; RescanButton.IsEnabled = true;
     }
