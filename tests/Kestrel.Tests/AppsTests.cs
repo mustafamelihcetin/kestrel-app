@@ -97,3 +97,33 @@ public class UntouchableTests
     [InlineData(@"C:\Program Files\Foo\a.exe", false)]
     public void Windows_folders_are_never_judged(string p, bool expected) => Assert.Equal(expected, RegistryCare.Untouchable(p));
 }
+
+public class LeftoverGuardTests
+{
+    [Fact]
+    public void A_folder_that_fits_a_still_installed_app_is_never_offered()
+    {
+        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var dir = Path.Combine(root, "KestrelGuardTest");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var gone = new Kestrel.Core.Apps.InstalledApp { Name = "KestrelGuardTest", Publisher = "Nobody", RegistryKey = "" };
+            var still = new Kestrel.Core.Apps.InstalledApp { Name = "KestrelGuardTest Remote", Publisher = "Nobody", RegistryKey = "" };
+            Assert.Contains(Kestrel.Core.Apps.Leftovers.Find(gone), l => l.Path == dir);
+            Assert.DoesNotContain(Kestrel.Core.Apps.Leftovers.Find(gone, [still]), l => l.Path == dir);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}
+
+public class BuiltInAppsTests
+{
+    [Fact]
+    public void Reading_installed_builtins_never_throws_and_lists_only_known_apps()
+    {
+        var list = Kestrel.Core.Apps.BuiltInApps.Installed();
+        Assert.All(list, a => Assert.False(string.IsNullOrEmpty(a.FullName)));
+        Assert.DoesNotContain(list, a => a.Package.Contains("WindowsStore", StringComparison.OrdinalIgnoreCase));
+    }
+}

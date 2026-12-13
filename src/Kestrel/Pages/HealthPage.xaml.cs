@@ -48,7 +48,7 @@ public partial class HealthPage : UserControl, IPage
         Summary.Text = Loc.T("Is your PC protected, and are your disks well? Kestrel only reads these; fixes open Windows' own settings.",
                              "Bilgisayarın korunuyor mu, disklerin iyi mi? Kestrel bunları yalnız okur; düzeltmeler Windows'un kendi ayarlarını açar.");
         SecurityHeader.Text = Loc.T("Security", "Güvenlik");
-        DiskHeader.Text = Loc.T("Disks", "Diskler");
+        DiskHeader.Text = Loc.T("Disks and battery", "Diskler ve pil");
         RescanButton.Content = Loc.T("Check again", "Yeniden denetle");
         DiskNote.Text = Elevation.IsAdmin ? "" : Loc.T("Wear and temperature are shown when Kestrel runs as admin.", "Yıpranma ve sıcaklık, Kestrel yönetici olarak çalışınca görünür.");
         DiskNote.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
@@ -66,7 +66,12 @@ public partial class HealthPage : UserControl, IPage
         SecurityLoading.Visibility = DiskLoading.Visibility = Visibility.Visible;
         SecurityList.ItemsSource = DiskList.ItemsSource = null;
         var sec = Task.Run(SecurityCheck.Run);
-        var disks = Task.Run(() => DiskHealth.Read().Select(d => d.Verdict()).ToList());
+        var disks = Task.Run(() =>
+        {
+            var l = DiskHealth.Read().Select(d => d.Verdict()).ToList();
+            if (Battery.Read() is { } b) l.Add(b);
+            return l;
+        });
         SecurityList.ItemsSource = (await sec).Select(i => new HealthVm(i)).ToList();
         SecurityLoading.Visibility = Visibility.Collapsed;
         var dl = await disks;
@@ -88,7 +93,12 @@ public partial class HealthPage : UserControl, IPage
         if (sender is not Button { Tag: HealthVm { Item.ActionTarget: { } target } }) return;
         try
         {
-            if (target.StartsWith("control ")) Process.Start("control.exe", target[8..]);
+            if (target == Battery.ReportAction)
+            {
+                if (Battery.MakeReport() is { } file) Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+                else Banner.Show(BannerKind.Caution, Loc.T("Windows couldn't make the battery report.", "Windows pil raporunu oluşturamadı."));
+            }
+            else if (target.StartsWith("control ")) Process.Start("control.exe", target[8..]);
             else Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Banner.Show(BannerKind.Critical, ex.Message); }

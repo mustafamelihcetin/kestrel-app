@@ -81,6 +81,17 @@ public static class Catalog
             Description = Loc.T("Saves battery and memory. Store apps like Mail stop notifying you while closed.", "Pil ve bellek tasarrufu. Posta gibi Mağaza uygulamaları kapalıyken bildirim göndermez."),
             Values = [D(@"HKCU\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1)] },
 
+        new() { Id = "hibernate-off", Category = TweakCategory.Performance, Risk = Risk.Optional, SignOut = true, NeedsAdmin = true,
+            Name = Loc.T("No hibernation", "Hazırda bekletme yok"),
+            Description = Loc.T($"Frees the hibernation file{HiberSize()}. The PC can still sleep; it just can't hibernate, and Fast Startup goes too.",
+                                $"Hazırda bekletme dosyasını siler{HiberSize()}. Bilgisayar yine uyku moduna geçer; yalnız hazırda bekletme ve Hızlı Başlangıç kalkar."),
+            Values = [D(@"HKLM\SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled", 0)] },
+        new() { Id = "fast-startup-off", Category = TweakCategory.Performance, Risk = Risk.Optional, SignOut = true, NeedsAdmin = true,
+            Name = Loc.T("No Fast Startup", "Hızlı Başlangıç yok"),
+            Description = Loc.T("Shut down really shuts down. Helps with updates that won't finish, dual boot and some drivers; starting up takes a few seconds longer.",
+                                "Kapat gerçekten kapatır. Bitmeyen güncellemelere, çift işletim sistemine ve bazı sürücülere iyi gelir; açılış birkaç saniye uzar."),
+            Values = [D(@"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0)] },
+
         // Gaming
         new() { Id = "game-dvr", Category = TweakCategory.Gaming, Risk = Risk.Recommended,
             Name = Loc.T("No background game recording", "Arka planda oyun kaydı yok"),
@@ -105,4 +116,15 @@ public static class Catalog
             Description = Loc.T("Your PC stops uploading update pieces to strangers.", "Bilgisayarın güncelleme parçalarını yabancılara yüklemeyi bırakır."),
             Values = [D(@"HKLM\Software\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0)] },
     ];
+
+    // " (12 GB)" when the hibernation file is there, so the switch says what it gains.
+    static string HiberSize()
+    {
+        try
+        {
+            var f = new FileInfo(Path.Combine(Path.GetPathRoot(Environment.SystemDirectory)!, "hiberfil.sys"));
+            return f.Exists && f.Length > 0 ? $" ({Format.Bytes(f.Length)})" : "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ""; }
+    }
 }

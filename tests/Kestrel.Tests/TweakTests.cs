@@ -34,6 +34,19 @@ public class TweakTests : IDisposable
     }
 
     [Fact]
+    public void A_setting_Windows_put_back_is_noticed_but_not_one_the_user_reset()
+    {
+        var j = new Journal(_journal);
+        var t = Probe();
+        t.Apply(j);
+        Assert.False(t.WasTurnedBack(j));
+        RegistryUtil.Set(Key, "A", 1, RegistryValueKind.DWord);      // "Windows update" changes it back
+        Assert.True(t.WasTurnedBack(j));
+        t.ResetToDefault(j);                                         // the user turns it off in Kestrel
+        Assert.False(t.WasTurnedBack(j));
+    }
+
+    [Fact]
     public void Undo_removes_keys_the_tweak_created()
     {
         var t = new Tweak

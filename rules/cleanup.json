@@ -1,0 +1,26 @@
+[
+  {
+    "id": "vscode-cache",
+    "en": "Visual Studio Code caches", "tr": "Visual Studio Code önbellekleri",
+    "descEn": "Cached web content and compiled code VS Code rebuilds. Your settings and extensions are not touched.",
+    "descTr": "VS Code'un yeniden oluşturduğu önbellek ve derlenmiş kod. Ayarların ve eklentilerin etkilenmez.",
+    "roots": ["%APPDATA%\\Code\\Cache", "%APPDATA%\\Code\\CachedData", "%APPDATA%\\Code\\Code Cache", "%APPDATA%\\Code\\GPUCache"],
+    "minAgeHours": 24
+  },
+  {
+    "id": "spotify-cache",
+    "en": "Spotify cache", "tr": "Spotify önbelleği",
+    "descEn": "Songs Spotify stored for streaming. Downloaded playlists for offline listening are kept elsewhere and stay.",
+    "descTr": "Spotify'ın akış için sakladığı şarkılar. Çevrimdışı indirilen çalma listeleri başka yerde durur ve kalır.",
+    "roots": ["%LOCALAPPDATA%\\Spotify\\Data"],
+    "minAgeHours": 24
+  },
+  {
+    "id": "steam-htmlcache",
+    "en": "Steam web cache", "tr": "Steam web önbelleği",
+    "descEn": "Store and community pages Steam saved. Your games and saves are not touched.",
+    "descTr": "Steam'in kaydettiği mağaza ve topluluk sayfaları. Oyunların ve kayıtların etkilenmez.",
+    "roots": ["%LOCALAPPDATA%\\Steam\\htmlcache"],
+    "minAgeHours": 24
+  }
+]

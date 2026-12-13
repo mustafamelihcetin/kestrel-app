@@ -76,4 +76,13 @@ public sealed class Tweak
 
     /// <summary>The group of the change that applied this tweak, if Kestrel made it.</summary>
     public string? AppliedGroup(Journal j) => j.LatestFor(Target)?.Group;
+
+    /// <summary>Kestrel turned it on, nobody turned it off in Kestrel, yet it is off: Windows put it back (usually an update).</summary>
+    public bool WasTurnedBack(Journal j)
+    {
+        var on = j.LatestFor(Target);
+        if (on is null || IsApplied()) return false;
+        var reset = j.LatestFor(Target + "|reset");
+        return reset is null || reset.Time < on.Time;
+    }
 }

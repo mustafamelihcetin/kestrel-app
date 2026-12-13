@@ -81,6 +81,7 @@
         <DockPanel Grid.Row="3" Margin="0,16,0,0" LastChildFill="False">
             <Button x:Name="CleanButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="OnClean" Padding="24,7" />
             <Button x:Name="RescanButton" DockPanel.Dock="Right" Click="OnRescan" Margin="0,0,8,0" />
+            <Button x:Name="StorageSenseButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Click="OnStorageSense" Margin="0,0,16,0" VerticalAlignment="Center" />
             <TextBlock x:Name="Total" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" />
         </DockPanel>
     </Grid>

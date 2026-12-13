@@ -16,7 +16,13 @@ public sealed class EntryVm(AutostartEntry e) : INotifyPropertyChanged
 {
     public AutostartEntry Entry { get; } = e;
     public string Name => Entry.Name;
-    public string Subline => string.Join("  ·  ", new[] { Entry.Publisher, Labels.Source(Entry.Source) }.Where(s => !string.IsNullOrEmpty(s)));
+    public string Subline => string.Join("  ·  ", new[] { Entry.Publisher, Labels.Source(Entry.Source), RunningText }.Where(s => !string.IsNullOrEmpty(s)));
+    string RunningText => Entry.Data.GetValueOrDefault("running") switch
+    {
+        "True" => Loc.T("running now", "şu an çalışıyor"),
+        "False" => Loc.T("not running", "çalışmıyor"),
+        _ => "",
+    };
     public ImageSource? Icon { get; set; }
     public string Glyph => Labels.SourceGlyph(Entry.Source);
     public Visibility GlyphVisibility => Icon is null ? Visibility.Visible : Visibility.Collapsed;
@@ -95,6 +101,9 @@ public partial class StartupPage : UserControl, IPage
         DelayButton.Content = Loc.T($"Delay {StartupActions.DefaultDelaySeconds} s", $"{StartupActions.DefaultDelaySeconds} sn ertele");
         OpenButton.Content = Loc.T("Open file location", "Dosya konumunu aç");
         SearchButton.Content = Loc.T("Search online", "Çevrimiçi ara");
+        VirusTotalButton.Content = Loc.T("Check on VirusTotal", "VirusTotal'da kontrol et");
+        VirusTotalButton.ToolTip = Loc.T("Opens VirusTotal's report for this file in your browser. Only the file's fingerprint (SHA-256) is used; the file itself is never sent.",
+                                         "Bu dosyanın VirusTotal raporunu tarayıcıda açar. Yalnız dosyanın parmak izi (SHA-256) kullanılır; dosyanın kendisi asla gönderilmez.");
         ShowDetail(null);
     }
 
@@ -310,5 +319,28 @@ public partial class StartupPage : UserControl, IPage
         if (List.SelectedItem is not EntryVm v) return;
         var q = Uri.EscapeDataString($"{(v.Entry.ImagePath is { } p ? Path.GetFileName(p) : v.Name)} startup");
         Process.Start(new ProcessStartInfo($"https://duckduckgo.com/?q={q}") { UseShellExecute = true });
+    }
+
+    // About 50 antivirus engines' verdicts, as Autoruns offers, without an account or API key: only the hash leaves the PC.
+    async void OnVirusTotal(object sender, RoutedEventArgs e)
+    {
+        if (List.SelectedItem is not EntryVm { Entry.ImagePath: { } p } || !File.Exists(p))
+        {
+            Banner.Show(BannerKind.Info, Loc.T("There's no file to check for this entry.", "Bu girişin kontrol edilecek bir dosyası yok."));
+            return;
+        }
+        try
+        {
+            var hash = await Task.Run(() =>
+            {
+                using var fs = File.OpenRead(p);
+                return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fs)).ToLowerInvariant();
+            });
+            Process.Start(new ProcessStartInfo($"https://www.virustotal.com/gui/file/{hash}") { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Banner.Show(BannerKind.Caution, Loc.T("Windows didn't let Kestrel read this file.", "Windows bu dosyayı okumaya izin vermedi."));
+        }
     }
 }

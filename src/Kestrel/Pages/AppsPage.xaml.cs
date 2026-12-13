@@ -48,6 +48,7 @@ public partial class AppsPage : UserControl, IPage
         WingetButton.Content = Loc.T("Update all apps", "Tüm uygulamaları güncelle");
         WingetButton.ToolTip = Loc.T("Runs “winget upgrade --all” in a window you can watch.", "“winget upgrade --all” komutunu izleyebileceğin bir pencerede çalıştırır.");
         StoreButton.Content = Loc.T("Store apps…", "Mağaza uygulamaları…");
+        BuiltInsButton.Content = Loc.T("Apps that came with Windows…", "Windows'un hazır uygulamaları…");
         StoreButton.ToolTip = Loc.T("Microsoft Store apps are managed in Windows Settings.", "Microsoft Store uygulamaları Windows Ayarları'ndan yönetilir.");
         SearchBox.Attach(Search, Loc.T("Search apps", "Uygulama ara"));
         Sort.ItemsSource = new[] { Loc.T("By name", "Ada göre"), Loc.T("Largest first", "En büyük önce"), Loc.T("Newest first", "En yeni önce") };
@@ -115,7 +116,8 @@ public partial class AppsPage : UserControl, IPage
         Journal.Shared.Add(new ChangeRecord { Title = Loc.T($"Uninstalled {v.Name}", $"{v.Name} kaldırıldı"), Kind = "uninstall", CanUndo = false });
         _all.Remove(v);
         Apply();
-        var leftovers = await Task.Run(() => Leftovers.Find(v.App));
+        var still = _all.Select(a => a.App).ToList();
+        var leftovers = await Task.Run(() => Leftovers.Find(v.App, still));
         if (leftovers.Count == 0)
         {
             Banner.Show(BannerKind.Success, Loc.T($"{v.Name} is gone, and it left nothing behind.", $"{v.Name} kaldırıldı ve geride bir şey bırakmadı."));
@@ -153,5 +155,13 @@ public partial class AppsPage : UserControl, IPage
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/k winget upgrade --all --include-unknown") { UseShellExecute = true });
         }
         catch (Exception ex) { Banner.Show(BannerKind.Critical, ex.Message); }
+    }
+
+    void OnBuiltIns(object sender, RoutedEventArgs e)
+    {
+        var w = new BuiltInsWindow { Owner = Window.GetWindow(this) };
+        w.ShowDialog();
+        if (w.Removed > 0) Banner.Show(BannerKind.Success, Loc.T($"Removed {w.Removed} app(s) that came with Windows. Any can be reinstalled from the Store.",
+                                                                 $"Windows'un {w.Removed} hazır uygulaması kaldırıldı. Hepsi Store'dan yeniden yüklenebilir."));
     }
 }

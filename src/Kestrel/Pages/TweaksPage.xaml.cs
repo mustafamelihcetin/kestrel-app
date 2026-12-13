@@ -66,7 +66,22 @@ public partial class TweaksPage : UserControl, IPage
         }, g.ToList())).ToList();
     }
 
-    public void OnShown() { foreach (var i in _items) i.Refresh(); }
+    public void OnShown()
+    {
+        foreach (var i in _items) i.Refresh();
+        // A big Windows update can quietly put settings back. Kestrel turned these on and they're off again.
+        var reset = _items.Where(i => i.CanChange && i.T.WasTurnedBack(Journal.Shared)).ToList();
+        if (reset.Count > 0)
+            Banner.Show(BannerKind.Caution,
+                Loc.T($"Windows turned back {reset.Count} setting(s) you had changed, probably during an update.",
+                      $"Windows, değiştirdiğin {reset.Count} ayarı geri çevirmiş; muhtemelen bir güncelleme sırasında."),
+                Loc.T("Turn them on again", "Yeniden aç"), async () =>
+                {
+                    await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
+                    foreach (var v in reset) { v.T.Apply(Journal.Shared); v.Refresh(); }
+                    Banner.Show(BannerKind.Success, Loc.T($"Turned {reset.Count} setting(s) back on.", $"{reset.Count} ayar yeniden açıldı."));
+                });
+    }
     public void SetLayout(WidthClass w) { }
 
     async void OnToggle(object sender, RoutedEventArgs e)

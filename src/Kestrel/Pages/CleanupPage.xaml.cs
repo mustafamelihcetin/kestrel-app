@@ -81,6 +81,8 @@ public partial class CleanupPage : UserControl, IPage
         Promise.Text = Loc.T("Your Downloads, Documents, Desktop, Pictures and other files are never touched. Files a program is using are skipped.",
                              "İndirilenler, Belgeler, Masaüstü, Resimler ve diğer dosyalarına asla dokunulmaz. Bir programın kullandığı dosyalar atlanır.");
         RescanButton.Content = Loc.T("Scan again", "Yeniden tara");
+        StorageSenseButton.Content = Loc.T("Windows Storage Sense", "Windows Depolama Algısı");
+        StorageSenseButton.ToolTip = Loc.T("Windows' own automatic cleanup, which can run on a schedule.", "Windows'un kendi otomatik temizliği; zamanlanmış çalışabilir.");
         LoadingText.Text = Loc.T("Measuring…", "Ölçülüyor…");
         System.Windows.Automation.AutomationProperties.SetName(Groups, Header.Text);
         System.Windows.Automation.AutomationProperties.SetName(Rest, Loc.T("Nothing to clean right now", "Şu an temizlenecek bir şey yok"));
@@ -112,7 +114,7 @@ public partial class CleanupPage : UserControl, IPage
         RestExpander.Header = Loc.T($"Nothing to clean right now ({rest.Count})", $"Şu an temizlenecek bir şey yok ({rest.Count})");
     }
 
-    public void OnShown() { if (!_loaded) { _loaded = true; _ = ScanAll(); } }
+    public void OnShown() { if (!_loaded) { _loaded = true; _ = ScanAll(); _ = RemoteRules.RefreshAsync(); } }
     public void SetLayout(WidthClass w) { }
 
     async Task ScanAll()
@@ -202,4 +204,7 @@ public partial class CleanupPage : UserControl, IPage
     }
 
     void OnRescan(object sender, RoutedEventArgs e) => _ = ScanAll();
+
+    void OnStorageSense(object sender, RoutedEventArgs e) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:storagesense") { UseShellExecute = true });
 }

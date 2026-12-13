@@ -115,6 +115,15 @@ public static class Scanner
     {
         using var services = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services");
         if (services is null) yield break;
+        // Which services are running right now, read once (WinToys-style "is it actually running?").
+        var running = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!drivers)
+            try
+            {
+                foreach (var sc in System.ServiceProcess.ServiceController.GetServices())
+                    using (sc) if (sc.Status == System.ServiceProcess.ServiceControllerStatus.Running) running.Add(sc.ServiceName);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         foreach (var name in services.GetSubKeyNames())
         {
             RegistryKey? s;
@@ -157,7 +166,7 @@ public static class Scanner
                 CanDelay = !drivers && !delayed,
                 NeedsAdmin = true,
                 Description = Indirect.Load(s.GetValue("Description")?.ToString()) ?? "",
-                Data = { ["service"] = name, ["start"] = start.ToString() },
+                Data = { ["service"] = name, ["start"] = start.ToString(), ["running"] = drivers ? "" : running.Contains(name).ToString() },
             };
         }
     }

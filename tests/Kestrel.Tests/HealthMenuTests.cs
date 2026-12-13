@@ -70,3 +70,10 @@ public class MenuNameTests
     public void Developer_class_names_are_trimmed(string raw, string expected) =>
         Assert.Equal(expected, ContextMenus.Friendly(raw, @"C:\nope\missing.dll"));
 }
+
+public class BatteryTests
+{
+    [Fact] public void Healthy_battery_is_good() => Assert.Equal(HealthState.Good, Battery.Judge(50000, 46000, 120).State);
+    [Fact] public void Worn_battery_warns() => Assert.Equal(HealthState.Warn, Battery.Judge(50000, 25000, 900).State);
+    [Fact] public void Reading_never_throws() => Battery.Read();
+}

@@ -178,3 +178,26 @@ public class CleanupTests : IDisposable
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch (IOException) { } }
 }
+
+public class RemoteRulesTests
+{
+    [Theory]
+    [InlineData(@"%LOCALAPPDATA%\Spotify\Data", true)]
+    [InlineData(@"%USERPROFILE%\Documents", false)]
+    [InlineData(@"C:\Windows\System32", false)]
+    [InlineData(@"%APPDATA%\..\..\Desktop", false)]
+    [InlineData(@"%LOCALAPPDATA%\", false)]
+    public void Remote_rules_may_only_point_at_app_data(string root, bool ok) =>
+        Assert.Equal(ok, Kestrel.Core.Cleanup.RemoteRules.Allowed(root));
+
+    [Fact]
+    public void The_shipped_rules_file_parses_and_every_rule_starts_unticked()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "rules", "cleanup.json");
+        var rules = Kestrel.Core.Cleanup.RemoteRules.Parse(File.ReadAllText(path));
+        Assert.NotEmpty(rules);
+        Assert.All(rules, r => Assert.False(r.DefaultOn));
+    }
+
+    [Fact] public void A_broken_file_is_ignored() => Assert.Empty(Kestrel.Core.Cleanup.RemoteRules.Parse("{ not json"));
+}

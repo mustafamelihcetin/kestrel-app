@@ -39,8 +39,14 @@ public static partial class Leftovers
         return null;
     }
 
-    public static List<Leftover> Find(InstalledApp app)
+    /// <summary>Leftovers of <paramref name="app"/>. A folder that also fits an app that is still installed
+    /// ("Chrome" while Chrome Remote Desktop stays) is never offered: it is probably still in use.</summary>
+    public static List<Leftover> Find(InstalledApp app, IEnumerable<InstalledApp>? stillInstalled = null)
     {
+        var others = (stillInstalled ?? []).Where(o => !o.Name.Equals(app.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        bool Owned(string folder) => others.Any(o =>
+            Match(Path.GetFileName(folder), o.Name, o.Publisher) is Confidence.High or Confidence.Medium
+            || (o.InstallLocation.Length > 3 && Path.GetFullPath(folder).TrimEnd('\\').Equals(Path.GetFullPath(o.InstallLocation).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)));
         var hits = new List<Leftover>();
         if (app.InstallLocation.Length > 3 && Directory.Exists(app.InstallLocation) && !IsProtected(app.InstallLocation))
             hits.Add(new(app.InstallLocation, false, Confidence.High, Loc.T("Its install folder is still there", "Kurulum klasörü hâlâ duruyor"), Size(app.InstallLocation)));
@@ -56,7 +62,7 @@ public static partial class Leftovers
                 var c = Match(name, app.Name, app.Publisher);
                 if (c is { } conf)
                 {
-                    if (!hits.Any(h => h.Path.Equals(d, StringComparison.OrdinalIgnoreCase)) && !IsProtected(d))
+                    if (!hits.Any(h => h.Path.Equals(d, StringComparison.OrdinalIgnoreCase)) && !IsProtected(d) && !Owned(d))
                         hits.Add(new(d, false, conf, Loc.T($"Named like the app, in {root}", $"Uygulamayla aynı adda, {root} içinde"), Size(d)));
                 }
                 else if (Match(name, app.Publisher, "") == Confidence.High)
@@ -65,7 +71,7 @@ public static partial class Leftovers
                     try
                     {
                         foreach (var sub in Directory.EnumerateDirectories(d))
-                            if (Match(Path.GetFileName(sub), app.Name, "") is { } c2 && !IsProtected(sub))
+                            if (Match(Path.GetFileName(sub), app.Name, "") is { } c2 && !IsProtected(sub) && !Owned(sub))
                                 hits.Add(new(sub, false, c2, Loc.T("In the publisher's folder", "Yayıncının klasöründe"), Size(sub)));
                     }
                     catch (UnauthorizedAccessException) { }

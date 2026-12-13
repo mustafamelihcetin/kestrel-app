@@ -114,6 +114,7 @@
                             <Button x:Name="DelayButton" Click="OnDelay" Margin="0,0,8,8" />
                             <Button x:Name="OpenButton" Click="OnOpenLocation" Margin="0,0,8,8" />
                             <Button x:Name="SearchButton" Click="OnSearchOnline" Margin="0,0,8,8" />
+                            <Button x:Name="VirusTotalButton" Click="OnVirusTotal" Margin="0,0,8,8" />
                         </WrapPanel>
                         <Expander x:Name="FactsExpander" Margin="0,12,0,0">
                         <ItemsControl x:Name="Facts" Margin="0,8,0,0" Focusable="False">

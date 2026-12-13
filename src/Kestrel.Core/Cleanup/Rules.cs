@@ -28,7 +28,10 @@ public static class Rules
             foreach (var r in Expand(Path.Combine(d, rest))) yield return r;
     }
 
-    public static List<CleanTarget> All() =>
+    /// <summary>The built-in cleaners plus any extra ones fetched from the project's rules file (opt-in, cache folders only).</summary>
+    public static List<CleanTarget> All() => [.. Builtin(), .. RemoteRules.Load().Where(r => Builtin().All(b => b.Id != r.Id))];
+
+    static List<CleanTarget> Builtin() =>
     [
         new()
         {
