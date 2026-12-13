@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Kestrel.Controls;
 using Kestrel.Core;
+using Kestrel.Core.Care;
 using Kestrel.Core.Apps;
 using Kestrel.Core.History;
 
@@ -129,11 +130,12 @@ public partial class AppsPage : UserControl, IPage
         LeftoverCard.Visibility = Visibility.Visible;
     }
 
-    void OnRemoveLeftovers(object sender, RoutedEventArgs e)
+    async void OnRemoveLeftovers(object sender, RoutedEventArgs e)
     {
         var chosen = (LeftoverList.ItemsSource as List<LeftoverVm>)?.Where(l => l.Selected).Select(l => l.Item).ToList() ?? [];
         LeftoverCard.Visibility = Visibility.Collapsed;
         if (chosen.Count == 0) return;
+        await Safety.Before(Banner, Loc.T("app leftovers", "uygulama artıkları"));
         var (n, failed) = Leftovers.Remove(chosen, _lastApp, Journal.Shared);
         Banner.Show(failed.Count == 0 ? BannerKind.Success : BannerKind.Caution,
             Loc.T($"Removed {n} leftover(s).", $"{n} artık kaldırıldı.") + (failed.Count > 0 ? " " + string.Join("; ", failed) : ""));

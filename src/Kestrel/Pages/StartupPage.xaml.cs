@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Kestrel.Controls;
 using Kestrel.Core;
+using Kestrel.Core.Care;
 using Kestrel.Core.History;
 using Kestrel.Core.Startup;
 
@@ -264,8 +265,9 @@ public partial class StartupPage : UserControl, IPage
         if (List.SelectedItem is EntryVm v) Apply(v, (en, j) => StartupActions.Delay(en, j));
     }
 
-    void Apply(EntryVm v, Action<AutostartEntry, Journal> action)
+    async void Apply(EntryVm v, Action<AutostartEntry, Journal> action)
     {
+        await Safety.Before(Banner, Loc.T("startup", "başlangıç"));
         var before = Journal.Shared.Records.Count;
         try
         {

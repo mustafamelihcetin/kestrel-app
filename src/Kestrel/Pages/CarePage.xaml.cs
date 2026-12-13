@@ -36,6 +36,10 @@ public partial class CarePage : UserControl, IPage
         System.Windows.Automation.AutomationProperties.SetName(Tools, RepairHeader.Text);
         System.Windows.Automation.AutomationProperties.SetName(WeeklyToggle, WeeklyTitle.Text);
         System.Windows.Automation.AutomationProperties.SetName(WatchToggle, WatchTitle.Text);
+        SnapshotTitle.Text = Loc.T("Restore point before changes", "Değişiklikten önce geri yükleme noktası");
+        SnapshotText.Text = Loc.T("Before Kestrel changes startup, tweaks, the registry or the right-click menu, Windows takes a restore point. At most once a day; needs admin and System Protection.",
+                                  "Kestrel başlangıcı, ince ayarları, kayıt defterini ya da sağ tık menüsünü değiştirmeden önce Windows bir geri yükleme noktası alır. Günde en fazla bir kez; yönetici ve Sistem Koruması gerekir.");
+        System.Windows.Automation.AutomationProperties.SetName(SnapshotToggle, SnapshotTitle.Text);
 
         AboutHeader.Text = Loc.T("About", "Hakkında");
         AboutVersion.Text = $"Kestrel {Updates.Current.ToString(3)}";
@@ -95,6 +99,7 @@ public partial class CarePage : UserControl, IPage
                     "Kestrel tüm kullanıcılar için (Program Files'a) kurulduğunda kullanılabilir. Hesabının değiştirebildiği bir klasörde güvenli olmaz: başka bir program bunu kullanıp sessizce yönetici yetkisi alabilirdi.");
         WeeklyToggle.IsChecked = Automation.IsOn(Automation.WeeklyTask);
         WatchToggle.IsChecked = Automation.IsOn(Automation.WatchTask);
+        SnapshotToggle.IsChecked = RestorePoint.Enabled;
     }
 
     public void SetLayout(WidthClass w)
@@ -116,6 +121,12 @@ public partial class CarePage : UserControl, IPage
 
     void OnWeekly(object sender, RoutedEventArgs e) => SetAuto(WeeklyToggle, on => Automation.SetWeekly(on, Environment.ProcessPath!),
         Loc.T("Weekly care", "Haftalık bakım"));
+
+    void OnSnapshot(object sender, RoutedEventArgs e)
+    {
+        RestorePoint.Enabled = SnapshotToggle.IsChecked != true;
+        SnapshotToggle.IsChecked = RestorePoint.Enabled;
+    }
 
     void OnWatch(object sender, RoutedEventArgs e) => SetAuto(WatchToggle, on => Automation.SetWatch(on, Environment.ProcessPath!),
         Loc.T("Startup watch", "Başlangıç bekçisi"));

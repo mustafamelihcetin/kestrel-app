@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Kestrel.Controls;
 using Kestrel.Core;
+using Kestrel.Core.Care;
 using Kestrel.Core.History;
 using Kestrel.Core.Tweaks;
 
@@ -68,9 +69,10 @@ public partial class TweaksPage : UserControl, IPage
     public void OnShown() { foreach (var i in _items) i.Refresh(); }
     public void SetLayout(WidthClass w) { }
 
-    void OnToggle(object sender, RoutedEventArgs e)
+    async void OnToggle(object sender, RoutedEventArgs e)
     {
         if (sender is not Kestrel.Controls.Switch { Tag: TweakVm v }) return;
+        await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
         try
         {
             if (!v.IsOn)
@@ -108,10 +110,11 @@ public partial class TweaksPage : UserControl, IPage
         Banner.Show(BannerKind.Success, message + (v.T.SignOut ? Loc.T(" Sign out to see it.", " Görmek için oturumu kapatıp aç.") : ""));
     }
 
-    void OnRecommended(object sender, RoutedEventArgs e)
+    async void OnRecommended(object sender, RoutedEventArgs e)
     {
         var todo = _items.Where(i => i.T.Risk == Risk.Recommended && !i.IsOn && i.CanChange).ToList();
         if (todo.Count == 0) { Banner.Show(BannerKind.Info, Loc.T("All recommended settings are already on.", "Önerilen ayarların hepsi zaten açık.")); return; }
+        await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
         foreach (var v in todo) { v.T.Apply(Journal.Shared); v.Refresh(); }
         if (todo.Any(t => t.T.RestartExplorer)) ExplorerButton.Visibility = Visibility.Visible;
         Banner.Show(BannerKind.Success, Loc.T($"Turned on {todo.Count} recommended settings. Each can be switched back here or in History.",

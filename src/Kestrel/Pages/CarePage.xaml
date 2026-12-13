@@ -29,6 +29,15 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
+                    <Border Padding="18,12" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                        <DockPanel>
+                            <c:Switch x:Name="SnapshotToggle" DockPanel.Dock="Right" ToggleRequested="OnSnapshot" Width="46" VerticalAlignment="Center" />
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock x:Name="SnapshotTitle" FontWeight="SemiBold" />
+                                <TextBlock x:Name="SnapshotText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
                     <Border Padding="18,12">
                         <DockPanel>
                             <c:Switch x:Name="AdminToggle" DockPanel.Dock="Right" ToggleRequested="OnAdminTask" Width="46" VerticalAlignment="Center" />

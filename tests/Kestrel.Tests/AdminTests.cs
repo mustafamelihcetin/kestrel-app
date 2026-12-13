@@ -139,3 +139,27 @@ public class StoreTests
     public void A_Store_copy_is_never_a_safe_place_for_the_admin_task() =>
         Assert.False(Kestrel.Core.Care.AdminTask.IsSafeLocation(@"C:\Program Files\WindowsApps\Malthen.KestrelPCCare_1.5.4.0_x64__astj6bzm6q528\Kestrel.exe"));
 }
+
+public class MenuAdminTests
+{
+    [Fact]
+    public void Hiding_a_shell_extension_blocks_it_and_undo_unblocks()
+    {
+        if (!Kestrel.Core.Elevation.IsAdmin) return;
+        var journal = Path.Combine(Path.GetTempPath(), $"kestrel-menuadmin-{Guid.NewGuid():N}.json");
+        var clsid = "{" + Guid.NewGuid().ToString().ToUpperInvariant() + "}";
+        var e = new Kestrel.Core.ContextMenu.MenuEntry { Id = "clsid:" + clsid, Name = "Test", IsHandler = true, Program = "x.dll", NeedsAdmin = true };
+        e.Keys.Add(clsid);
+        var j = new Kestrel.Core.History.Journal(journal);
+        try
+        {
+            Kestrel.Core.ContextMenu.ContextMenus.Set(e, false, j);
+            using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked"))
+                Assert.NotNull(k!.GetValue(clsid));
+            Kestrel.Core.History.Undo.Group(j.Records.Last().Group!, j);
+            using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked"))
+                Assert.Null(k?.GetValue(clsid));
+        }
+        finally { File.Delete(journal); }
+    }
+}

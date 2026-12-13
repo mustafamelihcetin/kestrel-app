@@ -1,7 +1,7 @@
 # Builds the Microsoft Store package (MSIX) for upload to Partner Center. The Store signs it.
 # Needs makeappx.exe: Windows SDK, or the Microsoft.Windows.SDK.BuildTools NuGet package (pass -MakeAppx).
 # Output: artifacts\Kestrel-<version>.msix
-param([string]$Version = "1.5.4", [string]$MakeAppx = "")
+param([string]$Version = "1.6.0", [string]$MakeAppx = "")
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path "$PSScriptRoot\.."
 $stage = Join-Path $root "artifacts\msix"

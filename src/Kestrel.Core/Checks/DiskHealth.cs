@@ -1,0 +1,78 @@
+using System.Management;
+
+namespace Kestrel.Core.Checks;
+
+/// <summary>A physical disk as Windows' own storage service sees it, with its wear and temperature when readable.</summary>
+public sealed record DiskInfo(string Name, string Kind, long Size, string Health, int? Wear, int? Temperature, int? TemperatureMax,
+                              long? PowerOnHours, long? UncorrectedErrors)
+{
+    /// <summary>The plain verdict: worst signal wins.</summary>
+    public HealthItem Verdict()
+    {
+        var title = $"{Name} · {Kind} · {Format.Bytes(Size)}";
+        var facts = new List<string>();
+        if (Wear is int w) facts.Add(Loc.T($"{w}% worn", $"%{w} yıpranmış"));
+        if (Temperature is int t and > 0) facts.Add($"{t} °C");
+        if (PowerOnHours is long h and > 0) facts.Add(Loc.T($"{h / 24:N0} days powered on", $"{h / 24:N0} gün çalışmış"));
+        var tail = facts.Count > 0 ? " · " + string.Join(" · ", facts) : "";
+
+        if (Health == "Unhealthy")
+            return new(title, HealthState.Bad, Loc.T("Windows reports this disk as failing. Back up your files now and plan to replace it.",
+                                                     "Windows bu diskin bozulmakta olduğunu bildiriyor. Dosyalarını hemen yedekle ve diski değiştirmeyi planla.") + tail);
+        if (UncorrectedErrors is > 0)
+            return new(title, HealthState.Bad, Loc.T($"The disk couldn't read some data ({UncorrectedErrors} errors). Back up your files soon.",
+                                                     $"Disk bazı verileri okuyamadı ({UncorrectedErrors} hata). Dosyalarını yakında yedekle.") + tail);
+        if (Health == "Warning" || Wear is >= 90)
+            return new(title, HealthState.Warn, Loc.T("Getting near the end of its life. Keep a backup of anything important.",
+                                                      "Ömrünün sonuna yaklaşıyor. Önemli dosyalarının yedeğini tut.") + tail);
+        int hot = Kind == "HDD" ? 55 : 70;
+        if (Temperature is int temp && temp >= hot)
+            return new(title, HealthState.Warn, Loc.T("Running hot. Check the PC's airflow and fans.", "Fazla ısınıyor. Bilgisayarın hava akışını ve fanlarını kontrol et.") + tail);
+        if (Wear is >= 70)
+            return new(title, HealthState.Info, Loc.T("Healthy, but well used. A backup is a good idea.", "Sağlıklı ama epey kullanılmış. Yedek almak iyi olur.") + tail);
+        if (Health == "Unknown")
+            return new(title, HealthState.Unknown, Loc.T("Windows doesn't report health for this disk.", "Windows bu diskin sağlığını bildirmiyor.") + tail);
+        return new(title, HealthState.Good, Loc.T("Healthy.", "Sağlıklı.") + tail);
+    }
+}
+
+public static class DiskHealth
+{
+    const string Ns = @"root\Microsoft\Windows\Storage";
+
+    public static List<DiskInfo> Read()
+    {
+        var list = new List<DiskInfo>();
+        try
+        {
+            using var s = new ManagementObjectSearcher(Ns, "SELECT * FROM MSFT_PhysicalDisk");
+            foreach (ManagementObject d in s.Get())
+            {
+                string kind = Convert.ToUInt16(d["MediaType"] ?? 0) switch { 3 => "HDD", 4 => "SSD", _ => Loc.T("Disk", "Disk") };
+                if (Convert.ToUInt16(d["BusType"] ?? 0) == 17) kind = "NVMe SSD";
+                if (Convert.ToUInt16(d["BusType"] ?? 0) == 7) kind = "USB";
+                string health = Convert.ToUInt16(d["HealthStatus"] ?? 5) switch { 0 => "Healthy", 1 => "Warning", 2 => "Unhealthy", _ => "Unknown" };
+                int? wear = null, temp = null, tmax = null; long? hours = null, errs = null;
+                // Reliability counters need admin; without them the verdict rests on Windows' own health flag.
+                try
+                {
+                    foreach (ManagementObject r in d.GetRelated("MSFT_StorageReliabilityCounter"))
+                    {
+                        wear = Num(r["Wear"]); temp = Num(r["Temperature"]); tmax = Num(r["TemperatureMax"]);
+                        hours = Long(r["PowerOnHours"]); errs = Long(r["ReadErrorsUncorrected"]);
+                    }
+                }
+                catch (ManagementException) { }
+                list.Add(new DiskInfo(d["FriendlyName"]?.ToString()?.Trim() ?? "Disk", kind, Convert.ToInt64(d["Size"] ?? 0L), health, wear, temp, tmax, hours, errs));
+            }
+        }
+        catch (Exception ex) when (ex is ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            ErrorLog.Write(ex, "DiskHealth");
+        }
+        return list;
+    }
+
+    static int? Num(object? o) => o is null ? null : Convert.ToInt32(o);
+    static long? Long(object? o) => o is null ? null : Convert.ToInt64(o);
+}

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Kestrel.Controls;
 using Kestrel.Core;
+using Kestrel.Core.Care;
 using Kestrel.Core.Apps;
 using Kestrel.Core.History;
 
@@ -57,6 +58,7 @@ public partial class RegistryPage : UserControl, IPage
         var chosen = _items.Where(i => i.Selected && i.Available).Select(i => i.F).ToList();
         if (chosen.Count == 0) return;
         FixButton.IsEnabled = false;
+        await Safety.Before(Banner, Loc.T("registry", "kayıt defteri"));
         var (n, failed) = await Task.Run(() => RegistryCare.Fix(chosen, Journal.Shared));
         await Load();
         Banner.Show(failed.Count == 0 ? BannerKind.Success : BannerKind.Caution,
