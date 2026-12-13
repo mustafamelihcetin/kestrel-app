@@ -18,14 +18,17 @@ public sealed class FindingVm(RegistryFinding f)
     public bool Selected { get; set; } = !f.NeedsAdmin || Elevation.IsAdmin;
 }
 
-public partial class RegistryPage : UserControl, IPage
+public partial class RegistryPage : UserControl, IPage, IRefreshable
 {
+    bool _stale;
     List<FindingVm> _items = [];
     bool _loaded;
 
     public RegistryPage()
     {
         InitializeComponent();
+        // Undo in History (or a change on another page) must not leave this page showing the old state.
+        Journal.Shared.Changed += () => Dispatcher.BeginInvoke(() => { if (!IsVisible) _stale = true; });
         Header.Text = Loc.T("Registry", "Kayıt defteri");
         Honest.Text = Loc.T("Registry cleaners don't make Windows faster, and Microsoft doesn't support them. Kestrel only removes entries that point to programs that no longer exist — the clutter you see in Settings, “Open with” and Run — and backs each one up first.",
                             "Kayıt defteri temizleyicileri Windows'u hızlandırmaz ve Microsoft bunları desteklemez. Kestrel yalnızca artık var olmayan programları gösteren kayıtları kaldırır — Ayarlar'da, “Birlikte aç”ta ve Çalıştır'da gördüğün kalabalık — ve her birini önce yedekler.");
@@ -34,7 +37,9 @@ public partial class RegistryPage : UserControl, IPage
         EmptyText.Text = Loc.T("Nothing to tidy. Every entry points to something real.", "Toparlanacak bir şey yok. Her kayıt gerçek bir şeyi gösteriyor.");
     }
 
-    public void OnShown() { if (!_loaded) { _loaded = true; _ = Load(); } }
+    public void Reload() => _ = Load();
+
+    public void OnShown() { if (!_loaded || _stale) { _loaded = true; _stale = false; _ = Load(); } }
     public void SetLayout(WidthClass w) { }
 
     async Task Load()
@@ -48,7 +53,7 @@ public partial class RegistryPage : UserControl, IPage
         Summary.Text = Loc.T($"{_items.Count} entries point to things that are gone", $"{_items.Count} kayıt artık olmayan şeyleri gösteriyor");
         FixButton.Content = Loc.T("Back up and remove selected", "Yedekle ve seçilenleri kaldır");
         FixButton.IsEnabled = _items.Any(i => i.Available);
-        if (_items.Any(i => !i.Available))
+        if (_items.Any(i => !i.Available) && !Elevation.IsAdmin)
             Banner.Show(BannerKind.Info, Loc.T("Some entries belong to every user and need admin rights.", "Bazı kayıtlar tüm kullanıcılara ait ve yönetici izni gerektiriyor."),
                 Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
     }

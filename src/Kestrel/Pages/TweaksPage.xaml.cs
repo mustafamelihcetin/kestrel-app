@@ -44,6 +44,7 @@ public sealed record TweakGroup(string Name, List<TweakVm> Items);
 
 public partial class TweaksPage : UserControl, IPage
 {
+    bool _busy;
     List<TweakVm> _items = [];
 
     public TweaksPage()
@@ -91,6 +92,15 @@ public partial class TweaksPage : UserControl, IPage
 
     async void OnToggle(object sender, RoutedEventArgs e)
     {
+        // One action at a time: a second click while this one waits (restore point, uninstaller) would repeat it.
+        if (_busy) return;
+        _busy = true;
+        try { await OnToggleCore(sender, e); }
+        finally { _busy = false; }
+    }
+
+    async Task OnToggleCore(object sender, RoutedEventArgs e)
+    {
         if (sender is not Kestrel.Controls.Switch { Tag: TweakVm v }) return;
         await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
         try
@@ -117,10 +127,10 @@ public partial class TweaksPage : UserControl, IPage
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
         {
-            Banner.Show(BannerKind.Caution, Loc.T("This setting needs admin rights.", "Bu ayar yönetici izni gerektiriyor."),
-                Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
+            v.Refresh();
+            Safety.Refused(Banner, Loc.T("This setting needs admin rights.", "Bu ayar yönetici izni gerektiriyor."), ex, "Tweak " + v.T.Id);
         }
-        catch (Exception ex) { Banner.Show(BannerKind.Critical, ex.Message); }
+        catch (Exception ex) { ErrorLog.Write(ex, "Tweak " + v.T.Id); v.Refresh(); Banner.Show(BannerKind.Critical, ex.Message); }
     }
 
     void After(TweakVm v, string message)
@@ -132,6 +142,15 @@ public partial class TweaksPage : UserControl, IPage
 
     async void OnRecommended(object sender, RoutedEventArgs e)
     {
+        // One action at a time: a second click while this one waits (restore point, uninstaller) would repeat it.
+        if (_busy) return;
+        _busy = true;
+        try { await OnRecommendedCore(sender, e); }
+        finally { _busy = false; }
+    }
+
+    async Task OnRecommendedCore(object sender, RoutedEventArgs e)
+    {
         var todo = _items.Where(i => i.T.Risk == Risk.Recommended && !i.IsOn && i.CanChange).ToList();
         if (todo.Count == 0) { Banner.Show(BannerKind.Info, Loc.T("All recommended settings are already on.", "Önerilen ayarların hepsi zaten açık.")); return; }
         await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
@@ -142,6 +161,15 @@ public partial class TweaksPage : UserControl, IPage
     }
 
     async void OnStrict(object sender, RoutedEventArgs e)
+    {
+        // One action at a time: a second click while this one waits (restore point, uninstaller) would repeat it.
+        if (_busy) return;
+        _busy = true;
+        try { await OnStrictCore(sender, e); }
+        finally { _busy = false; }
+    }
+
+    async Task OnStrictCore(object sender, RoutedEventArgs e)
     {
         var todo = _items.Where(i => !i.IsOn && i.CanChange && (i.T.Risk == Risk.Recommended
                        || i.T.Risk == Risk.Optional && i.T.Category is TweakCategory.Privacy or TweakCategory.AI or TweakCategory.Edge)).ToList();

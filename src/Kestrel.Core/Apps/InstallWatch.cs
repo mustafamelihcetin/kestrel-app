@@ -25,4 +25,33 @@ public static class InstallWatch
     public static List<(string Kind, string Item)> Added(HashSet<string> before, HashSet<string> after) =>
         after.Except(before, StringComparer.OrdinalIgnoreCase).Select(x => x.Split('|', 2)).Select(p => (p[0], p[1]))
              .OrderBy(p => p.Item1).ThenBy(p => p.Item2).ToList();
+
+    /// <summary>Keeps what an install added, under the name of each app it added, so uninstalling it later
+    /// can remove exactly that (Revo's install logs). Plain JSON in Kestrel's data folder.</summary>
+    public static void Save(List<(string Kind, string Item)> added, string? file = null)
+    {
+        var apps = added.Where(a => a.Kind == "app").Select(a => a.Item).ToList();
+        if (apps.Count == 0) return;
+        var folders = added.Where(a => a.Kind == "folder").Select(a => a.Item).ToList();
+        var all = LoadAll(file);
+        foreach (var name in apps) all[name] = folders;
+        File.WriteAllText(file ?? LogFile, System.Text.Json.JsonSerializer.Serialize(all));
+    }
+
+    public static List<string> FoldersFor(string appName, string? file = null) =>
+        LoadAll(file).TryGetValue(appName, out var f) ? f : [];
+
+    static string LogFile => AppData.File("install-logs.json");
+
+    static Dictionary<string, List<string>> LoadAll(string? file)
+    {
+        try
+        {
+            var p = file ?? LogFile;
+            if (File.Exists(p) && System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, List<string>>>(File.ReadAllText(p)) is { } d)
+                return new(d, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException) { }
+        return new(StringComparer.OrdinalIgnoreCase);
+    }
 }

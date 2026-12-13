@@ -140,3 +140,36 @@ public class InstallWatchTests
         Assert.Equal(2, d.Count); Assert.Contains(("app", "New App"), d);
     }
 }
+
+public class UninstallerDepthTests
+{
+    [Theory]
+    [InlineData(@"""C:\Nope\x9\unins000.exe"" /S", true)]
+    [InlineData(@"MsiExec.exe /X{11111111-1111-1111-1111-111111111111}", false)]
+    [InlineData(@"""C:\Windows\System32\cmd.exe"" /c", false)]
+    [InlineData(@"some odd text", false)]
+    public void Broken_only_when_file_provably_missing(string cmd, bool broken) =>
+        Assert.Equal(broken, Kestrel.Core.Apps.InstalledApps.UninstallerMissing(cmd));
+
+    [Theory]
+    [InlineData("Microsoft Visual C++ 2015-2022 Redistributable (x64)", true)]
+    [InlineData("AMD Application Compatibility Database File", true)]
+    [InlineData("Microsoft .NET Runtime - 8.0.1 (x64)", true)]
+    [InlineData("Blender", false)]
+    [InlineData("Android Studio", false)]
+    public void Components_are_told_apart(string name, bool comp) =>
+        Assert.Equal(comp, Kestrel.Core.Apps.InstalledApps.IsComponentName(name, ""));
+
+    [Fact]
+    public void Install_log_round_trips()
+    {
+        var f = Path.GetTempFileName();
+        try
+        {
+            Kestrel.Core.Apps.InstallWatch.Save([("app", "Foo"), ("folder", @"C:\Foo"), ("service", "X")], f);
+            Assert.Equal([@"C:\Foo"], Kestrel.Core.Apps.InstallWatch.FoldersFor("foo", f));
+            Assert.Empty(Kestrel.Core.Apps.InstallWatch.FoldersFor("Bar", f));
+        }
+        finally { File.Delete(f); }
+    }
+}

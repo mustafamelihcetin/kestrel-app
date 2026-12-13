@@ -13,10 +13,17 @@
         <DockPanel>
             <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top">
                 <Button x:Name="BatchButton" Style="{StaticResource PrimaryButton}" Click="OnBatch" Margin="0,0,8,0" Visibility="Collapsed" />
-                <Button x:Name="WatchButton" Click="OnWatch" Margin="0,0,8,0" />
-                <Button x:Name="BuiltInsButton" Click="OnBuiltIns" Margin="0,0,8,0" />
-                <Button x:Name="StoreButton" Click="OnStore" Margin="0,0,8,0" />
-                <Button x:Name="WingetButton" Click="OnWinget" />
+                <Button x:Name="HuntButton" Click="OnHunt" Margin="0,0,8,0" />
+                <Button x:Name="MoreButton" Click="OnMore">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem x:Name="WatchItem" Click="OnWatch" />
+                            <MenuItem x:Name="BuiltInsItem" Click="OnBuiltIns" />
+                            <MenuItem x:Name="StoreItem" Click="OnStore" />
+                            <MenuItem x:Name="WingetItem" Click="OnWinget" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
             </WrapPanel>
             <StackPanel>
                 <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
@@ -52,6 +59,7 @@
 
         <WrapPanel Grid.Row="3" Margin="0,16,0,12">
             <TextBox x:Name="Search" Width="260" Margin="0,0,8,8" TextChanged="OnFilter" VerticalContentAlignment="Center" />
+            <ComboBox x:Name="Show" Width="200" Margin="0,0,8,8" SelectionChanged="OnFilter" />
             <ComboBox x:Name="Sort" Width="180" Margin="0,0,8,8" SelectionChanged="OnFilter" />
         </WrapPanel>
 
@@ -63,24 +71,29 @@
                         <DataTemplate>
                             <Grid Margin="0,4">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="28" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <CheckBox Grid.Column="4" IsChecked="{Binding Selected}" Click="OnSelect" Margin="12,0,0,0" MinWidth="0" VerticalAlignment="Center"
+                                <CheckBox IsChecked="{Binding Selected}" Click="OnSelect" Margin="4,0,8,0" MinWidth="0" VerticalAlignment="Center"
                                           AutomationProperties.Name="{Binding SelectName}" ToolTip="{Binding SelectName}" />
-                                <Image Source="{Binding Icon}" Width="20" Height="20" />
-                                <TextBlock Text="&#xE74C;" Style="{StaticResource Icon}" Visibility="{Binding GlyphVisibility}" HorizontalAlignment="Center"
+                                <Image Grid.Column="1" Source="{Binding Icon}" Width="20" Height="20" />
+                                <TextBlock Grid.Column="1" Text="&#xE74C;" Style="{StaticResource Icon}" Visibility="{Binding GlyphVisibility}" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="2" Margin="10,0,8,0" VerticalAlignment="Center">
+                                    <WrapPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <Border Visibility="{Binding BrokenVisibility}" Background="{Binding BadgeBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0">
+                                            <TextBlock Text="{Binding BrokenText}" Foreground="{DynamicResource Caution}" FontSize="12" />
+                                        </Border>
+                                    </WrapPanel>
                                     <TextBlock Text="{Binding Sub}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                 </StackPanel>
-                                <TextBlock Grid.Column="2" Text="{Binding SizeText}" VerticalAlignment="Center" Margin="8,0,16,0"
+                                <TextBlock Grid.Column="3" Text="{Binding SizeText}" ToolTip="{Binding SizeTip}" VerticalAlignment="Center" Margin="8,0,16,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <Button Grid.Column="3" Content="{Binding UninstallLabel}" Click="OnUninstall" Tag="{Binding}"
+                                <Button Grid.Column="4" Content="{Binding UninstallLabel}" Click="OnUninstall" Tag="{Binding}"
                                         AutomationProperties.Name="{Binding UninstallName}" />
                             </Grid>
                         </DataTemplate>

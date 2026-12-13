@@ -19,6 +19,14 @@ public sealed class InstalledApp
     public string? IconPath { get; init; }
     public required string RegistryKey { get; init; }
     public bool MachineWide { get; init; }
+    /// <summary>Its uninstaller file is gone: the normal uninstall can't work (BCU calls these orphans).</summary>
+    public bool Broken { get; init; }
+    /// <summary>Drivers, runtimes and SDK parts: other programs need them, so they're listed apart.</summary>
+    public bool IsComponent { get; init; }
+    /// <summary>Size measured from the install folder when the installer didn't report one.</summary>
+    public bool SizeMeasured { get; set; }
+    public long MeasuredBytes { get; set; }
+    public long Bytes => SizeBytes > 0 ? SizeBytes : MeasuredBytes;
 }
 
 /// <summary>Programs from the three Uninstall keys, the same list Settings › Apps shows for desktop apps.</summary>
@@ -52,9 +60,13 @@ public static partial class InstalledApps
                     if (rel is "Update" or "Hotfix" or "Security Update") continue;
                     var uninstall = a.GetValue("UninstallString")?.ToString() ?? "";
                     if (uninstall.Length == 0) continue;
+                    var publisher = a.GetValue("Publisher")?.ToString()?.Trim() ?? "";
+                    var location = a.GetValue("InstallLocation")?.ToString()?.Trim().Trim('"') ?? "";
                     list.Add(new InstalledApp
                     {
                         Name = name,
+                        Broken = UninstallerMissing(uninstall),
+                        IsComponent = IsComponentName(name, publisher),
                         Publisher = a.GetValue("Publisher")?.ToString()?.Trim() ?? "",
                         Version = a.GetValue("DisplayVersion")?.ToString()?.Trim() ?? "",
                         SizeBytes = a.GetValue("EstimatedSize") is int kb ? kb * 1024L : 0,
@@ -62,7 +74,7 @@ public static partial class InstalledApps
                         InstallLocation = a.GetValue("InstallLocation")?.ToString()?.Trim().Trim('"') ?? "",
                         UninstallString = uninstall,
                         QuietUninstallString = a.GetValue("QuietUninstallString")?.ToString() ?? "",
-                        IconPath = IconFrom(a.GetValue("DisplayIcon")?.ToString()),
+                        IconPath = IconFrom(a.GetValue("DisplayIcon")?.ToString()) ?? GuessIcon(location, name, uninstall),
                         RegistryKey = root + "\\" + sub,
                         MachineWide = root.StartsWith("HKLM"),
                     });
@@ -74,6 +86,48 @@ public static partial class InstalledApps
         return list.GroupBy(a => (a.Name.ToLowerInvariant(), a.Version))
             .Select(g => g.First())
             .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>True only when the uninstaller is a file path that provably doesn't exist (MSI and odd commands count as present).</summary>
+    internal static bool UninstallerMissing(string cmd, Func<string, bool>? exists = null)
+    {
+        exists ??= File.Exists;
+        if (cmd.Contains("msiexec", StringComparison.OrdinalIgnoreCase) || cmd.Contains("rundll32", StringComparison.OrdinalIgnoreCase)) return false;
+        var exe = CommandLine.ExtractPath(Environment.ExpandEnvironmentVariables(cmd));
+        if (string.IsNullOrEmpty(exe) || !Path.IsPathRooted(exe)) return false;
+        // Protected places can look empty without rights; never call those broken.
+        if (exe.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase)) return false;
+        return !exists(exe);
+    }
+
+    [GeneratedRegex(@"redistributable|runtime|\bsdk\b|driver|chipset|compatibility database|visual c\+\+|\.net (desktop |asp\.net )?runtime|windows (app|software) development kit|vs_|targeting pack|hosting bundle|webview2", RegexOptions.IgnoreCase)]
+    private static partial Regex ComponentName();
+
+    internal static bool IsComponentName(string name, string publisher) => ComponentName().IsMatch(name);
+
+    /// <summary>No DisplayIcon: use the main program in the install folder, else the uninstaller's icon.</summary>
+    static string? GuessIcon(string location, string name, string uninstall)
+    {
+        try
+        {
+            if (location.Length > 3 && Directory.Exists(location))
+            {
+                var exes = Directory.EnumerateFiles(location, "*.exe").Where(f => !Path.GetFileName(f).StartsWith("unins", StringComparison.OrdinalIgnoreCase)).ToList();
+                var first = Leftovers.Normalize(name).Split(' ').FirstOrDefault() ?? "";
+                var best = exes.FirstOrDefault(f => first.Length > 1 && Leftovers.Normalize(Path.GetFileNameWithoutExtension(f)).Contains(first)) ?? exes.FirstOrDefault();
+                if (best is not null) return best;
+            }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { }
+        var u = CommandLine.ExtractPath(Environment.ExpandEnvironmentVariables(uninstall));
+        return u is not null && File.Exists(u) && !u.Contains("msiexec", StringComparison.OrdinalIgnoreCase) ? u : null;
+    }
+
+    /// <summary>Fills in sizes the installers didn't report, from the install folder. Slow; run off the UI thread.</summary>
+    public static void MeasureMissing(IEnumerable<InstalledApp> apps)
+    {
+        Parallel.ForEach(apps.Where(a => a.SizeBytes == 0 && a.InstallLocation.Length > 3 && Directory.Exists(a.InstallLocation) && !Leftovers.IsProtected(a.InstallLocation)),
+            new ParallelOptions { MaxDegreeOfParallelism = 4 }, a => { a.MeasuredBytes = Cleanup.DiskMap.Size(a.InstallLocation).bytes; a.SizeMeasured = true; });
     }
 
     internal static DateTime? ParseDate(string? s) =>

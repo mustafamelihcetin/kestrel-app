@@ -48,6 +48,10 @@ public static partial class Leftovers
             Match(Path.GetFileName(folder), o.Name, o.Publisher) is Confidence.High or Confidence.Medium
             || (o.InstallLocation.Length > 3 && Path.GetFullPath(folder).TrimEnd('\\').Equals(Path.GetFullPath(o.InstallLocation).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)));
         var hits = new List<Leftover>();
+        // Strongest evidence first: what Kestrel saw this app's installer add.
+        foreach (var f in InstallWatch.FoldersFor(app.Name))
+            if (Directory.Exists(f) && !IsProtected(f) && !Owned(f))
+                hits.Add(new(f, false, Confidence.High, Loc.T("Its installer created this (Kestrel watched the install)", "Kurulumu bunu oluşturdu (Kestrel kurulumu izlemişti)"), Size(f)));
         if (app.InstallLocation.Length > 3 && Directory.Exists(app.InstallLocation) && !IsProtected(app.InstallLocation))
             hits.Add(new(app.InstallLocation, false, Confidence.High, Loc.T("Its install folder is still there", "Kurulum klasörü hâlâ duruyor"), Size(app.InstallLocation)));
 
@@ -85,7 +89,48 @@ public static partial class Leftovers
                 if (app.Name.Length >= 3 && !cand.Contains(@"\\") && RegistryUtil.KeyExists(cand) && !hits.Any(h => h.Path.Equals(cand, StringComparison.OrdinalIgnoreCase)))
                     hits.Add(new(cand, true, Confidence.Medium, Loc.T("Settings key named like the app", "Uygulamayla aynı adda ayar anahtarı"), 0));
         }
-        return hits.OrderByDescending(h => h.Confidence).ToList();
+        // Shortcuts that point into its folder or at a program that no longer exists.
+        foreach (var lnk in Shortcuts())
+        {
+            var target = ShortcutTarget(lnk);
+            if (string.IsNullOrEmpty(target)) continue;
+            bool inside = app.InstallLocation.Length > 3 && target.StartsWith(app.InstallLocation.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+            bool deadNamed = !File.Exists(target) && Match(Path.GetFileNameWithoutExtension(lnk), app.Name, app.Publisher) is Confidence.High;
+            if ((inside && !File.Exists(target)) || deadNamed)
+                hits.Add(new(lnk, false, Confidence.High, Loc.T("Shortcut to a program that's gone", "Artık olmayan bir programın kısayolu"), 0));
+        }
+        // Forced uninstall: its own uninstaller is gone, so its entry in Settings › Apps is a leftover too.
+        if (app.Broken && RegistryUtil.KeyExists(app.RegistryKey))
+            hits.Add(new(app.RegistryKey, true, Confidence.High, Loc.T("Its entry in the apps list (the uninstaller is gone)", "Uygulama listesindeki kaydı (kaldırıcısı yok)"), 0));
+        return hits.DistinctBy(h => h.Path, StringComparer.OrdinalIgnoreCase).OrderByDescending(h => h.Confidence).ToList();
+    }
+
+    static IEnumerable<string> Shortcuts()
+    {
+        string[] roots =
+        [
+            Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu),
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
+        ];
+        foreach (var r in roots.Where(Directory.Exists))
+        {
+            List<string> files;
+            try { files = Directory.EnumerateFiles(r, "*.lnk", SearchOption.AllDirectories).ToList(); } catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { continue; }
+            foreach (var f in files) yield return f;
+        }
+    }
+
+    static string? ShortcutTarget(string lnk)
+    {
+        try
+        {
+            var t = Type.GetTypeFromProgID("WScript.Shell");
+            if (t is null) return null;
+            dynamic sh = Activator.CreateInstance(t)!;
+            try { return (string)sh.CreateShortcut(lnk).TargetPath; }
+            finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(sh); }
+        }
+        catch { return null; }
     }
 
     static IEnumerable<string> Roots() =>
@@ -143,6 +188,16 @@ public static partial class Leftovers
                     {
                         Title = Loc.T($"Removed {appName} leftover key", $"{appName} artık anahtarı silindi"), Kind = "reg-import", Group = group,
                         Data = { ["file"] = file, ["key"] = l.Path },
+                    });
+                }
+                else if (File.Exists(l.Path))
+                {
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(l.Path,
+                        Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                    j.Add(new History.ChangeRecord
+                    {
+                        Title = Loc.T($"Moved {appName} leftover shortcut to the Recycle Bin", $"{appName} artık kısayolu Geri Dönüşüm Kutusu'na taşındı"),
+                        Kind = "recycled", Group = group, CanUndo = false, Data = { ["path"] = l.Path },
                     });
                 }
                 else

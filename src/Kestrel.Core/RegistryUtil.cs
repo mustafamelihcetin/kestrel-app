@@ -79,8 +79,17 @@ public static class RegistryUtil
         using (var k = Open(keyPath))
             if (k is null || k.ValueCount > 0 && !(k.ValueCount == 1 && Equals(k.GetValue(""), "")) || k.SubKeyCount > 0) return;
         int i = sub.LastIndexOf('\\');
-        using var parent = Open(keyPath[..keyPath.LastIndexOf('\\')], write: true);
-        parent?.DeleteSubKeyTree(sub[(i + 1)..], throwOnMissingSubKey: false);
+        // Tidying only: an empty key is harmless, and some policy keys (e.g. Widgets' Dsh) can't be deleted
+        // even by admins. A refusal here must never fail the change it belongs to.
+        try
+        {
+            using var parent = Open(keyPath[..keyPath.LastIndexOf('\\')], write: true);
+            parent?.DeleteSubKeyTree(sub[(i + 1)..], throwOnMissingSubKey: false);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            ErrorLog.Write(ex, "Leave empty key " + keyPath);
+        }
     }
 
     internal static string Encode(object v) => v switch

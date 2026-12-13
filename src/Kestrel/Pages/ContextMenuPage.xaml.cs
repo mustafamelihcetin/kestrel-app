@@ -36,11 +36,15 @@ public sealed class MenuVm(MenuEntry e) : INotifyPropertyChanged
 /// <summary>What programs added to the right-click menu, each with a switch. Windows' own entries aren't listed.</summary>
 public partial class ContextMenuPage : UserControl, IPage, IRefreshable
 {
+    bool _stale;
+    bool _busy;
     bool _loaded;
 
     public ContextMenuPage()
     {
         InitializeComponent();
+        // Undo in History (or a change on another page) must not leave this page showing the old state.
+        Journal.Shared.Changed += () => Dispatcher.BeginInvoke(() => { if (!IsVisible) _stale = true; });
         Header.Text = Loc.T("Right-click menu", "Sağ tık menüsü");
         Summary.Text = Loc.T("Entries programs added to the right-click menu. Hide the ones you never use; each switches back exactly as it was. Windows' own entries aren't listed.",
                              "Programların sağ tık menüsüne eklediği girişler. Hiç kullanmadıklarını gizle; her biri tam eski hâline döner. Windows'un kendi girişleri listelenmez.");
@@ -49,7 +53,7 @@ public partial class ContextMenuPage : UserControl, IPage, IRefreshable
         System.Windows.Automation.AutomationProperties.SetName(List, Header.Text);
     }
 
-    public void OnShown() { if (!_loaded) { _loaded = true; _ = Load(); } }
+    public void OnShown() { if (!_loaded || _stale) { _loaded = true; _stale = false; _ = Load(); } }
     public void SetLayout(WidthClass w) { }
     public void Reload() => _ = Load();
 
@@ -69,6 +73,15 @@ public partial class ContextMenuPage : UserControl, IPage, IRefreshable
     void OnRescan(object sender, RoutedEventArgs e) => _ = Load();
 
     async void OnToggle(object sender, RoutedEventArgs e)
+    {
+        // One action at a time: a second click while this one waits (restore point, uninstaller) would repeat it.
+        if (_busy) return;
+        _busy = true;
+        try { await OnToggleCore(sender, e); }
+        finally { _busy = false; }
+    }
+
+    async Task OnToggleCore(object sender, RoutedEventArgs e)
     {
         if (sender is not Kestrel.Controls.Switch { Tag: MenuVm v }) return;
         try

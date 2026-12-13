@@ -60,8 +60,10 @@ public sealed class EntryVm(AutostartEntry e) : INotifyPropertyChanged
     public override string ToString() => $"{Name}, {(IsOn ? Loc.T("on", "açık") : Loc.T("off", "kapalı"))}";
 }
 
-public partial class StartupPage : UserControl, IPage
+public partial class StartupPage : UserControl, IPage, IRefreshable
 {
+    bool _stale;
+    bool _busy;
     List<EntryVm> _all = [];
     bool _loaded, _scanning, _loadedOnce;
 
@@ -74,6 +76,8 @@ public partial class StartupPage : UserControl, IPage
     public StartupPage()
     {
         InitializeComponent();
+        // Undo in History (or a change on another page) must not leave this page showing the old state.
+        Journal.Shared.Changed += () => Dispatcher.BeginInvoke(() => { if (!IsVisible) _stale = true; });
         Current = this;
         Header.Text = Loc.T("Startup", "Başlangıç");
         RefreshLabel.Text = Loc.T("Rescan", "Yeniden tara");
@@ -114,9 +118,11 @@ public partial class StartupPage : UserControl, IPage
         ShowDetail(null);
     }
 
+    public void Reload() => _ = Scan();
+
     public void OnShown()
     {
-        if (!_loaded) { _loaded = true; _ = Scan(); }
+        if (!_loaded || _stale) { _loaded = true; _stale = false; _ = Scan(); }
     }
 
     public void SetLayout(WidthClass w)
@@ -155,7 +161,7 @@ public partial class StartupPage : UserControl, IPage
         ApplyFilter();
         if (keep is not null) List.SelectedItem = _all.FirstOrDefault(v => v.Entry.Id == keep);
         if (List.SelectedItem is null && List.Items.Count > 0) List.SelectedIndex = 0;
-        if (skipped.Count > 0)
+        if (skipped.Count > 0 && !Elevation.IsAdmin)
             Banner.Show(BannerKind.Info, Loc.T($"Some places need admin rights to read: {string.Join(", ", skipped)}.",
                 $"Bazı yerleri okumak için yönetici izni gerekiyor: {string.Join(", ", skipped)}."),
                 Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
@@ -304,9 +310,7 @@ public partial class StartupPage : UserControl, IPage
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException
                                    || ex is System.Runtime.InteropServices.COMException c && (uint)c.HResult == 0x80070005)
         {
-            Banner.Show(BannerKind.Caution,
-                Loc.T($"Changing {v.Name} needs admin rights.", $"{v.Name} kaydını değiştirmek için yönetici izni gerekiyor."),
-                Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
+            Safety.Refused(Banner, Loc.T($"Changing {v.Name} needs admin rights.", $"{v.Name} kaydını değiştirmek için yönetici izni gerekiyor."), ex, "Startup " + v.Entry.Id);
         }
         catch (Exception ex)
         {
@@ -331,6 +335,15 @@ public partial class StartupPage : UserControl, IPage
 
     // About 50 antivirus engines' verdicts, as Autoruns offers, without an account or API key: only the hash leaves the PC.
     async void OnVirusTotal(object sender, RoutedEventArgs e)
+    {
+        // One action at a time: a second click while this one waits (restore point, uninstaller) would repeat it.
+        if (_busy) return;
+        _busy = true;
+        try { await OnVirusTotalCore(sender, e); }
+        finally { _busy = false; }
+    }
+
+    async Task OnVirusTotalCore(object sender, RoutedEventArgs e)
     {
         if (List.SelectedItem is not EntryVm { Entry.ImagePath: { } p } || !File.Exists(p))
         {

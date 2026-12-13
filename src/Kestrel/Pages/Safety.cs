@@ -15,4 +15,16 @@ static class Safety
         await RestorePoint.EnsureAsync(what);
         banner.Hide();
     }
+
+    /// <summary>Windows said no. Not admin: offer the restart. Already admin: restarting won't help, so say what refused.</summary>
+    public static void Refused(Banner banner, string needsAdmin, Exception? ex = null, string where = "")
+    {
+        if (ex is not null) ErrorLog.Write(ex, where);
+        if (!Elevation.IsAdmin)
+            banner.Show(BannerKind.Caution, needsAdmin, Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
+        else
+            banner.Show(BannerKind.Critical, Loc.T("Windows refused this even for an admin — usually security software or a protected setting.",
+                                                   "Windows yönetici olsan bile bunu reddetti; genellikle bir güvenlik yazılımı ya da korunan bir ayar yüzünden.")
+                                             + (ex is null ? "" : " (" + ex.Message + ")"));
+    }
 }
