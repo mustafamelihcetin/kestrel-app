@@ -14,6 +14,7 @@ public sealed class HealthInput
     public int Suspicious { get; init; }
     public int UnexpectedShutdowns30d { get; init; }
     public long Reclaimable { get; init; }
+    public Memory.MemoryPressure MemoryPressure { get; init; }
 }
 
 /// <summary>A 0–100 score from facts Kestrel can measure. Each deduction is shown with its reason,
@@ -67,6 +68,14 @@ public static class Health
         if (i.Reclaimable > 1L << 30)
             f.Add(new("reclaim", Loc.T($"{Format.Bytes(i.Reclaimable)} can be cleaned up", $"{Format.Bytes(i.Reclaimable)} temizlenebilir"),
                 Loc.T("Temporary files and caches.", "Geçici dosyalar ve önbellekler."), Severity.Note, i.Reclaimable > 10L << 30 ? 6 : 3, "cleanup"));
+
+        if (i.MemoryPressure != Memory.MemoryPressure.Relaxed)
+        {
+            bool tight = i.MemoryPressure == Memory.MemoryPressure.Tight;
+            f.Add(new("memory", tight ? Loc.T("Memory is tight", "Bellek sıkışık") : Loc.T("Memory is busy", "Bellek yoğun"),
+                Loc.T("See which programs use the most and close one you don't need.", "En çok kullanan programları gör, gerekmeyeni kapat."),
+                tight ? Severity.Warn : Severity.Note, tight ? 10 : 3, "memory"));
+        }
 
         int score = Math.Clamp(100 - f.Sum(x => x.Penalty), 0, 100);
         return (score, f.OrderByDescending(x => x.Penalty).ToList());

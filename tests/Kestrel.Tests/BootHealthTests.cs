@@ -53,6 +53,19 @@ public class BootParserTests
     }
 
     [Fact]
+    public void Sign_in_wait_is_not_boot_time()
+    {
+        var waited = new BootRecord { Time = DateTime.Now, TotalMs = 1_600_000, Approximate = true }; // 26.7 min at the lock screen
+        var fine = new BootRecord { Time = DateTime.Now.AddDays(-1), TotalMs = 45_000, Approximate = true };
+        var detailed = new BootRecord { Time = DateTime.Now.AddDays(-2), TotalMs = 400_000 };
+        var r = new BootReport { Boots = [waited, fine, detailed] };
+        Assert.True(waited.WaitedAtSignIn);
+        Assert.False(detailed.WaitedAtSignIn); // Windows' own measurement is trusted even when slow
+        Assert.Same(fine, r.LastMeasured);
+        Assert.Equal(2, r.Measured.Count());
+    }
+
+    [Fact]
     public void Reads_this_pc_without_throwing() => _ = BootHistory.Read(5);
 }
 
@@ -121,5 +134,26 @@ public class UpdateTests
     {
         Assert.True(Updates.IsNewer(new Version(1, 1, 0), new Version(1, 0, 0, 0)));
         Assert.False(Updates.IsNewer(new Version(1, 0, 0), new Version(1, 0, 0, 0)));
+    }
+}
+
+public class MemoryTests
+{
+    const ulong G = 1UL << 30;
+
+    [Theory]
+    [InlineData(16, 8, 10, 30, Kestrel.Core.Memory.MemoryPressure.Relaxed)]
+    [InlineData(16, 2.5, 10, 30, Kestrel.Core.Memory.MemoryPressure.Busy)]
+    [InlineData(16, 1, 10, 30, Kestrel.Core.Memory.MemoryPressure.Tight)]
+    [InlineData(16, 8, 28, 30, Kestrel.Core.Memory.MemoryPressure.Tight)] // page file nearly full
+    public void Judges_pressure_from_available_not_free(double total, double avail, double commit, double limit, Kestrel.Core.Memory.MemoryPressure expected) =>
+        Assert.Equal(expected, Kestrel.Core.Memory.MemoryInfo.Judge((ulong)(total * G), (ulong)(avail * G), (ulong)(commit * G), (ulong)(limit * G)));
+
+    [Fact]
+    public void Reads_this_pc()
+    {
+        var m = Kestrel.Core.Memory.MemoryInfo.Read();
+        Assert.True(m.Total > 0 && m.Available <= m.Total);
+        Assert.DoesNotContain(Kestrel.Core.Memory.MemoryInfo.TopPrograms(), p => p.Name.Equals("explorer", StringComparison.OrdinalIgnoreCase));
     }
 }

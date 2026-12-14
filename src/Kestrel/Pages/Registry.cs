@@ -12,6 +12,7 @@ public static class Registry
         new("startup", "\uE7B5", Loc.T("Startup", "Başlangıç"), () => new StartupPage()),
         new("health", "\uE9D9", Loc.T("Health", "Sağlık"), () => new HealthPage()),
         new("boot", "\uE7E8", Loc.T("Boot", "Açılış"), () => new BootPage()),
+        new("memory", "\uE964", Loc.T("Memory", "Bellek"), () => new MemoryPage()),
         new("cleanup", "\uE74D", Loc.T("Cleanup", "Temizlik"), () => new CleanupPage()),
         new("disk", "\uEDA2", Loc.T("Disk map", "Disk haritası"), () => new DiskPage()),
         new("apps", "\uE71D", Loc.T("Apps", "Uygulamalar"), () => new AppsPage()),

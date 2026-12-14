@@ -86,6 +86,20 @@ public partial class OverviewPage : UserControl, IPage
         Busy(true, Loc.T("Checking your PC…", "Bilgisayarın kontrol ediliyor…"),
                    Loc.T("Looking at what starts with Windows, recent boots and free space. A few seconds.",
                          "Windows ile başlayanlara, son açılışlara ve boş alana bakılıyor. Birkaç saniye."));
+        // Skeleton: the four figure cards appear at once with their labels and fill in when the check is done.
+        if (Stats.ItemsSource is null)
+        {
+            string wait = Loc.T("Checking…", "Kontrol ediliyor…");
+            Stats.ItemsSource = new[]
+            {
+                new StatVm("\uE7E8", Loc.T("Last boot", "Son açılış"), "—", wait),
+                new StatVm("\uE7B5", Loc.T("Startup apps", "Başlangıç uygulamaları"), "—", wait),
+                new StatVm("\uEDA2", Loc.T("Free space", "Boş alan"), "—", wait),
+                new StatVm("\uE964", Loc.T("Memory", "Bellek"), "—", wait),
+            };
+            Stats.Visibility = Visibility.Visible;
+            _ = Dispatcher.BeginInvoke(() => SetLayout(_columns == 4 ? WidthClass.Wide : _columns == 2 ? WidthClass.Medium : WidthClass.Narrow), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         try
         {
             var startupTask = SystemState.Startup(refresh);
@@ -97,6 +111,7 @@ public partial class OverviewPage : UserControl, IPage
             QuickButton.Content = Loc.T($"Quick clean ({Format.Bytes(reclaim)})", $"Hızlı temizlik ({Format.Bytes(reclaim)})");
             QuickButton.IsEnabled = reclaim > 0;
 
+            var mem = Core.Memory.MemoryInfo.Read();
             int appsOn = SystemState.AppsOn(startup);
             var crashlens = startup.FirstOrDefault(x => x.Name.Contains("Crashlens", StringComparison.OrdinalIgnoreCase) && x.ImagePath is { } ip && File.Exists(ip))?.ImagePath;
             int leftovers = startup.Count(e => e.Trust == TrustClass.Missing && e.State == EntryState.Enabled && e.Source is SourceKind.RunKey or SourceKind.StartupFolder or SourceKind.ScheduledTask);
@@ -104,10 +119,11 @@ public partial class OverviewPage : UserControl, IPage
                 || e.Source == SourceKind.Winlogon && e.Data.GetValueOrDefault("default") == "False");
             var (score, factors) = Health.Score(new HealthInput
             {
-                LastBootMs = boot.Last?.TotalMs,
+                LastBootMs = boot.LastMeasured?.TotalMs,
                 SystemDriveFree = free, SystemDriveSize = size,
                 StartupAppsOn = appsOn, Leftovers = leftovers, Suspicious = suspicious,
                 UnexpectedShutdowns30d = boot.UnexpectedShutdowns30d, Reclaimable = reclaim,
+                MemoryPressure = mem.Pressure,
             });
 
             Busy(false);
@@ -122,11 +138,12 @@ public partial class OverviewPage : UserControl, IPage
             {
                 "cleanup" => Loc.T("Clean up", "Temizle"),
                 "boot" => Loc.T("See what slows boot", "Açılışı yavaşlatanları gör"),
+                "memory" => Loc.T("See memory", "Belleği gör"),
                 _ => Loc.T("Review startup", "Başlangıcı gözden geçir"),
             };
             TidyButton.Tag = primary;
 
-            var last = boot.Last;
+            var last = boot.LastMeasured;
             Stats.ItemsSource = new[]
             {
                 new StatVm("\uE7E8", Loc.T("Last boot", "Son açılış"), last is null ? "—" : Format.Seconds(last.TotalMs),
@@ -135,7 +152,8 @@ public partial class OverviewPage : UserControl, IPage
                     Loc.T($"{startup.Count(e => e.State != EntryState.Enabled)} turned off or delayed", $"{startup.Count(e => e.State != EntryState.Enabled)} kapalı ya da ertelenmiş")),
                 new StatVm("\uEDA2", Loc.T("Free space", "Boş alan"), size > 0 ? Format.Bytes(free) : "—",
                     size > 0 ? Loc.T($"of {Format.Bytes(size)} on the system drive", $"sistem sürücüsündeki {Format.Bytes(size)} alanın") : ""),
-                new StatVm("\uE7BA", Loc.T("Unexpected shutdowns", "Beklenmedik kapanma"), boot.UnexpectedShutdowns30d.ToString(), Loc.T("in the last 30 days", "son 30 günde")),
+                new StatVm("\uE964", Loc.T("Memory", "Bellek"), mem.Total > 0 ? Loc.T($"{mem.UsedFraction * 100:0}%", $"%{mem.UsedFraction * 100:0}") : "—",
+                    Loc.T($"{Format.Bytes((long)mem.Available)} available", $"{Format.Bytes((long)mem.Available)} kullanılabilir")),
             };
             _ = Dispatcher.BeginInvoke(() => SetLayout(_columns == 4 ? WidthClass.Wide : _columns == 2 ? WidthClass.Medium : WidthClass.Narrow), System.Windows.Threading.DispatcherPriority.Loaded);
 
