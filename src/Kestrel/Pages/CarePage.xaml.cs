@@ -29,6 +29,10 @@ public partial class CarePage : UserControl, IPage
         WatchTitle.Text = Loc.T("Tell me when something new starts with Windows", "Windows ile yeni bir şey başladığında bana söyle");
         WatchText.Text = Loc.T("Two minutes after you sign in, Kestrel checks once and notifies you if a program added itself to startup.",
                                "Oturum açtıktan iki dakika sonra Kestrel bir kez bakar; bir program kendini başlangıca eklediyse bildirir.");
+        CardTitle.Text = Loc.T("Desktop card", "Masaüstü kartı");
+        CardText.Text = Loc.T("A small card on the desktop with memory, last boot and free space. Starts when you sign in; drag it anywhere, click it to open Kestrel.",
+                              "Masaüstünde bellek, son açılış ve boş alanı gösteren küçük bir kart. Oturum açınca başlar; istediğin yere sürükle, tıklayınca Kestrel açılır.");
+        System.Windows.Automation.AutomationProperties.SetName(CardToggle, CardTitle.Text);
         AdminTitle.Text = Loc.T("Open as admin without asking", "Yönetici olarak açarken sorma");
         System.Windows.Automation.AutomationProperties.SetName(AdminToggle, AdminTitle.Text);
         RepairHeader.Text = Loc.T("Repair", "Onarım");
@@ -100,6 +104,23 @@ public partial class CarePage : UserControl, IPage
         WeeklyToggle.IsChecked = Automation.IsOn(Automation.WeeklyTask);
         WatchToggle.IsChecked = Automation.IsOn(Automation.WatchTask);
         SnapshotToggle.IsChecked = RestorePoint.Enabled;
+        CardToggle.IsChecked = DesktopCardSetting.IsOn;
+    }
+
+    void OnCard(object sender, RoutedEventArgs e)
+    {
+        bool on = CardToggle.IsChecked != true;
+        try
+        {
+            DesktopCardSetting.Set(on, Environment.ProcessPath!);
+            if (on) Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--card") { UseShellExecute = false });
+            else if (System.Threading.EventWaitHandle.TryOpenExisting(DesktopCardSetting.CloseEventName, out var ev)) { ev.Set(); ev.Dispose(); }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.Win32Exception or IOException)
+        {
+            Banner.Show(BannerKind.Caution, ex.Message);
+        }
+        CardToggle.IsChecked = DesktopCardSetting.IsOn;
     }
 
     public void SetLayout(WidthClass w)

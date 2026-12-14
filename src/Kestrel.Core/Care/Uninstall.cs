@@ -1,3 +1,4 @@
+using System.Threading;
 using Kestrel.Core.History;
 using Kestrel.Core.Startup;
 
@@ -17,5 +18,7 @@ public static class Uninstall
         }
         foreach (var t in new[] { Automation.WeeklyTask, Automation.WatchTask, AdminTask.Name })
             TaskSource.Delete("\\" + t);
+        try { DesktopCardSetting.Set(false, ""); } catch (Exception ex) { ErrorLog.Write(ex, "Uninstall card"); }
+        try { if (EventWaitHandle.TryOpenExisting(DesktopCardSetting.CloseEventName, out var ev)) { ev.Set(); ev.Dispose(); } } catch (UnauthorizedAccessException) { }
     }
 }

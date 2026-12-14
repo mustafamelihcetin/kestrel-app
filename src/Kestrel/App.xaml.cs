@@ -73,6 +73,9 @@ public partial class App : Application
         ApplyPalette();
         SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.Invoke(() => { ApplyPalette(); MainWindow?.Dispatcher.Invoke(() => (MainWindow as MainWindow)?.ApplyTextScale()); });
 
+        // The desktop card is its own small process with its own lock; it never asks for admin.
+        if (e.Args.Contains("--card")) { DesktopCard.Run(this); return; }
+
         // Headless runs from Kestrel's scheduled tasks don't take the single-instance lock.
         if (e.Args.Contains("--maintain")) { WatchCheck.Maintain(); Shutdown(); return; }
         if (e.Args.Contains("--uninstall")) { Core.Care.Uninstall.Run(); Shutdown(); return; }
@@ -139,11 +142,24 @@ public partial class App : Application
                 Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.BringToFront());
         }) { IsBackground = true }.Start();
 
-        Core.Care.SelfHeal.Run();
         if (double.TryParse(Arg(e, "--textscale"), out var ts)) TextScale.Override = ts;
-        var main = new MainWindow(Arg(e, "--page"));
-        if (Arg(e, "--shot") is { } shot) Screenshot(main, shot);
-        main.Show();
+        var shot = Arg(e, "--shot");
+        // The logo card is drawn first; the main window is built right after it is on screen.
+        var splash = shot is null ? new SplashWindow() : null;
+        splash?.Show();
+        Dispatcher.BeginInvoke(() =>
+        {
+            Core.Care.SelfHeal.Run();
+            var main = new MainWindow(Arg(e, "--page"));
+            MainWindow = main;
+            if (shot is not null) Screenshot(main, shot);
+            if (splash is not null) main.ContentRendered += (_, _) => splash.Finish();
+            main.Show();
+            // An update closes the card with the rest of Kestrel: bring it back (its own lock stops a second copy).
+            if (shot is null && Core.Care.DesktopCardSetting.IsOn)
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--card") { UseShellExecute = false }); }
+                catch (System.ComponentModel.Win32Exception) { }
+        }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     static bool Acquire(Mutex m, TimeSpan wait)
