@@ -38,10 +38,15 @@ public partial class BootPage : UserControl, IPage
         try
         {
             var r = await SystemState.BootReport(refresh);
-            var boots = r.Boots.Take(20).Reverse().ToList();
+            // Boots where the PC sat at the sign-in screen measure waiting, not booting: leave them out.
+            int waited = r.Boots.Take(20).Count(b => b.WaitedAtSignIn);
+            var boots = r.Measured.Take(20).Reverse().ToList();
             if (boots.Count == 0)
             {
-                Summary.Text = Loc.T("Windows hasn't recorded a boot yet.", "Windows henüz bir açılış kaydetmemiş.");
+                Summary.Text = waited > 0
+                    ? Loc.T("The recent boots waited at the sign-in screen, so their boot time can't be told apart. Sign in right after the next start to measure it.",
+                            "Son açılışlarda oturum ekranında beklenmiş, bu yüzden açılış süresi ayırt edilemiyor. Bir sonraki açılışta hemen oturum açarsan ölçülür.")
+                    : Loc.T("Windows hasn't recorded a boot yet.", "Windows henüz bir açılış kaydetmemiş.");
                 Chart.SetData([], Summary.Text);
                 return;
             }
@@ -55,11 +60,12 @@ public partial class BootPage : UserControl, IPage
                     > 3000 => Loc.T("Getting slower.", "Yavaşlıyor."),
                     _ => Loc.T("Steady.", "Değişmiyor."),
                 } : "";
-            Summary.Text = Loc.T($"Last boot took {Format.Seconds(last.TotalMs)}. {trend}", $"Son açılış {Format.Seconds(last.TotalMs)} sürdü. {trend}");
+            Summary.Text = Loc.T($"Last boot took {Format.Seconds(last.TotalMs)}. {trend}", $"Son açılış {Format.Seconds(last.TotalMs)} sürdü. {trend}")
+                + (waited > 0 ? Loc.T($" {waited} boot(s) where the PC waited at the sign-in screen are left out.", $" Oturum ekranında beklenen {waited} açılış hesaba katılmadı.") : "");
             ChartNote.Text = r.Detailed
                 ? Loc.T("Power-on until the desktop is ready, as measured by Windows. Dashed line: typical boot.", "Güç düğmesinden masaüstü hazır olana kadar, Windows'un ölçümüyle. Kesikli çizgi: tipik açılış.")
-                : Loc.T("From Windows starting until you signed in — time spent at the sign-in screen counts too, so a few bars may be long (↑). Dashed line: typical boot.",
-                        "Windows'un başlamasından oturum açana kadar — oturum ekranında beklenen süre de sayılır, bu yüzden bazı çubuklar uzun olabilir (↑). Kesikli çizgi: tipik açılış.");
+                : Loc.T("From Windows starting until you signed in. A short wait at the sign-in screen still counts; long waits are left out. Dashed line: typical boot.",
+                        "Windows'un başlamasından oturum açana kadar. Oturum ekranında kısa bir bekleme yine sayılır; uzun beklemeler hesaba katılmaz. Kesikli çizgi: tipik açılış.");
             Chart.SetData(boots.Select(b => (b.Time.ToString("d MMM", Loc.Culture), b.TotalMs, b == last)).ToList(),
                 Loc.T($"Boot times for the last {boots.Count} starts. Typical {Format.Seconds(avg)}, last {Format.Seconds(last.TotalMs)}.",
                       $"Son {boots.Count} açılışın süreleri. Tipik {Format.Seconds(avg)}, son {Format.Seconds(last.TotalMs)}."),

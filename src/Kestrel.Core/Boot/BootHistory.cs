@@ -17,6 +17,9 @@ public sealed class BootRecord
     public bool Degraded { get; init; }
     /// <summary>True when measured from the System log (kernel start to sign-in), not Diagnostics-Performance.</summary>
     public bool Approximate { get; init; }
+    /// <summary>Measured only up to sign-in, and long enough that someone left the PC at the sign-in screen:
+    /// the figure is waiting time, not boot time, so it isn't shown or scored as one.</summary>
+    public bool WaitedAtSignIn => Approximate && TotalMs > BootHistory.SignInWaitMs;
     public List<Culprit> Culprits { get; } = [];
 }
 
@@ -27,6 +30,9 @@ public sealed class BootReport
     public bool Detailed { get; init; }
     public int UnexpectedShutdowns30d { get; init; }
     public BootRecord? Last => Boots.FirstOrDefault();
+    /// <summary>The newest boot whose time really is boot time (not time spent at the sign-in screen).</summary>
+    public BootRecord? LastMeasured => Boots.FirstOrDefault(b => !b.WaitedAtSignIn);
+    public IEnumerable<BootRecord> Measured => Boots.Where(b => !b.WaitedAtSignIn);
 
     /// <summary>Programs Windows blamed, summed over all boots, worst first.</summary>
     public List<(string Name, string Friendly, CulpritKind Kind, int Count, double AvgMs)> Ranking() =>
@@ -51,6 +57,9 @@ public static class BootStats
 /// <summary>Reads boot performance from Windows' own event logs.</summary>
 public static class BootHistory
 {
+    /// <summary>Kernel start to sign-in rarely passes three minutes unless someone wasn't at the keyboard.</summary>
+    public const double SignInWaitMs = 180_000;
+
     const string PerfLog = "Microsoft-Windows-Diagnostics-Performance/Operational";
 
     public static BootReport Read(int max = 30)
