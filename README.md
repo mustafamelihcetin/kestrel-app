@@ -7,13 +7,15 @@ location (Run keys, startup folders, scheduled tasks, services, drivers, Winlogo
 tells you what each entry is, measures how long your PC takes to boot, and cleans up safely.
 
 * **Startup** — one inventory of everything that runs at boot or logon; disable, delay or re-enable.
-* **Boot** — boot-time history from Windows' own diagnostics.
+* **Boot** — boot-time history from Windows' own diagnostics; time left at the sign-in screen isn't counted as boot time.
+* **Memory** — what's really available, which programs use the most, and a standby-cache purge offered only when memory is actually tight.
 * **Cleanup** — temp files, caches, crash dumps, developer caches; preview before anything goes.
 * **Disk map** — what is eating your space.
 * **Apps & leftovers** — uninstall and find what programs left behind.
 * **Registry** — only provable leftovers, always with a `.reg` backup.
 * **Tweaks** — labelled, reversible privacy, Explorer, speed, gaming and update settings.
 * **Care** — weekly clean-up, a watch that tells you when something new starts with Windows, and Windows' own repair tools (SFC, DISM, network and Windows Update reset).
+* **Desktop card** — an optional small card with memory, last boot and free space (Care › Desktop card).
 * **History** — every change is journaled and can be undone.
 
 No ads, no telemetry, nothing running in the background. The only network request is asking
