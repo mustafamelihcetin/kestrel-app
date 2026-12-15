@@ -27,6 +27,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- ReadyToRun compiled the platform-neutral System.Management in place of the Windows one, so WMI (GPU, disk names)
+         failed to load in the installed app. Left as IL it ships the right file. -->
+    <PublishReadyToRunExclude Include="System.Management.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Kestrel.Core\Kestrel.Core.csproj" />
   </ItemGroup>
 

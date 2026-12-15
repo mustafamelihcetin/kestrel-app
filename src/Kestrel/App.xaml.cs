@@ -13,6 +13,7 @@ public partial class App : Application
     Mutex? _instance;
     EventWaitHandle? _activate;
 
+    readonly HashSet<string> _shownErrors = [];
     bool _showingError;
 
     /// <summary>QA/Store hook: --shot file.png draws the window at 1920×1080 into a PNG and exits, whatever the monitors are.</summary>
@@ -55,6 +56,9 @@ public partial class App : Application
             _ = CrashReport.Send(a.Exception, Core.Updates.Current.ToString(3));
             a.Handled = true;
             if (_showingError) return; // one notice at a time; a repeating fault must not flood the screen
+            // The same fault again (a timer that keeps failing) is logged and reported, but shown only once.
+            var key = a.Exception.GetType().FullName + a.Exception.TargetSite?.Name;
+            if (!_shownErrors.Add(key)) return;
             _showingError = true;
             try
             {

@@ -119,7 +119,10 @@ public sealed class DesktopCard : Window
         _gpuBusy = true;
         try
         {
-            var g = await Task.Run(Core.Checks.Gpu.Read);
+            Core.Checks.Gpu.Reading? g;
+            // A figure on the desktop is never worth an error box: anything that goes wrong reads as "no data".
+            try { g = await Task.Run(Core.Checks.Gpu.Read); }
+            catch (Exception ex) { ErrorLog.Write(ex, "Card GPU"); g = null; }
             if (g is null) { _gpuRow.Value.Text = "—"; _gpuRow.Note.Text = Loc.T("no data", "veri yok"); return; }
             _gpuRow.Value.Text = Loc.IsTurkish ? $"%{g.Busy * 100:0}" : $"{g.Busy * 100:0}%";
             _gpuRow.Bar!.Value = g.Busy;
