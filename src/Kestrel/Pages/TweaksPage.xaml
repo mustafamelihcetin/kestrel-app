@@ -1,39 +1,10 @@
-﻿<UserControl x:Class="Kestrel.Pages.TweaksPage"
+<UserControl x:Class="Kestrel.Pages.TweaksPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls">
-    <Grid Margin="{DynamicResource PagePad}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <DockPanel>
-            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                <Button x:Name="ExplorerButton" Click="OnRestartExplorer" Margin="0,0,8,0" Visibility="Collapsed" />
-                <Button x:Name="StrictButton" Click="OnStrict" Margin="0,0,8,0" />
-                <Button x:Name="RecommendedButton" Style="{StaticResource PrimaryButton}" Click="OnRecommended" />
-            </WrapPanel>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
-                <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
-            </StackPanel>
-        </DockPanel>
-        <StackPanel Grid.Row="1">
-            <c:StatStrip x:Name="Stats" Visibility="Collapsed" />
-            <c:Banner x:Name="Banner" Margin="0,16,0,0" />
-        </StackPanel>
-        <ScrollViewer Grid.Row="2" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl x:Name="Groups" Focusable="False">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Margin="0,0,0,20">
-                            <TextBlock Text="{Binding Name}" Style="{StaticResource Subtitle}" Margin="0,0,0,8" />
-                            <Border Style="{StaticResource Card}" Padding="0">
-                                <ItemsControl ItemsSource="{Binding Items}" Focusable="False" AutomationProperties.Name="{Binding Name}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="18,12">
+    <UserControl.Resources>
+        <DataTemplate x:Key="TweakRow">
+            <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="18,12">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
@@ -54,9 +25,44 @@
                                                               ToggleRequested="OnToggle" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" VerticalAlignment="Center" Width="46" />
                                                 </Grid>
                                             </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+        </DataTemplate>
+    </UserControl.Resources>
+    <!-- Readable width: on a wide screen the switch stays next to the words it belongs to -->
+    <Grid Margin="{DynamicResource PagePad}" MaxWidth="1080" HorizontalAlignment="Left">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                <Button x:Name="ExplorerButton" Click="OnRestartExplorer" Margin="0,0,8,0" Visibility="Collapsed" />
+                <Button x:Name="StrictButton" Click="OnStrict" Margin="0,0,8,0" />
+                <Button x:Name="RecommendedButton" Style="{StaticResource PrimaryButton}" Click="OnRecommended" />
+            </WrapPanel>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
+                <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
+            </StackPanel>
+        </DockPanel>
+        <StackPanel Grid.Row="1">
+            <c:StatStrip x:Name="Stats" Visibility="Collapsed" />
+            <c:Banner x:Name="Banner" Margin="0,16,0,0" />
+        </StackPanel>
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="Groups" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,20">
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource Subtitle}" Margin="0,0,0,8" />
+                            <Border Style="{StaticResource Card}" Padding="0">
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Main}" ItemTemplate="{StaticResource TweakRow}" Focusable="False" AutomationProperties.Name="{Binding Name}" />
+                                    <!-- Optional and advanced settings: all still here, one click away -->
+                                    <ItemsControl ItemsSource="{Binding More}" ItemTemplate="{StaticResource TweakRow}" Focusable="False" Visibility="{Binding MoreVisibility}" />
+                                    <Button Style="{StaticResource LinkButton}" Content="{Binding MoreText}" Click="OnMore" Tag="{Binding}" Visibility="{Binding MoreButtonVisibility}"
+                                            HorizontalAlignment="Left" Margin="18,10,0,12" />
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </DataTemplate>

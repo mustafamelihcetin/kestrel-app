@@ -10,7 +10,8 @@ public enum Tone { Accent, Success, Info, Caution, Critical, Neutral }
 
 /// <summary>One figure at the top of a page: a tinted icon tile, the number, what it counts,
 /// and optionally how full it is (0–1) as a thin bar.</summary>
-public sealed record Stat(string Glyph, string Value, string Label, Tone Tone = Tone.Accent, double? Fraction = null);
+/// <param name="Open">When set, the tile is clickable (e.g. jumps to its section).</param>
+public sealed record Stat(string Glyph, string Value, string Label, Tone Tone = Tone.Accent, double? Fraction = null, Action? Open = null);
 
 /// <summary>A page's key figures as small tiles: a tinted icon, the number, what it counts. A warning figure gets its colour.</summary>
 public sealed class StatStrip : WrapPanel
@@ -63,6 +64,13 @@ public sealed class StatStrip : WrapPanel
             card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
             card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
             System.Windows.Automation.AutomationProperties.SetName(card, $"{s.Value} {s.Label}");
+            if (s.Open is { } open)
+            {
+                card.Cursor = System.Windows.Input.Cursors.Hand;
+                card.MouseLeftButtonUp += (_, _) => open();
+                card.MouseEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorSecondaryBrush");
+                card.MouseLeave += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+            }
             Children.Add(card);
         }
         Fit();

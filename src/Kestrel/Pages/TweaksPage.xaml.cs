@@ -41,7 +41,6 @@ public sealed class TweakVm(Tweak t) : INotifyPropertyChanged
     public string Notes => string.Join(" · ", new[]
     {
         T.NeedsAdmin && !Elevation.IsAdmin ? Loc.T("Needs admin", "Yönetici gerekir") : "",
-        T.RestartExplorer ? Loc.T("Applies after Explorer restarts", "Explorer yeniden başlayınca geçerli olur") : "",
         T.Restart ? Loc.T("Applies after a restart", "Yeniden başlatınca geçerli olur") : T.SignOut ? Loc.T("Applies after you sign out or restart", "Oturumu kapatıp açınca ya da yeniden başlatınca geçerli olur") : "",
     }.Where(s => s.Length > 0));
     public Visibility NotesVisibility => Notes.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -52,7 +51,23 @@ public sealed class TweakVm(Tweak t) : INotifyPropertyChanged
     public override string ToString() => $"{Name}, {(IsOn ? Loc.T("on", "açık") : Loc.T("off", "kapalı"))}";
 }
 
-public sealed record TweakGroup(string Name, List<TweakVm> Items);
+/// <summary>A section: recommended settings in view, optional and advanced ones behind "More". Nothing is left out.
+/// A non-recommended setting that is already on stays in view, so what is changed on this PC is never hidden.</summary>
+public sealed class TweakGroup(TweakCategory category, string name, List<TweakVm> items) : INotifyPropertyChanged
+{
+    bool _expanded;
+    public TweakCategory Category => category;
+    public string Name => name;
+    public List<TweakVm> Items => items;
+    public List<TweakVm> Main { get; } = items.Where(i => i.T.Risk == Risk.Recommended || i.T.IsApplied()).ToList();
+    public List<TweakVm> More => items.Except(Main).ToList();
+    public bool Expanded { get => _expanded; set { _expanded = value; PropertyChanged?.Invoke(this, new(null)); } }
+    public Visibility MoreVisibility => _expanded ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility MoreButtonVisibility => More.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public string MoreText => _expanded ? Loc.T("Show less", "Daha az göster")
+                                        : Loc.T($"{More.Count} more (optional and advanced)", $"{More.Count} ayar daha (isteğe bağlı ve ileri düzey)");
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
 
 public partial class TweaksPage : UserControl, IPage
 {
@@ -71,7 +86,7 @@ public partial class TweaksPage : UserControl, IPage
         ExplorerButton.Content = Kestrel.Controls.Shell.ButtonLabel; ExplorerButton.ToolTip = Kestrel.Controls.Shell.ButtonTip;
         System.Windows.Automation.AutomationProperties.SetName(Groups, Header.Text);
         _items = Catalog.All().Select(t => new TweakVm(t)).ToList();
-        Groups.ItemsSource = _items.GroupBy(i => i.T.Category).Select(g => new TweakGroup(g.Key switch
+        Groups.ItemsSource = _items.GroupBy(i => i.T.Category).Select(g => new TweakGroup(g.Key, g.Key switch
         {
             TweakCategory.Privacy => Loc.T("Privacy and ads", "Gizlilik ve reklamlar"),
             TweakCategory.AI => Loc.T("Windows AI", "Windows yapay zekâsı"),
@@ -92,10 +107,10 @@ public partial class TweaksPage : UserControl, IPage
         bool Fast(TweakVm i) => i.T.Category is TweakCategory.Performance or TweakCategory.Gaming or TweakCategory.Explorer or TweakCategory.Updates;
         int on = On(_ => true), total = _items.Count;
         Stats.Set([
-            new("\uE713", $"{on}/{total}", Loc.T("settings on", "ayar açık"), Tone.Accent, total == 0 ? 0 : (double)on / total),
-            new("\uEA18", $"{On(Priv)}/{All(Priv)}", Loc.T("privacy", "gizlilik"), Tone.Success, (double)On(Priv) / Math.Max(1, All(Priv))),
-            new("\uE99A", $"{On(Ai)}/{All(Ai)}", Loc.T("AI and Edge", "yapay zekâ ve Edge"), Tone.Info, (double)On(Ai) / Math.Max(1, All(Ai))),
-            new("\uE945", $"{On(Fast)}/{All(Fast)}", Loc.T("speed and Explorer", "hız ve Gezgin"), Tone.Caution, (double)On(Fast) / Math.Max(1, All(Fast))),
+            new("\uE713", $"{on}/{total}", Loc.T("settings on", "ayar açık"), Tone.Accent, total == 0 ? 0 : (double)on / total, () => Jump(null)),
+            new("\uEA18", $"{On(Priv)}/{All(Priv)}", Loc.T("privacy", "gizlilik"), Tone.Success, (double)On(Priv) / Math.Max(1, All(Priv)), () => Jump(TweakCategory.Privacy)),
+            new("\uE99A", $"{On(Ai)}/{All(Ai)}", Loc.T("AI and Edge", "yapay zekâ ve Edge"), Tone.Info, (double)On(Ai) / Math.Max(1, All(Ai)), () => Jump(TweakCategory.AI)),
+            new("\uE945", $"{On(Fast)}/{All(Fast)}", Loc.T("speed and Explorer", "hız ve Gezgin"), Tone.Caution, (double)On(Fast) / Math.Max(1, All(Fast)), () => Jump(TweakCategory.Explorer)),
         ]);
     }
 
@@ -118,12 +133,27 @@ public partial class TweaksPage : UserControl, IPage
     }
     public void SetLayout(WidthClass w) { }
 
-    /// <summary>From the search box: scroll to that setting and outline it for a moment.</summary>
+    IEnumerable<TweakGroup> AllGroups => Groups.ItemsSource as IEnumerable<TweakGroup> ?? [];
+
+    /// <summary>A figure tile scrolls its section to the top (the first tile, to the start).</summary>
+    void Jump(TweakCategory? c)
+    {
+        var g = c is null ? AllGroups.FirstOrDefault() : AllGroups.FirstOrDefault(x => x.Category == c) ?? AllGroups.FirstOrDefault();
+        if (g is null || Kestrel.Controls.Spotlight.RowFor(Groups, g) is not FrameworkElement el) return;
+        var sv = Scroller;
+        var y = el.TransformToAncestor(sv).Transform(new Point(0, 0)).Y + sv.VerticalOffset;
+        sv.ScrollToVerticalOffset(y);
+    }
+
+    /// <summary>From the search box: scroll to that setting and outline it for a moment (opening its "more" part if it is there).</summary>
     public void Spot(string id)
     {
-        if (_items.FirstOrDefault(i => i.T.Id == id) is { } vm)
-            Kestrel.Controls.Spotlight.Show(() => Kestrel.Controls.Spotlight.RowFor(Groups, vm));
+        if (_items.FirstOrDefault(i => i.T.Id == id) is not { } vm) return;
+        if (AllGroups.FirstOrDefault(g => g.More.Contains(vm)) is { } g) g.Expanded = true;
+        Kestrel.Controls.Spotlight.Show(() => Kestrel.Controls.Spotlight.RowFor(Groups, vm));
     }
+
+    void OnMore(object sender, RoutedEventArgs e) { if (sender is Button { Tag: TweakGroup g }) g.Expanded = !g.Expanded; }
 
     async void OnToggle(object sender, RoutedEventArgs e)
     {
