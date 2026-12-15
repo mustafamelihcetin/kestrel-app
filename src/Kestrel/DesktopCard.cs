@@ -21,7 +21,7 @@ public sealed class DesktopCard : Window
                     _cpuRow = new("\uE9D9", Loc.T("Processor", "İşlemci"), bar: true),
                     _upRow = new("\uE916", Loc.T("On for", "Açık kalma süresi"), bar: false),
                     _gpuRow = new("\uE7F4", Loc.T("Graphics card", "Ekran kartı"), bar: true);
-    readonly StackPanel _rows = new();
+    readonly WrapPanel _rows = new();
 
     /// <summary>What the card shows, in this order; the user picks from the gear menu or a right-click.</summary>
     static readonly (string Id, string En, string Tr)[] Choices =
@@ -120,7 +120,50 @@ public sealed class DesktopCard : Window
         var shown = Shown;
         _rows.Children.Clear();
         foreach (var c in Choices.Where(c => shown.Contains(c.Id))) _rows.Children.Add(Row(c.Id).Root);
+        ApplyLayout();
         Refresh();
+    }
+
+    static bool Flag(string name) => File.Exists(AppData.File($"card-{name}.flag"));
+    static void Flag(string name, bool on) { try { var f = AppData.File($"card-{name}.flag"); if (on) File.WriteAllText(f, "1"); else File.Delete(f); } catch (IOException) { } }
+
+    /// <summary>Upright column or one wide strip. Either way the figures wrap to a second column or line rather than run
+    /// off a small screen, and the card stays inside the screen it is on.</summary>
+    void ApplyLayout()
+    {
+        bool wide = Flag("horizontal");
+        var wa = WorkArea();
+        _rows.Orientation = wide ? Orientation.Horizontal : Orientation.Vertical;
+        _rows.MaxWidth = wide ? Math.Max(240, wa.Width - 40) : double.PositiveInfinity;
+        _rows.MaxHeight = wide ? double.PositiveInfinity : Math.Max(200, wa.Height - 40);
+        var rows = _rows.Children.OfType<FrameworkElement>().ToList();
+        foreach (var r in rows)
+        {
+            r.Width = wide ? 196 : 224;
+            // Space only between figures, so the card's edges are even on both sides.
+            r.Margin = wide ? new(0, 8, r == rows[^1] ? 0 : 22, 2) : new(0, 10, 0, 0);
+        }
+        Topmost = Flag("topmost");
+        KeepOnScreen();
+    }
+
+    /// <summary>The work area (screen minus taskbar) of the monitor the card is on, in WPF units.</summary>
+    Rect WorkArea()
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return SystemParameters.WorkArea;
+        var info = new MonitorInfo { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info)) return SystemParameters.WorkArea;
+        var toDip = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
+        return new Rect(toDip.Transform(new Point(info.Work.Left, info.Work.Top)), toDip.Transform(new Point(info.Work.Right, info.Work.Bottom)));
+    }
+
+    void KeepOnScreen()
+    {
+        if (!IsLoaded) return;
+        var wa = WorkArea();
+        Left = Math.Clamp(Left, wa.Left - 8, Math.Max(wa.Left - 8, wa.Right - ActualWidth + 8));
+        Top = Math.Clamp(Top, wa.Top - 8, Math.Max(wa.Top - 8, wa.Bottom - ActualHeight + 8));
     }
 
     ContextMenu Menu()
@@ -140,6 +183,20 @@ public sealed class DesktopCard : Window
             };
             m.Items.Add(item);
         }
+        m.Items.Add(new Separator());
+        m.Items.Add(new MenuItem { Header = Loc.T("Layout", "Düzen"), IsEnabled = false });
+        foreach (var (wide, en, tr) in new[] { (false, "Upright", "Dikey"), (true, "Wide strip", "Yatay") })
+        {
+            var item = new MenuItem { Header = Loc.T(en, tr), IsCheckable = true, IsChecked = Flag("horizontal") == wide };
+            item.Click += (_, _) => { Flag("horizontal", wide); ApplyLayout(); };
+            m.Items.Add(item);
+        }
+        var top = new MenuItem { Header = Loc.T("Always on top", "Hep üstte"), IsCheckable = true, IsChecked = Flag("topmost") };
+        top.Click += (_, _) => { Flag("topmost", top.IsChecked); Topmost = top.IsChecked; };
+        m.Items.Add(top);
+        var pin = new MenuItem { Header = Loc.T("Lock in place", "Yerini kilitle"), IsCheckable = true, IsChecked = Flag("locked") };
+        pin.Click += (_, _) => Flag("locked", pin.IsChecked);
+        m.Items.Add(pin);
         m.Items.Add(new Separator());
         m.Items.Add(new MenuItem { Header = Loc.T("Look", "Görünüm"), IsEnabled = false });
         foreach (var (op, en, tr) in new[] { (1.0, "Solid", "Opak"), (0.7, "Slightly see-through", "Hafif saydam"), (0.4, "See-through", "Saydam") })
@@ -218,7 +275,7 @@ public sealed class DesktopCard : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         ShowActivated = false;
-        Width = 248; SizeToContent = SizeToContent.Height;
+        SizeToContent = SizeToContent.WidthAndHeight;
         Cpu.Sample(); // the first reading only sets the baseline
         Title = Loc.T("Kestrel card", "Kestrel kartı");
 
@@ -249,7 +306,7 @@ public sealed class DesktopCard : Window
         IsKeyboardFocusWithinChanged += (_, _) => ShowControls(IsKeyboardFocusWithin || IsMouseOver);
         _rows.Margin = new(0, -6, 0, 0); // the first row starts at the top edge, not below a header
         var stack = new Grid { Children = { _rows, head } };
-        var border = new Border { CornerRadius = new(12), Padding = new(14, 8, 8, 14), Margin = new(8), Child = stack, BorderThickness = new(1), Cursor = Cursors.Hand,
+        var border = new Border { CornerRadius = new(12), Padding = new(14, 8, 14, 14), Margin = new(8), Child = stack, BorderThickness = new(1), Cursor = Cursors.Hand,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 2, Opacity = 0.2 } };
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         border.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
@@ -258,7 +315,10 @@ public sealed class DesktopCard : Window
 
         // Drag to move; a click without moving opens Kestrel.
         Point down = default;
-        border.MouseLeftButtonDown += (_, e) => { down = e.GetPosition(this); DragMove(); Snap(); SavePlace(); };
+        border.MouseLeftButtonDown += (_, e) => { down = e.GetPosition(this); if (Flag("locked")) return; DragMove(); Snap(); SavePlace(); };
+        // A new size (layout, figures) or a changed screen (resolution, monitor unplugged): pull the card back into view.
+        SizeChanged += (_, _) => KeepOnScreen();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(ApplyLayout);
         _surface = border;
         ApplyLook();
         border.MouseRightButtonUp += (_, e) => { var m = Menu(); m.PlacementTarget = border; m.IsOpen = true; e.Handled = true; };
@@ -358,7 +418,7 @@ public sealed class DesktopCard : Window
     void LoadPlace()
     {
         var wa = SystemParameters.WorkArea;
-        Left = wa.Right - Width - 16; Top = wa.Top + 16;
+        Left = wa.Right - 260 - 16; Top = wa.Top + 16;
         try
         {
             var p = File.ReadAllText(PlaceFile).Split(',');
