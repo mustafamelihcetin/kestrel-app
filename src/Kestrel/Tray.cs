@@ -96,23 +96,14 @@ sealed class TrayMenu : Window
         stack.Children.Add(Item("", Loc.T("Startup", "Başlangıç"), () => { App.ShowMain(); MainWindow.Current?.Navigate("startup"); }));
         stack.Children.Add(Divider());
 
-        // Start with Windows, as a switch right in the menu.
-        var row = new DockPanel { Margin = new Thickness(10, 4, 14, 4) };
-        var startIcon = new TextBlock { Text = "\uE7E8", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 14, Width = 30, VerticalAlignment = VerticalAlignment.Center };
-        startIcon.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        DockPanel.SetDock(startIcon, Dock.Left);
-        row.Children.Add(startIcon);
-        var sw = new Kestrel.Controls.Switch { IsChecked = AppPresence.StartsWithWindows, Width = 46, Margin = new Thickness(16, 0, 0, 0) };
-        sw.ToggleRequested += (_, _) =>
+        // Switches right in the menu: no trip to Settings for the two things people flip from here.
+        stack.Children.Add(SwitchRow("\uE7E8", Loc.T("Start with Windows", "Windows açılınca başlat"), () => AppPresence.StartsWithWindows,
+            on => AppPresence.SetStartsWithWindows(on, Environment.ProcessPath!)));
+        stack.Children.Add(SwitchRow("\uE7F4", Loc.T("Desktop card", "Masaüstü kartı"), () => DesktopCardSetting.IsOn, on =>
         {
-            AppPresence.SetStartsWithWindows(sw.IsChecked != true, Environment.ProcessPath!);
-            sw.IsChecked = AppPresence.StartsWithWindows;
-        };
-        System.Windows.Automation.AutomationProperties.SetName(sw, Loc.T("Start with Windows", "Windows açılınca başlat"));
-        DockPanel.SetDock(sw, Dock.Right);
-        row.Children.Add(sw);
-        row.Children.Add(Text(Loc.T("Start with Windows", "Windows açılınca başlat"), 13, FontWeights.Normal, "TextFillColorPrimaryBrush"));
-        stack.Children.Add(row);
+            try { DesktopCardSetting.Turn(on, Environment.ProcessPath!); }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.Win32Exception or System.IO.IOException) { }
+        }));
         stack.Children.Add(Divider());
         stack.Children.Add(Item("\uE8BB", Loc.T("Quit Kestrel", "Kestrel'den çık"), App.Quit));
 
@@ -176,6 +167,22 @@ sealed class TrayMenu : Window
         var t = new TextBlock { Text = s, FontSize = size, FontWeight = weight, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         t.SetResourceReference(TextBlock.ForegroundProperty, brush);
         return t;
+    }
+
+    static DockPanel SwitchRow(string glyph, string label, Func<bool> read, Action<bool> set)
+    {
+        var row = new DockPanel { Margin = new Thickness(10, 4, 14, 4) };
+        var icon = new TextBlock { Text = glyph, FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 14, Width = 30, VerticalAlignment = VerticalAlignment.Center };
+        icon.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        DockPanel.SetDock(icon, Dock.Left);
+        row.Children.Add(icon);
+        var sw = new Kestrel.Controls.Switch { IsChecked = read(), Width = 46, Margin = new Thickness(16, 0, 0, 0) };
+        sw.ToggleRequested += (_, _) => { set(sw.IsChecked != true); sw.IsChecked = read(); };
+        System.Windows.Automation.AutomationProperties.SetName(sw, label);
+        DockPanel.SetDock(sw, Dock.Right);
+        row.Children.Add(sw);
+        row.Children.Add(Text(label, 13, FontWeights.Normal, "TextFillColorPrimaryBrush"));
+        return row;
     }
 
     static Border Divider()

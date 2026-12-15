@@ -180,9 +180,7 @@ public partial class CarePage : UserControl, IPage
         bool on = CardToggle.IsChecked != true;
         try
         {
-            DesktopCardSetting.Set(on, Environment.ProcessPath!);
-            if (on) Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--card") { UseShellExecute = false });
-            else if (System.Threading.EventWaitHandle.TryOpenExisting(DesktopCardSetting.CloseEventName, out var ev)) { ev.Set(); ev.Dispose(); }
+            DesktopCardSetting.Turn(on, Environment.ProcessPath!);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.Win32Exception or IOException)
         {
