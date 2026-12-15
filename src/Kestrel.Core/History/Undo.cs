@@ -9,6 +9,10 @@ public static class Undo
     public static void Record(ChangeRecord r, Journal j)
     {
         if (r.Undone || !r.CanUndo) return;
+        // Admin-rights undo of a record anyone could have written: only what the user could do anyway.
+        if (r.Untrusted && Elevation.IsAdmin && !(r.Kind == "regvalue" && (r.Data.GetValueOrDefault("key") ?? "").StartsWith("HKCU", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException(Loc.T("This change was recorded without admin rights; undo it with Kestrel not running as admin.",
+                "Bu değişiklik yönetici izni olmadan kaydedilmiş; geri almak için Kestrel'i yönetici olmadan aç."));
         switch (r.Kind)
         {
             case "regvalue":

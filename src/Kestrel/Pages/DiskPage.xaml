@@ -1,4 +1,4 @@
-<UserControl x:Class="Kestrel.Pages.DiskPage"
+﻿<UserControl x:Class="Kestrel.Pages.DiskPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls">
@@ -8,7 +8,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <StackPanel>
+        <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
             <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
         </StackPanel>

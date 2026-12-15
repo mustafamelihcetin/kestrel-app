@@ -87,7 +87,7 @@ public static partial class Leftovers
             var baseKey = $@"{hive}\Software";
             foreach (var cand in new[] { $@"{baseKey}\{app.Publisher}\{app.Name}", $@"{baseKey}\{app.Name}" })
                 if (app.Name.Length >= 3 && !cand.Contains(@"\\") && RegistryUtil.KeyExists(cand) && !hits.Any(h => h.Path.Equals(cand, StringComparison.OrdinalIgnoreCase)))
-                    hits.Add(new(cand, true, Confidence.Medium, Loc.T("Settings key named like the app", "Uygulamayla aynı adda ayar anahtarı"), 0));
+                    hits.Add(new(cand, true, Confidence.Medium, Loc.T("Settings key named like the app", "Uygulamayla aynı adı taşıyan ayar kaydı"), 0));
         }
         // Shortcuts that point into its folder or at a program that no longer exists.
         foreach (var lnk in Shortcuts())
@@ -195,7 +195,7 @@ public static partial class Leftovers
                     RegistryBackup.DeleteKey(l.Path);
                     j.Add(new History.ChangeRecord
                     {
-                        Title = Loc.T($"Removed {appName} leftover key", $"{appName} artık anahtarı silindi"), Kind = "reg-import", Group = group,
+                        Title = Loc.T($"Removed {appName} leftover key", $"{appName} programından kalan ayarlar silindi"), Kind = "reg-import", Group = group,
                         Data = { ["file"] = file, ["key"] = l.Path },
                     });
                 }
@@ -205,7 +205,7 @@ public static partial class Leftovers
                         Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
                     j.Add(new History.ChangeRecord
                     {
-                        Title = Loc.T($"Moved {appName} leftover shortcut to the Recycle Bin", $"{appName} artık kısayolu Geri Dönüşüm Kutusu'na taşındı"),
+                        Title = Loc.T($"Moved {appName} leftover shortcut to the Recycle Bin", $"{appName} programından kalan kısayol Geri Dönüşüm Kutusu'na taşındı"),
                         Kind = "recycled", Group = group, CanUndo = false, Data = { ["path"] = l.Path },
                     });
                 }
@@ -215,7 +215,7 @@ public static partial class Leftovers
                         Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
                     j.Add(new History.ChangeRecord
                     {
-                        Title = Loc.T($"Moved {appName} leftover folder to the Recycle Bin", $"{appName} artık klasörü Geri Dönüşüm Kutusu'na taşındı"),
+                        Title = Loc.T($"Moved {appName} leftover folder to the Recycle Bin", $"{appName} programından kalan klasör Geri Dönüşüm Kutusu'na taşındı"),
                         Kind = "recycled", Group = group, CanUndo = false, Data = { ["path"] = l.Path },
                     });
                 }

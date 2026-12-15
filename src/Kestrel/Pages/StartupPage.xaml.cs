@@ -71,6 +71,9 @@ public partial class StartupPage : UserControl, IPage, IRefreshable
 
     public static StartupPage? Current { get; private set; }
 
+    /// <summary>From the title-bar search: show everything, filtered to this name.</summary>
+    public void Find(string name) { ShowFilter.SelectedIndex = 2; SourceFilter.SelectedIndex = 0; Search.Text = name; }
+
     public void ShowNeedsALook() { ShowFilter.SelectedIndex = 4; SourceFilter.SelectedIndex = 0; }
 
     public StartupPage()
@@ -97,7 +100,7 @@ public partial class StartupPage : UserControl, IPage, IRefreshable
             Loc.T("All sources", "Tüm kaynaklar"),
             Loc.T("Apps", "Uygulamalar"),
             Loc.T("Scheduled tasks", "Zamanlanmış görevler"),
-            Loc.T("Services", "Servisler"),
+            Loc.T("Services", "Hizmetler"),
             Loc.T("Drivers", "Sürücüler"),
             Loc.T("System hooks", "Sistem kancaları"),
             Loc.T("Office add-ins", "Office eklentileri"),
@@ -179,21 +182,17 @@ public partial class StartupPage : UserControl, IPage, IRefreshable
         int delayed = _all.Count(v => App(v.Entry) && v.Entry.State == EntryState.Delayed);
         // One sentence that says what it means, then the figures.
         Summary.Text = gone > 0
-            ? Loc.T($"{gone} entries belong to programs that are gone — remove them.", $"{gone} kayıt silinmiş programlara ait — kaldırabilirsin.")
+            ? Loc.T($"{gone} entries belong to programs that are gone — remove them.", $"{gone} başlangıç kaydı artık olmayan programlara ait. Temizleyebilirsin.")
             : on > 8 ? Loc.T($"{on} programs start with Windows. Turning off a few you don't need speeds up sign-in.", $"{on} program Windows'la başlıyor. Gerekmeyen birkaçını kapatmak açılışı hızlandırır.")
             : Loc.T($"Tidy: {on} programs start with Windows.", $"Derli toplu: {on} program Windows'la başlıyor.");
         Summary.FontSize = 16;
         Summary.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
-        Split.Set([
-            (on, (System.Windows.Media.Brush)FindResource("Accent")),
-            (delayed, (System.Windows.Media.Brush)FindResource("Info")),
-            (Math.Max(0, off - delayed), (System.Windows.Media.Brush)FindResource("TextFillColorDisabledBrush")),
-        ]);
+        double all = Math.Max(1, on + off);
         Stats.Set([
-            new("\uE7E8", on.ToString(), Loc.T("start with your PC", "bilgisayarla başlıyor"), Tone.Accent),
-            new("\uE916", delayed.ToString(), Loc.T("delayed", "ertelenmiş"), Tone.Info),
-            new("\uE769", (off - delayed).ToString(), Loc.T("off", "kapalı"), Tone.Neutral),
-            new("\uE7BA", risky.ToString(), Loc.T("unsigned or missing", "imzasız ya da kayıp"), risky > 0 ? Tone.Caution : Tone.Neutral),
+            new("\uE7E8", on.ToString(), Loc.T("start with your PC", "bilgisayarla başlıyor"), Tone.Accent, on / all),
+            new("\uE916", delayed.ToString(), Loc.T("delayed", "ertelenmiş"), Tone.Info, delayed / all),
+            new("\uE769", (off - delayed).ToString(), Loc.T("off", "kapalı"), Tone.Neutral, (off - delayed) / all),
+            new("\uE7BA", risky.ToString(), Loc.T("unsigned or missing", "tanınmayan ya da silinmiş"), risky > 0 ? Tone.Caution : Tone.Neutral),
         ]);
     }
 
@@ -261,10 +260,10 @@ public partial class StartupPage : UserControl, IPage, IRefreshable
 
         bool leftover = e.Source == SourceKind.RunKey && e.Trust == TrustClass.Missing;
         ToggleButton.Visibility = e.CanToggle ? Visibility.Visible : Visibility.Collapsed;
-        ToggleButton.Content = leftover ? Loc.T("Remove leftover", "Artığı kaldır")
+        ToggleButton.Content = leftover ? Loc.T("Remove leftover", "Kaydı temizle")
             : e.State == EntryState.Disabled ? Loc.T("Turn on", "Aç")
             : e.State == EntryState.Delayed ? Loc.T("Start normally", "Normal başlat")
-            : e.Source == SourceKind.ImageHijack ? Loc.T("Remove hijack", "Ele geçirmeyi kaldır") : Loc.T("Turn off", "Kapat");
+            : e.Source == SourceKind.ImageHijack ? Loc.T("Remove hijack", "Yönlendirmeyi kaldır") : Loc.T("Turn off", "Kapat");
         DelayButton.Visibility = e.CanDelay && e.State == EntryState.Enabled && e.Trust != TrustClass.Missing ? Visibility.Visible : Visibility.Collapsed;
         OpenButton.IsEnabled = e.ImagePath is not null && File.Exists(e.ImagePath);
 

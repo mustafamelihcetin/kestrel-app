@@ -61,7 +61,7 @@ public partial class HistoryPage : UserControl, IPage
         Empty.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         int active = groups.Count(g => g.CanUndo);
         UndoAllButton.IsEnabled = active > 0;
-        Summary.Text = Loc.T($"{groups.Count} changes · {active} can be undone", $"{groups.Count} değişiklik · {active} tanesi geri alınabilir");
+        Summary.Text = Loc.T($"{groups.Count} changes · {active} can be undone", $"Kestrel {groups.Count} değişiklik yaptı. {active} tanesini tek tıkla eski hâline döndürebilirsin.");
     }
 
     void OnUndo(object sender, RoutedEventArgs e)

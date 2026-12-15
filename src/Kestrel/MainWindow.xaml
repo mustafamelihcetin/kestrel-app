@@ -1,6 +1,7 @@
-<Window x:Class="Kestrel.MainWindow"
+﻿<Window x:Class="Kestrel.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Kestrel.Controls"
         Title="Kestrel" Width="1180" Height="760" MinWidth="640" MinHeight="480"
         WindowStartupLocation="CenterScreen" Icon="Assets/kestrel.ico"
         SizeChanged="OnSizeChanged">
@@ -30,16 +31,55 @@
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE700;" HorizontalAlignment="Center" />
             </Button>
             <Image x:Name="BrandIcon" Source="Assets/kestrel.png" Width="18" Height="18" Margin="8,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
-            <TextBlock x:Name="Brand" Text="Kestrel" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="Brand" Text="Kestrel" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" />
             <!-- Only when admin was declined: a quiet shield, not a box. -->
-            <Button x:Name="AdminButton" Click="OnRestartAdmin" Width="32" Height="28" Padding="0" Margin="10,0,0,0" Background="Transparent" BorderThickness="0"
+            <Button x:Name="AdminButton" Click="OnRestartAdmin" Height="28" Padding="8,0" Margin="12,0,0,0" Background="Transparent" BorderThickness="0"
                     WindowChrome.IsHitTestVisibleInChrome="True">
-                <Grid>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xEA18;" FontSize="14" Foreground="{DynamicResource Caution}" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="AdminLabel" Visibility="Collapsed" />
-                </Grid>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xEA18;" FontSize="14" Foreground="{DynamicResource Caution}" />
+                    <TextBlock x:Name="AdminLabel" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Caution}" />
+                </StackPanel>
             </Button>
         </StackPanel>
+
+        <!-- Title-bar search (Ctrl+K): one box for every program, app, setting and page, centred like
+             File Explorer's and Windows Settings'. Hidden on narrow windows. -->
+        <Grid x:Name="FindHost" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Width="440" Margin="0,0,0,0"
+              WindowChrome.IsHitTestVisibleInChrome="True">
+            <TextBox x:Name="Find" Height="32" Padding="34,0,60,0" VerticalContentAlignment="Center" FontSize="13"
+                     TextChanged="OnFindChanged" PreviewKeyDown="OnFindKey" LostKeyboardFocus="OnFindLostFocus" GotKeyboardFocus="OnFindFocus" />
+            <TextBlock x:Name="FindHint" FontSize="13" Margin="35,0,0,1" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="13" Margin="12,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Border Style="{StaticResource Badge}" HorizontalAlignment="Right" Margin="0,0,8,0" IsHitTestVisible="False">
+                <TextBlock Text="Ctrl+K" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Border>
+            <Popup x:Name="FindPopup" PlacementTarget="{Binding ElementName=Find}" Placement="Bottom" VerticalOffset="6" AllowsTransparency="True" StaysOpen="True">
+                <Border Width="{Binding ActualWidth, ElementName=FindHost}" Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="6" Margin="0,0,0,12">
+                    <StackPanel>
+                        <ListBox x:Name="FindList" BorderThickness="0" Background="Transparent" MaxHeight="420" ItemContainerStyle="{StaticResource ListRow}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseLeftButtonUp="OnFindClick" Focusable="False">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid MinHeight="36">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="14" Foreground="{DynamicResource Accent}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Kind}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,4,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="FindEmpty" Style="{StaticResource Caption}" Margin="10,8" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+            </Popup>
+        </Grid>
 
         <!-- Navigation rail: sections, then the admin button last in tab order -->
         <Grid Grid.Row="1" Margin="0,4,0,8">
@@ -68,9 +108,27 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-            <StackPanel Grid.Row="1" Margin="8,8,8,0">
-                <TextBlock x:Name="Checked" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="12,0,8,10" />
-
+            <!-- Rail footer: the PC's state at a glance and the one quick action, on every page (fills the rail's
+                 empty lower half with something useful instead of leaving it dead). -->
+            <StackPanel Grid.Row="1" Margin="10,8,10,0">
+                <Border x:Name="RailCard" Style="{StaticResource Card}" CornerRadius="12" Padding="14,12" Visibility="Collapsed">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <c:HealthRing x:Name="MiniRing" Width="46" Height="46" />
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="RailLabel" Style="{StaticResource Caption}" />
+                                <TextBlock x:Name="RailVerdict" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                        <Button x:Name="RailClean" Style="{StaticResource PrimaryButton}" Click="OnRailClean" HorizontalAlignment="Stretch" Margin="0,12,0,0" Visibility="Collapsed" />
+                        <Button x:Name="RailUndo" Style="{StaticResource LinkButton}" Click="OnRailUndo" HorizontalAlignment="Left" Margin="0,10,0,0" FontSize="12" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="Checked" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="6,10,8,10" />
             </StackPanel>
         </Grid>
 

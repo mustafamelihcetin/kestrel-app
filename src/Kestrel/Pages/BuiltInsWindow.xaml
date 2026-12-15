@@ -1,4 +1,4 @@
-<Window x:Class="Kestrel.Pages.BuiltInsWindow"
+﻿<Window x:Class="Kestrel.Pages.BuiltInsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls"
@@ -10,7 +10,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel>
+        <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="Header" Style="{StaticResource Title}" />
             <TextBlock x:Name="Sub" Style="{StaticResource Caption}" FontSize="13" Margin="0,2,0,14" TextWrapping="Wrap" />
         </StackPanel>

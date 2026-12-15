@@ -1,4 +1,4 @@
-<UserControl x:Class="Kestrel.Pages.AppsPage"
+﻿<UserControl x:Class="Kestrel.Pages.AppsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls">
@@ -11,7 +11,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <DockPanel>
-            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top">
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                 <Button x:Name="BatchButton" Style="{StaticResource PrimaryButton}" Click="OnBatch" Margin="0,0,8,0" Visibility="Collapsed" />
                 <Button x:Name="HuntButton" Click="OnHunt" Margin="0,0,8,0" />
                 <Button x:Name="MoreButton" Click="OnMore">
@@ -25,7 +25,7 @@
                     </Button.ContextMenu>
                 </Button>
             </WrapPanel>
-            <StackPanel>
+            <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
                 <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
             </StackPanel>

@@ -131,7 +131,7 @@ public static class Catalog
             Description = Loc.T("Stops the old usage survey program.", "Eski kullanım anketi programını durdurur."),
             Values = [D(@"HKLM\Software\Policies\Microsoft\SQMClient\Windows", "CEIPEnable", 0)] },
         new() { Id = "appcompat-telemetry", Category = TweakCategory.Privacy, Risk = Risk.Optional, NeedsAdmin = true,
-            Name = Loc.T("No app compatibility telemetry", "Uygulama uyumluluk telemetrisi yok"),
+            Name = Loc.T("No app compatibility telemetry", "Uygulama uyumluluk verisi gönderilmez"),
             Description = Loc.T("Windows stops reporting how your programs run.", "Windows programlarının nasıl çalıştığını raporlamaz."),
             Values = [D(@"HKLM\Software\Policies\Microsoft\Windows\AppCompat", "AITEnable", 0)] },
 

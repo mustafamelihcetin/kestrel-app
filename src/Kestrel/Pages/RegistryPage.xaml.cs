@@ -34,7 +34,7 @@ public partial class RegistryPage : UserControl, IPage, IRefreshable
                             "Kayıt defteri temizleyicileri Windows'u hızlandırmaz ve Microsoft bunları desteklemez. Kestrel yalnızca artık var olmayan programları gösteren kayıtları kaldırır — Ayarlar'da, “Birlikte aç”ta ve Çalıştır'da gördüğün kalabalık — ve her birini önce yedekler.");
         System.Windows.Automation.AutomationProperties.SetName(List, Loc.T("Entries to remove", "Kaldırılacak kayıtlar"));
         RescanButton.Content = Loc.T("Scan again", "Yeniden tara");
-        EmptyText.Text = Loc.T("Nothing to tidy. Every entry points to something real.", "Toparlanacak bir şey yok. Her kayıt gerçek bir şeyi gösteriyor.");
+        EmptyText.Text = Loc.T("Nothing to tidy. Every entry points to something real.", "Temizlenecek bir şey yok.");
     }
 
     public void Reload() => _ = Load();
@@ -50,12 +50,14 @@ public partial class RegistryPage : UserControl, IPage, IRefreshable
         Loading.Visibility = Visibility.Collapsed;
         List.ItemsSource = _items;
         Empty.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Summary.Text = Loc.T($"{_items.Count} entries point to things that are gone", $"{_items.Count} kayıt artık olmayan şeyleri gösteriyor");
+        Summary.Text = _items.Count == 0
+            ? Loc.T("The registry is tidy: every entry points to something real.", "Kayıt defteri derli toplu: her kayıt gerçek bir şeyi gösteriyor.")
+            : Loc.T($"{_items.Count} entries point to things that are gone", $"{_items.Count} kayıt silinmiş programları gösteriyor");
         int ready = _items.Count(i => i.Available);
         Stats.Set([
-            new("\uE7BA", _items.Count.ToString(), Loc.T("broken entries", "bozuk kayıt"), _items.Count > 0 ? Tone.Caution : Tone.Success),
+            new("\uE7BA", _items.Count.ToString(), Loc.T("broken entries", "boşa duran kayıt"), _items.Count > 0 ? Tone.Caution : Tone.Success),
             new("\uE73E", ready.ToString(), Loc.T("can be fixed now", "şimdi düzeltilebilir"), Tone.Success),
-            new("\uE8C8", Loc.T("Backed up", "Yedekli"), Loc.T("every fix saved as .reg", "her düzeltme .reg olarak saklanır"), Tone.Info),
+            new("\uE8C8", Loc.T("Backed up", "Yedekli"), Loc.T("every fix saved as .reg", "her değişikliğin önce yedeği alınır"), Tone.Info),
         ]);
         FixButton.Content = Loc.T("Back up and remove selected", "Yedekle ve seçilenleri kaldır");
         FixButton.IsEnabled = _items.Any(i => i.Available);

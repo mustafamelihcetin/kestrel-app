@@ -1,4 +1,4 @@
-<UserControl x:Class="Kestrel.Pages.CleanupPage"
+﻿<UserControl x:Class="Kestrel.Pages.CleanupPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls">
@@ -52,7 +52,7 @@
                     <TextBlock x:Name="RingLabel" Style="{StaticResource Caption}" HorizontalAlignment="Center" />
                 </StackPanel>
             </Grid>
-        <StackPanel>
+        <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
             <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
             <Border Margin="0,8,0,0">

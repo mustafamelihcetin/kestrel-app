@@ -13,7 +13,7 @@ public static class Updates
 
     public static Version Current => Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0);
 
-    public sealed record Release(Version Version, string PageUrl, string? SetupUrl);
+    public sealed record Release(Version Version, string PageUrl, string? SetupUrl, string? Sha256 = null);
 
     public static async Task<(Version? latest, string? url)> Latest(CancellationToken ct = default)
     {
@@ -30,15 +30,19 @@ public static class Updates
         using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
         var v = Parse(doc.RootElement.GetProperty("tag_name").GetString());
         if (v is null) return null;
-        string? setup = null;
+        string? setup = null, sha = null;
         if (doc.RootElement.TryGetProperty("assets", out var assets))
             foreach (var a in assets.EnumerateArray())
             {
                 var name = a.GetProperty("name").GetString() ?? "";
                 if (name.StartsWith("Kestrel-Setup-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
                     setup = a.GetProperty("browser_download_url").GetString();
+                    // GitHub publishes each asset's SHA-256 ("sha256:…"); the download is checked against it.
+                    sha = a.TryGetProperty("digest", out var dg) && dg.GetString() is { } d && d.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? d[7..] : null;
+                }
             }
-        return new Release(v, doc.RootElement.GetProperty("html_url").GetString() ?? ReleasesUrl, setup);
+        return new Release(v, doc.RootElement.GetProperty("html_url").GetString() ?? ReleasesUrl, setup, sha);
     }
 
     /// <summary>Downloads the installer to %TEMP% and starts it silently; it closes Kestrel, updates
@@ -46,7 +50,10 @@ public static class Updates
     public static async Task<bool> InstallAsync(Release rel, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         if (rel.SetupUrl is null || !rel.SetupUrl.StartsWith("https://github.com/" + Repo + "/", StringComparison.OrdinalIgnoreCase)) return false;
-        var file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"Kestrel-Setup-{rel.Version}.exe");
+        // A fresh folder of its own: no other file (a planted DLL) sits next to the installer.
+        var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Kestrel-update-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var file = System.IO.Path.Combine(dir, $"Kestrel-Setup-{rel.Version}.exe");
         using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
         {
             http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Kestrel", Current.ToString(3)));
@@ -62,6 +69,13 @@ public static class Updates
                 read += n;
                 if (total > 0) progress?.Report((double)read / total);
             }
+        }
+        // Kestrel runs as admin and the installer will too: run only the exact bytes GitHub published.
+        if (rel.Sha256 is { Length: 64 } want)
+        {
+            string got;
+            await using (var fs = File.OpenRead(file)) got = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs, ct));
+            if (!got.Equals(want, StringComparison.OrdinalIgnoreCase)) { try { Directory.Delete(dir, true); } catch (IOException) { } return false; }
         }
         // Update where it is installed: Program Files (all users) or the user's own folder.
         // Always all users: a just-for-me copy moves to Program Files on its next update (one UAC prompt),

@@ -10,10 +10,10 @@ public static class Labels
         SourceKind.RunKey => Loc.T("Startup app", "Başlangıç uygulaması"),
         SourceKind.StartupFolder => Loc.T("Startup folder", "Başlangıç klasörü"),
         SourceKind.ScheduledTask => Loc.T("Scheduled task", "Zamanlanmış görev"),
-        SourceKind.Service => Loc.T("Service", "Servis"),
+        SourceKind.Service => Loc.T("Service", "Hizmet"),
         SourceKind.Driver => Loc.T("Driver", "Sürücü"),
         SourceKind.Winlogon => "Winlogon",
-        SourceKind.ImageHijack => Loc.T("Image hijack", "Program ele geçirme"),
+        SourceKind.ImageHijack => Loc.T("Image hijack", "Program yönlendirme"),
         SourceKind.AppInit => "AppInit",
         SourceKind.OfficeAddin => Loc.T("Office add-in", "Office eklentisi"),
         SourceKind.Wmi => Loc.T("WMI event", "WMI olayı"),
@@ -47,7 +47,7 @@ public static class Labels
     public static (string title, string glyph, string brush) Advice(Advice a, TrustClass t) => a switch
     {
         Core.Startup.Advice.SafeToDisable when t == TrustClass.Missing =>
-            (Loc.T("Leftover — its program is gone", "Artık — programı silinmiş"), "\uE74D", "Caution"),
+            (Loc.T("Leftover — its program is gone", "Programı silinmiş, kaydı kalmış"), "\uE74D", "Caution"),
         Core.Startup.Advice.SafeToDisable => (Loc.T("Safe to turn off at startup", "Başlangıçta kapatılabilir"), "\uE73E", "Success"),
         Core.Startup.Advice.Optional => (Loc.T("Optional — depends on how you use it", "İsteğe bağlı — kullanımına göre"), "\uE946", "Info"),
         Core.Startup.Advice.Keep => (Loc.T("Better left on", "Açık kalması iyi olur"), "\uE72E", "Caution"),

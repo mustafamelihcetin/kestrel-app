@@ -56,7 +56,7 @@ public static class Health
 
         if (i.Suspicious > 0)
             f.Add(new("suspicious", Loc.T($"{i.Suspicious} system hooks changed from the default", $"{i.Suspicious} sistem kancası varsayılandan farklı"),
-                Loc.T("Winlogon or image-hijack entries. Worth a look.", "Winlogon ya da program ele geçirme kayıtları. Bakmaya değer."), Severity.Warn, 10, "startup"));
+                Loc.T("Winlogon or image-hijack entries. Worth a look.", "Windows'un oturum açılışına ya da başka programlara karışan kayıtlar. Göz atmaya değer."), Severity.Warn, 10, "startup"));
 
         if (i.UnexpectedShutdowns30d > 0)
         {

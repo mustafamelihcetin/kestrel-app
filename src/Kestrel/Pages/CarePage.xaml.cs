@@ -56,6 +56,9 @@ public partial class CarePage : UserControl, IPage
         AutoUpdateToggle.IsChecked = Updates.AutoCheck;
         UpdateButton.Content = Loc.T("Check for updates", "Güncellemeleri denetle");
         SourceButton.Content = Loc.T("Source code", "Kaynak kod");
+        FamilyHeader.Text = Loc.T("Also by Malthen", "Malthen'in diğer uygulamaları");
+        CrashlensText.Text = Loc.T("Finds why your PC crashed or froze", "Bilgisayarın neden çöktüğünü ya da donduğunu bulur");
+        DuskText.Text = Loc.T("Shut down, sleep or restart on a timer", "Zamanlayıcıyla kapat, uyut ya da yeniden başlat");
         DataButton.Content = Loc.T("Open Kestrel's data folder", "Kestrel veri klasörünü aç");
         var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         Tools.ItemsSource = new List<ToolVm>
@@ -65,19 +68,19 @@ public partial class CarePage : UserControl, IPage
                 Loc.T("About a minute", "Yaklaşık bir dakika"),
                 "powershell -NoProfile -Command \"Checkpoint-Computer -Description 'Kestrel' -RestorePointType MODIFY_SETTINGS; Write-Host Done\"", true, false),
             new("\uE9F5", Loc.T("Check system files", "Sistem dosyalarını denetle"),
-                Loc.T("SFC finds and repairs damaged Windows files.", "SFC bozuk Windows dosyalarını bulur ve onarır."),
+                Loc.T("SFC finds and repairs damaged Windows files.", "Bozuk Windows dosyalarını bulur ve onarır."),
                 Loc.T("10–20 minutes", "10–20 dakika"), "sfc /scannow", true, false),
             new("\uE90F", Loc.T("Repair the Windows image", "Windows görüntüsünü onar"),
-                Loc.T("DISM downloads fresh copies of damaged components. Run before SFC if SFC can't fix something.", "DISM bozuk bileşenlerin temiz kopyalarını indirir. SFC bir şeyi düzeltemezse önce bunu çalıştır."),
+                Loc.T("DISM downloads fresh copies of damaged components. Run before SFC if SFC can't fix something.", "Windows'un bozulmuş parçalarını Microsoft'tan indirdiği temiz kopyalarla değiştirir. Sistem dosyalarını denetlemek sorunu çözmezse bunu dene."),
                 Loc.T("15–30 minutes", "15–30 dakika"), "DISM /Online /Cleanup-Image /RestoreHealth", true, false),
             new("\uE74D", Loc.T("Clean up old Windows components", "Eski Windows bileşenlerini temizle"),
-                Loc.T("Removes superseded update files from the component store.", "Bileşen deposundan yerini yenisine bırakmış güncelleme dosyalarını kaldırır."),
+                Loc.T("Removes superseded update files from the component store.", "Yerine yenisi kurulmuş eski güncelleme dosyalarını siler."),
                 Loc.T("5–15 minutes", "5–15 dakika"), "DISM /Online /Cleanup-Image /StartComponentCleanup", true, false),
             new("\uE968", Loc.T("Reset networking", "Ağı sıfırla"),
-                Loc.T("Flushes DNS and resets Winsock and TCP/IP. Fixes many “connected but no internet” cases. Needs a restart.", "DNS'i temizler, Winsock ve TCP/IP'yi sıfırlar. Çoğu “bağlı ama internet yok” durumunu çözer. Yeniden başlatma gerekir."),
+                Loc.T("Flushes DNS and resets Winsock and TCP/IP. Fixes many “connected but no internet” cases. Needs a restart.", "İnternet ayarlarını sıfırlar. Çoğu “bağlı ama internet yok” durumunu çözer. Sonrasında bilgisayarı yeniden başlatman gerekir."),
                 Loc.T("Seconds", "Saniyeler"), "ipconfig /flushdns & netsh winsock reset & netsh int ip reset", true, true),
             new("\uE895", Loc.T("Reset Windows Update", "Windows Update'i sıfırla"),
-                Loc.T("Stops the update services, sets the download cache aside and starts them again. For updates stuck failing.", "Güncelleme servislerini durdurur, indirme önbelleğini kenara alır ve yeniden başlatır. Sürekli başarısız olan güncellemeler için."),
+                Loc.T("Stops the update services, sets the download cache aside and starts them again. For updates stuck failing.", "Windows Update'i baştan başlatır. Sürekli hata veren güncellemeler için."),
                 Loc.T("A minute", "Bir dakika"),
                 $"net stop wuauserv & net stop bits & net stop cryptsvc & ren \"{win}\\SoftwareDistribution\" SoftwareDistribution.kestrel-{DateTime.Now:yyyyMMddHHmm} & net start cryptsvc & net start bits & net start wuauserv", true, false),
             new("\uE91B", Loc.T("Rebuild icon cache", "Simge önbelleğini yenile"),
@@ -242,6 +245,12 @@ public partial class CarePage : UserControl, IPage
     {
         Updates.AutoCheck = AutoUpdateToggle.IsChecked != true;
         AutoUpdateToggle.IsChecked = Updates.AutoCheck;
+    }
+
+    void OnFamily(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string slug })
+            Process.Start(new ProcessStartInfo($"https://malthen.dev/projectdetail/{slug}") { UseShellExecute = true });
     }
 
     void OnSource(object sender, RoutedEventArgs e) =>

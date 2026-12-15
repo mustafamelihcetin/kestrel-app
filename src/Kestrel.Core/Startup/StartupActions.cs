@@ -22,18 +22,18 @@ public static class StartupActions
                 break;
             case SourceKind.Service:
                 SetValue(e, e.Location, "Start", 3, RegistryValueKind.DWord, j, group,
-                    Loc.T($"Set service {e.Name} to manual start", $"{e.Name} servisi elle başlatmaya alındı"));
+                    Loc.T($"Set service {e.Name} to manual start", $"{e.Name} hizmeti artık kendiliğinden başlamayacak"));
                 break;
             case SourceKind.OfficeAddin:
                 SetValue(e, e.Data["key"], "LoadBehavior", 2, RegistryValueKind.DWord, j, group,
                     Loc.T($"Office add-in {e.Name} won't load at start", $"{e.Name} Office eklentisi açılışta yüklenmeyecek"));
                 break;
             case SourceKind.ImageHijack:
-                Capture(e, e.Data["key"], "Debugger", j, group, Loc.T($"Removed the hijack of {e.Name}", $"{e.Name} ele geçirmesi kaldırıldı"));
-                using (var k = RegistryUtil.Open(e.Data["key"], write: true)) k!.DeleteValue("Debugger", false);
+                Capture(e, e.Data["key"], "Debugger", j, group, Loc.T($"Removed the hijack of {e.Name}", $"{e.Name} üzerindeki yönlendirme kaldırıldı"));
+                using (var k = RegistryUtil.Open(e.Data["key"], write: true)) k?.DeleteValue("Debugger", false);
                 break;
             default:
-                throw new InvalidOperationException(Loc.T("This entry is shown for information only.", "Bu kayıt yalnızca bilgi içindir."));
+                throw new InvalidOperationException(Loc.T("This entry is shown for information only.", "Bu öğe yalnızca bilgi için gösteriliyor, değiştirilemez."));
         }
         e.State = EntryState.Disabled;
     }
@@ -69,7 +69,7 @@ public static class StartupActions
                 SetValue(e, e.Location, "Start", 2, RegistryValueKind.DWord, j, group, title);
                 break;
             default:
-                throw new InvalidOperationException(Loc.T("This entry is shown for information only.", "Bu kayıt yalnızca bilgi içindir."));
+                throw new InvalidOperationException(Loc.T("This entry is shown for information only.", "Bu öğe yalnızca bilgi için gösteriliyor, değiştirilemez."));
         }
         e.State = EntryState.Enabled;
     }
@@ -88,6 +88,8 @@ public static class StartupActions
             case SourceKind.RunKey or SourceKind.StartupFolder when e.Trust == TrustClass.Missing:
                 throw new InvalidOperationException(Loc.T("Its program file is gone; turn it off instead.", "Program dosyası silinmiş; ertelemek yerine kapat."));
             case SourceKind.RunKey or SourceKind.StartupFolder:
+                // Check the flag can be written before creating the task: otherwise the program would start twice.
+                using (var test = RegistryUtil.Open(e.Data["approvedKey"], write: true)) { }
                 var (exe, args) = SplitCommand(e);
                 var taskPath = TaskSource.CreateDelayed(e.Name, exe, args, seconds);
                 j.Add(new ChangeRecord
@@ -107,9 +109,9 @@ public static class StartupActions
     public static void RemoveLeftover(AutostartEntry e, Journal j)
     {
         if (e.Source != SourceKind.RunKey || e.Trust != TrustClass.Missing)
-            throw new InvalidOperationException(Loc.T("Only leftovers can be removed.", "Yalnızca artıklar kaldırılabilir."));
+            throw new InvalidOperationException(Loc.T("Only leftovers can be removed.", "Yalnızca silinmiş programların kayıtları kaldırılabilir."));
         var group = Guid.NewGuid().ToString("N");
-        var title = Loc.T($"Removed leftover {e.Name}", $"{e.Name} artığı kaldırıldı");
+        var title = Loc.T($"Removed leftover {e.Name}", $"{e.Name} kaydı temizlendi");
         Capture(e, e.Data["key"], e.Data["value"], j, group, title);
         Capture(e, e.Data["approvedKey"], e.Data["value"], j, group, title);
         using (var k = RegistryUtil.Open(e.Data["key"], write: true)) k?.DeleteValue(e.Data["value"], false);
@@ -123,6 +125,14 @@ public static class StartupActions
         string args = "";
         if (cmd.StartsWith('"')) { int end = cmd.IndexOf('"', 1); args = end > 0 ? cmd[(end + 1)..].Trim() : ""; }
         else if (cmd.StartsWith(exe, StringComparison.OrdinalIgnoreCase)) args = cmd[exe.Length..].Trim();
+        else
+        {
+            // "rundll32.exe foo.dll,Run" or "app -min" where the resolved path differs from what was typed:
+            // keep everything after the program name, or the delayed copy would start without its arguments.
+            int x = cmd.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+            int sp = x >= 0 ? x + 4 : cmd.IndexOf(' ');
+            if (sp > 0 && sp < cmd.Length) args = cmd[sp..].Trim();
+        }
         return (exe, args);
     }
 

@@ -12,31 +12,72 @@ public enum Tone { Accent, Success, Info, Caution, Critical, Neutral }
 /// and optionally how full it is (0–1) as a thin bar.</summary>
 public sealed record Stat(string Glyph, string Value, string Label, Tone Tone = Tone.Accent, double? Fraction = null);
 
-/// <summary>A page's key figures as one quiet line ("5 start with Windows · 35 off · 7 unsigned"): the same facts as
-/// the old row of cards, without four boxes competing with the list below. A warning figure gets its colour.</summary>
+/// <summary>A page's key figures as small tiles: a tinted icon, the number, what it counts. A warning figure gets its colour.</summary>
 public sealed class StatStrip : WrapPanel
 {
     public StatStrip()
     {
-        Margin = new Thickness(0, 10, 0, 0);
+        Margin = new Thickness(0, 14, -10, -10); // tiles carry a 10 px right/bottom gap; the negative margin keeps the row flush with the content edges
+        SizeChanged += (_, _) => Fit();
     }
 
     public void Set(IReadOnlyList<Stat> stats)
     {
         Children.Clear();
         Visibility = stats.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        var secondary = Application.Current.TryFindResource("TextFillColorSecondaryBrush") as Brush;
+        var res = Application.Current;
         for (int i = 0; i < stats.Count; i++)
         {
             var s = stats[i];
-            var t = new TextBlock { FontSize = 13, Margin = new Thickness(0, 0, 0, 2), Foreground = secondary };
             bool warn = s.Tone is Tone.Caution or Tone.Critical && s.Value is not ("0" or "0/0");
-            t.Inlines.Add(new System.Windows.Documents.Run(s.Value) { FontWeight = FontWeights.SemiBold, Foreground = warn ? BrushFor(s.Tone) : Application.Current.TryFindResource("TextFillColorPrimaryBrush") as Brush });
-            t.Inlines.Add(new System.Windows.Documents.Run(" " + s.Label));
-            if (i < stats.Count - 1) t.Inlines.Add(new System.Windows.Documents.Run("   ·   "));
-            System.Windows.Automation.AutomationProperties.SetName(t, $"{s.Value} {s.Label}");
-            Children.Add(t);
+            var text = new StackPanel { Margin = new Thickness(12, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock
+            {
+                Text = s.Value, FontSize = 20, FontWeight = FontWeights.SemiBold,
+                Foreground = warn ? BrushFor(s.Tone) : res.TryFindResource("TextFillColorPrimaryBrush") as Brush,
+            });
+            text.Children.Add(new TextBlock { Text = s.Label, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = res.TryFindResource("TextFillColorSecondaryBrush") as Brush });
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(Tile(s.Glyph, warn ? s.Tone : s.Tone is Tone.Caution or Tone.Critical ? Tone.Neutral : s.Tone, 34));
+            row.Children.Add(text);
+            UIElement body = row;
+            if (s.Fraction is double f)
+            {
+                // The tile's share of the whole, as a thin bar in its tone: replaces a separate split bar.
+                var track = new Grid { Height = 4, Margin = new Thickness(0, 10, 0, 0) };
+                var bg = new Border { CornerRadius = new CornerRadius(2) };
+                bg.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Clamp(f, 0, 1), GridUnitType.Star) });
+                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - Math.Clamp(f, 0, 1), GridUnitType.Star) });
+                track.Children.Add(bg); Grid.SetColumnSpan(bg, 2);
+                if (f > 0) track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = BrushFor(s.Tone == Tone.Neutral ? Tone.Neutral : s.Tone) });
+                var stack = new StackPanel();
+                stack.Children.Add(row); stack.Children.Add(track);
+                body = stack;
+            }
+            var card = new Border
+            {
+                Child = body, Padding = new Thickness(12, 10, 14, 10), Margin = new Thickness(0, 0, 10, 10),
+                CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+            System.Windows.Automation.AutomationProperties.SetName(card, $"{s.Value} {s.Label}");
+            Children.Add(card);
         }
+        Fit();
+    }
+
+    /// <summary>Equal-width tiles: all on one row when they fit (min 170 px), otherwise an even grid, never 3 + 1.</summary>
+    void Fit()
+    {
+        int n = Children.Count;
+        if (n == 0 || ActualWidth <= 0) return;
+        int cols = Math.Max(1, Math.Min(n, (int)(ActualWidth / 180)));
+        if (cols < n && n % cols != 0 && cols > 2 && n % 2 == 0) cols = 2;
+        if (cols < n && n == 4 && cols == 3) cols = 2;
+        double w = Math.Floor(ActualWidth / cols) - 10;
+        foreach (FrameworkElement c in Children) c.Width = w;
     }
 
     public static Brush BrushFor(Tone t) =>

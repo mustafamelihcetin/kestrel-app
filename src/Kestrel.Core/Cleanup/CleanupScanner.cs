@@ -110,7 +110,8 @@ public static partial class CleanupScanner
 
 public static partial class RecycleBin
 {
-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    // Natural alignment on x64 (24 bytes); Pack = 4 made it 20 and Windows answered E_INVALIDARG, so the bin always read as empty.
+    [StructLayout(LayoutKind.Sequential)]
     struct SHQUERYRBINFO { public int cbSize; public long i64Size; public long i64NumItems; }
 
     [LibraryImport("shell32.dll", EntryPoint = "SHQueryRecycleBinW", StringMarshalling = StringMarshalling.Utf16)]

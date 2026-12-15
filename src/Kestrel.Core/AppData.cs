@@ -9,6 +9,35 @@ public static class AppData
     public static string Root { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kestrel");
 
+    /// <summary>History and registry backups when Kestrel runs as admin: %ProgramData%\Kestrel\&lt;user SID&gt;, writable only by
+    /// administrators and SYSTEM (the user can read it). A program running without admin rights therefore can't plant
+    /// a change that Kestrel would later "undo" with admin rights. Null when not admin or the folder can't be secured.</summary>
+    public static string? SecureRoot => _secure.Value;
+
+    static readonly Lazy<string?> _secure = new(() =>
+    {
+        if (!Elevation.IsAdmin || IsStore) return null;
+        try
+        {
+            using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Kestrel", me.User!.Value);
+            var acl = new System.Security.AccessControl.DirectorySecurity();
+            acl.SetAccessRuleProtection(true, false); // no inherited rules: ProgramData lets users create and write files
+            var inherit = System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit;
+            var none = System.Security.AccessControl.PropagationFlags.None;
+            var allow = System.Security.AccessControl.AccessControlType.Allow;
+            acl.AddAccessRule(new(new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null), System.Security.AccessControl.FileSystemRights.FullControl, inherit, none, allow));
+            acl.AddAccessRule(new(new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.LocalSystemSid, null), System.Security.AccessControl.FileSystemRights.FullControl, inherit, none, allow));
+            acl.AddAccessRule(new(me.User, System.Security.AccessControl.FileSystemRights.ReadAndExecute, inherit, none, allow));
+            var parent = Path.GetDirectoryName(dir)!;
+            Directory.CreateDirectory(parent);
+            var info = Directory.Exists(dir) ? new DirectoryInfo(dir) : System.IO.FileSystemAclExtensions.CreateDirectory(acl, dir);
+            info.SetAccessControl(acl); // re-applied each start, in case someone loosened it
+            return dir;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidOperationException) { return null; }
+    });
+
     public static string File(string name)
     {
         Directory.CreateDirectory(Root);

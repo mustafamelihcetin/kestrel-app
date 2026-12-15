@@ -141,7 +141,7 @@ public static class RegistryCare
                 j.Add(new History.ChangeRecord
                 {
                     Title = byKey.Count() == 1 ? Loc.T($"Registry: removed {byKey.First().Title}", $"Kayıt defteri: kaldırıldı — {byKey.First().Title}")
-                                               : Loc.T($"Registry: removed {byKey.Count()} entries under {byKey.Key}", $"Kayıt defteri: {byKey.Key} altında {byKey.Count()} kayıt kaldırıldı"),
+                                               : Loc.T($"Registry: removed {byKey.Count()} entries under {byKey.Key}", $"Kayıt defterinden {byKey.Count()} boşa duran kayıt kaldırıldı"),
                     Kind = "reg-import", Group = group, Data = { ["file"] = file, ["key"] = byKey.Key },
                 });
             }

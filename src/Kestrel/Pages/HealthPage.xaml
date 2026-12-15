@@ -1,4 +1,4 @@
-<UserControl x:Class="Kestrel.Pages.HealthPage"
+﻿<UserControl x:Class="Kestrel.Pages.HealthPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls">
@@ -30,8 +30,8 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <DockPanel>
-            <Button x:Name="RescanButton" DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnRescan" />
-            <StackPanel>
+            <Button x:Name="RescanButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnRescan" />
+            <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
                 <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" TextWrapping="Wrap" />
             </StackPanel>

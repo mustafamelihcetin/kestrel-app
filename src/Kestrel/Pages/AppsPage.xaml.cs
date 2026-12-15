@@ -64,7 +64,7 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
         WingetItem.Header = Loc.T("Update all apps (winget)", "Tüm uygulamaları güncelle (winget)");
         StoreItem.Header = Loc.T("Store apps…", "Mağaza uygulamaları…");
         BuiltInsItem.Header = Loc.T("Apps that came with Windows…", "Windows'un hazır uygulamaları…");
-        Show.ItemsSource = new[] { Loc.T("Apps", "Uygulamalar"), Loc.T("Drivers and components", "Sürücü ve bileşenler"), Loc.T("Broken uninstallers", "Kaldırıcısı bozuk olanlar"), Loc.T("Everything", "Hepsi") };
+        Show.ItemsSource = new[] { Loc.T("Apps", "Uygulamalar"), Loc.T("Drivers and components", "Donanım sürücüleri ve sistem parçaları"), Loc.T("Broken uninstallers", "Kaldırıcısı bozuk olanlar"), Loc.T("Everything", "Hepsi") };
         Show.SelectedIndex = 0;
         System.Windows.Automation.AutomationProperties.SetName(Show, Loc.T("Show", "Göster"));
         SearchBox.Attach(Search, Loc.T("Search apps", "Uygulama ara"));
@@ -106,7 +106,7 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
         Stats.Set([
             new("\uE71D", apps.ToString(), Loc.T("apps", "uygulama"), Tone.Accent),
             new("\uEDA2", Format.Bytes(_all.Sum(a => a.App.Bytes)), Loc.T("on disk", "diskte"), Tone.Info),
-            new("\uEA86", (_all.Count - apps).ToString(), Loc.T("drivers and components", "sürücü ve bileşen"), Tone.Neutral),
+            new("\uEA86", (_all.Count - apps).ToString(), Loc.T("drivers and components", "sürücü ve sistem parçası"), Tone.Neutral),
             new("\uE7BA", broken.ToString(), Loc.T("missing uninstaller", "kaldırıcısı yok"), broken > 0 ? Tone.Caution : Tone.Success),
         ]);
     }
@@ -156,6 +156,9 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
         List.SelectedItem = hit; List.ScrollIntoView(hit);
         Banner.Show(BannerKind.Success, Loc.T($"Found: {hit.Name}", $"Bulundu: {hit.Name}"));
     }
+
+    /// <summary>From the title-bar search: show everything, filtered to this name.</summary>
+    public void Find(string name) { Show.SelectedIndex = 3; Search.Text = name; }
 
     void Apply()
     {
@@ -338,10 +341,10 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
         var chosen = (LeftoverList.ItemsSource as List<LeftoverVm>)?.Where(l => l.Selected).Select(l => l.Item).ToList() ?? [];
         LeftoverCard.Visibility = Visibility.Collapsed;
         if (chosen.Count == 0) return;
-        await Safety.Before(Banner, Loc.T("app leftovers", "uygulama artıkları"));
+        await Safety.Before(Banner, Loc.T("app leftovers", "silinen programlardan kalanlar"));
         var (n, failed) = Leftovers.Remove(chosen, _lastApp, Journal.Shared);
         Banner.Show(failed.Count == 0 ? BannerKind.Success : BannerKind.Caution,
-            Loc.T($"Removed {n} leftover(s).", $"{n} artık kaldırıldı.") + (failed.Count > 0 ? " " + string.Join("; ", failed) : ""));
+            Loc.T($"Removed {n} leftover(s).", $"Kalan {n} öğe kaldırıldı.") + (failed.Count > 0 ? " " + string.Join("; ", failed) : ""));
     }
 
     void OnSkipLeftovers(object sender, RoutedEventArgs e) => LeftoverCard.Visibility = Visibility.Collapsed;

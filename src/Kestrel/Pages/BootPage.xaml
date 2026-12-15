@@ -1,12 +1,12 @@
-<UserControl x:Class="Kestrel.Pages.BootPage"
+﻿<UserControl x:Class="Kestrel.Pages.BootPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="{DynamicResource PagePad}">
             <DockPanel>
-                <Button x:Name="RefreshButton" DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnRefresh" />
-                <StackPanel>
+                <Button x:Name="RefreshButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnRefresh" />
+                <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
                     <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
                 </StackPanel>

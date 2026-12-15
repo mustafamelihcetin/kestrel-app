@@ -48,7 +48,7 @@ public partial class ContextMenuPage : UserControl, IPage, IRefreshable
         Header.Text = Loc.T("Right-click menu", "Sağ tık menüsü");
         Summary.Text = Loc.T("What programs added to your right-click menu. Hide what you never use.", "Programların sağ tık menüsüne ekledikleri. Kullanmadıklarını gizle.");
         RescanButton.Content = Loc.T("Rescan", "Yeniden tara");
-        ExplorerButton.Content = Loc.T("Restart Explorer", "Explorer'ı yeniden başlat");
+        ExplorerButton.Content = Kestrel.Controls.Shell.ButtonLabel; ExplorerButton.ToolTip = Kestrel.Controls.Shell.ButtonTip;
         System.Windows.Automation.AutomationProperties.SetName(List, Header.Text);
     }
 
@@ -100,7 +100,7 @@ public partial class ContextMenuPage : UserControl, IPage, IRefreshable
             ContextMenus.Set(v.E, !v.E.Enabled, Journal.Shared);
             v.Refresh();
             if (List.ItemsSource is IReadOnlyCollection<MenuVm> all) UpdateStats(all);
-            ExplorerButton.Visibility = Visibility.Visible;
+            Kestrel.Controls.Shell.SmartRestartSoon(() => ExplorerButton.Visibility = Visibility.Visible);
             Banner.Show(BannerKind.Success, v.E.Enabled
                 ? Loc.T($"{v.Name} is back in the menu.", $"{v.Name} menüye geri geldi.")
                 : Loc.T($"{v.Name} is hidden. You can switch it back here or in History.", $"{v.Name} gizlendi. Buradan ya da Geçmiş'ten geri açabilirsin."));
@@ -114,9 +114,8 @@ public partial class ContextMenuPage : UserControl, IPage, IRefreshable
 
     void OnRestartExplorer(object sender, RoutedEventArgs e)
     {
-        foreach (var p in Process.GetProcessesByName("explorer")) { try { p.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { } }
-        // Windows restarts the shell by itself; start it in case it doesn't.
-        _ = Task.Delay(1500).ContinueWith(_ => { if (Process.GetProcessesByName("explorer").Length == 0) Process.Start("explorer.exe"); });
+        if (Kestrel.Controls.Shell.Busy && Kestrel.Controls.Dialog.Show(Window.GetWindow(this), Kestrel.Controls.Shell.ButtonTip, "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        Kestrel.Controls.Shell.Restart();
         ExplorerButton.Visibility = Visibility.Collapsed;
     }
 }

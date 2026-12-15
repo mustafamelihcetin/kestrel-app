@@ -59,7 +59,7 @@ public partial class MainWindow : Window
         Nav.ItemsSource = _entries;
         AutomationProperties.SetName(Nav, Loc.T("Sections", "Bölümler"));
 
-        AdminLabel.Text = Elevation.IsAdmin ? Loc.T("Running as admin", "Yönetici olarak çalışıyor") : Loc.T("Restart as admin", "Yönetici olarak aç");
+        AdminLabel.Text = Elevation.IsAdmin ? Loc.T("Running as admin", "Yönetici olarak çalışıyor") : Loc.T("Limited", "Sınırlı mod");
         AdminButton.IsEnabled = !Elevation.IsAdmin;
         // Already admin (the usual case since installs open without a prompt): nothing to do, so no box.
         AdminButton.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
@@ -67,6 +67,7 @@ public partial class MainWindow : Window
             ? Loc.T("Kestrel can change machine-wide settings.", "Kestrel tüm bilgisayarı etkileyen ayarları değiştirebilir.")
             : Loc.T("Restart Kestrel as administrator to change settings that affect every user.", "Tüm kullanıcıları etkileyen ayarları değiştirmek için Kestrel'i yönetici olarak yeniden aç.");
         AutomationProperties.SetName(AdminButton, AdminLabel.Text);
+        InitFind();
         _railPref = LoadRailPref();
         WindowPlacement.Restore(this);
         Closing += (_, e) =>
@@ -98,6 +99,10 @@ public partial class MainWindow : Window
         {
             var o = _entries.First(x => x.Key == "overview");
             o.Status = score.ToString(); o.Alert = score < 60;
+            MiniRing.Value = score;
+            RailLabel.Text = Loc.T("Your PC", "Bilgisayarın");
+            RailVerdict.Text = Core.Health.Verdict(score);
+            _scored = true; ApplyRailCard();
         });
         Core.History.Journal.Shared.Changed += () => Dispatcher.BeginInvoke(() => _ = RefreshRail());
         var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
@@ -145,10 +150,16 @@ public partial class MainWindow : Window
             long reclaim = await SystemState.Reclaimable();
             E("cleanup").Status = Format.Bytes(reclaim);
             E("cleanup").Alert = reclaim > 5L * 1024 * 1024 * 1024;
+            RailClean.Content = Loc.T($"Clean {Format.Bytes(reclaim)}", $"{Format.Bytes(reclaim)} temizle");
+            RailClean.Visibility = reclaim > 100L * 1024 * 1024 ? Visibility.Visible : Visibility.Collapsed;
             int apps = (await SystemState.InstalledApps()).Count;
             E("apps").Status = apps.ToString();
             int undoable = Core.History.Journal.Shared.Records.Where(r => r.CanUndo && !r.Undone).Select(r => r.Group).Distinct().Count();
-            E("tweaks").Status = undoable > 0 ? Loc.T($"{undoable} undoable", $"{undoable} geri alınabilir") : "";
+            RailUndo.Content = Loc.T($"{undoable} changes can be undone", $"Kestrel'in yaptıkları ({undoable})");
+            RailUndo.Visibility = undoable > 0 ? Visibility.Visible : Visibility.Collapsed;
+            E("tweaks").Status = undoable > 0 ? Loc.T($"{undoable} undoable", $"{undoable} değişiklik") : "";
+            // The rail card's score comes from the overview check; run it in the background if that page hasn't been opened.
+            if (!_scored) { var o = E("overview"); o.Page ??= o.Make(); if (o.Page is IPage ip && Host.Content != o.Page) ip.OnShown(); }
             Checked.Text = Loc.T($"Checked at {DateTime.Now:HH:mm}", $"{DateTime.Now:HH:mm} itibarıyla güncel");
             Checked.ToolTip = Loc.T("Everything Kestrel changes can be undone in History.", "Kestrel'in yaptığı her değişiklik Geçmiş'ten geri alınabilir.");
         }
@@ -164,6 +175,11 @@ public partial class MainWindow : Window
         Topmost = true; Topmost = false;
         Focus();
     }
+
+    bool _scored, _railOpen = true;
+    void ApplyRailCard() => RailCard.Visibility = _scored && _railOpen && ActualHeight >= 560 ? Visibility.Visible : Visibility.Collapsed;
+    void OnRailClean(object sender, RoutedEventArgs e) => Navigate("cleanup");
+    void OnRailUndo(object sender, RoutedEventArgs e) => Navigate("history");
 
     public void Navigate(string key)
     {
@@ -195,6 +211,8 @@ public partial class MainWindow : Window
 
     void OnSizeChanged(object sender, SizeChangedEventArgs? e)
     {
+        if (RailCard is not null) ApplyRailCard();
+        if (FindHost is not null) ApplyFindWidth(ActualWidth);
         double width = ActualWidth / _scale;
         var w = width >= 1280 ? WidthClass.Wide : width >= 800 ? WidthClass.Medium : WidthClass.Narrow;
         if (w == _width) return;
@@ -211,6 +229,7 @@ public partial class MainWindow : Window
         bool open = _width == WidthClass.Narrow ? _railOpenNarrow : _railPref ?? _width == WidthClass.Wide;
         RailColumn.Width = new GridLength(open ? 220 : 56);
         Checked.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        _railOpen = open; ApplyRailCard();
         foreach (var entry in _entries) entry.LabelVisibility = open ? Visibility.Visible : Visibility.Collapsed;
         var label = open ? Loc.T("Collapse menu", "Menüyü daralt") : Loc.T("Expand menu", "Menüyü genişlet");
         RailToggle.ToolTip = label; System.Windows.Automation.AutomationProperties.SetName(RailToggle, label);

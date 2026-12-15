@@ -16,6 +16,9 @@ public sealed class ChangeRecord
     public bool Undone { get; set; }
     /// <summary>Changes made together (one click) share a group and can be undone together.</summary>
     public string? Group { get; set; }
+    /// <summary>Came from the user-writable journal of a session without admin rights: when Kestrel runs as admin
+    /// it only undoes such a record if that needs no admin rights (a value under HKCU).</summary>
+    public bool Untrusted { get; set; }
 }
 
 /// <summary>Append-only list of changes, saved as JSON under %LocalAppData%\Kestrel.</summary>
@@ -27,7 +30,37 @@ public sealed class Journal
 
     public List<ChangeRecord> Records { get; private set; } = [];
 
-    public static Journal Shared { get; } = new(AppData.File("journal.json"));
+    public static Journal Shared { get; } = Open();
+
+    /// <summary>As admin: the protected journal, taking in what sessions without admin rights recorded meanwhile.
+    /// The very first move trusts the existing journal (it was written by Kestrel before this protection existed).</summary>
+    static Journal Open()
+    {
+        var user = AppData.File("journal.json");
+        if (AppData.SecureRoot is not { } secure) return new Journal(user);
+        var path = Path.Combine(secure, "journal.json");
+        bool first = !File.Exists(path);
+        var j = new Journal(path);
+        if (File.Exists(user))
+        {
+            try
+            {
+                var add = JsonSerializer.Deserialize<List<ChangeRecord>>(File.ReadAllText(user)) ?? [];
+                var known = j.Records.Select(r => r.Id).ToHashSet();
+                var fresh = add.Where(r => !known.Contains(r.Id)).ToList();
+                foreach (var r in fresh) r.Untrusted |= !first;
+                if (fresh.Count > 0) j.AddRange(fresh);
+                File.Move(user, user + ".moved", overwrite: true);
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { }
+        }
+        return j;
+    }
+
+    void AddRange(List<ChangeRecord> rs)
+    {
+        lock (_lock) { Records.AddRange(rs); Records.Sort((a, b) => a.Time.CompareTo(b.Time)); Save(); }
+    }
 
     public Journal(string path)
     {

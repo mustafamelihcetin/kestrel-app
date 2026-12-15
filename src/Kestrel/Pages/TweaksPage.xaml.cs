@@ -68,7 +68,7 @@ public partial class TweaksPage : UserControl, IPage
         StrictButton.Content = Loc.T("Strict privacy…", "Sıkı gizlilik…");
         StrictButton.ToolTip = Loc.T("Recommended settings plus every optional privacy, AI and Edge setting. You see the list first.",
                                      "Önerilenler ve tüm isteğe bağlı gizlilik, yapay zekâ ve Edge ayarları. Önce listeyi görürsün.");
-        ExplorerButton.Content = Loc.T("Restart Explorer", "Explorer'ı yeniden başlat");
+        ExplorerButton.Content = Kestrel.Controls.Shell.ButtonLabel; ExplorerButton.ToolTip = Kestrel.Controls.Shell.ButtonTip;
         System.Windows.Automation.AutomationProperties.SetName(Groups, Header.Text);
         _items = Catalog.All().Select(t => new TweakVm(t)).ToList();
         Groups.ItemsSource = _items.GroupBy(i => i.T.Category).Select(g => new TweakGroup(g.Key switch
@@ -169,7 +169,7 @@ public partial class TweaksPage : UserControl, IPage
     {
         v.Refresh();
         UpdateStats();
-        if (v.T.RestartExplorer) ExplorerButton.Visibility = Visibility.Visible;
+        if (v.T.RestartExplorer) Kestrel.Controls.Shell.SmartRestartSoon(() => ExplorerButton.Visibility = Visibility.Visible);
         Banner.Show(BannerKind.Success, message + (v.T.Restart ? Loc.T(" Restart to apply it.", " Geçerli olması için yeniden başlat.") : (v.T.SignOut ? Loc.T(" Sign out to see it.", " Görmek için oturumu kapatıp aç.") : "")));
     }
 
@@ -189,7 +189,7 @@ public partial class TweaksPage : UserControl, IPage
         await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
         foreach (var v in todo) { v.T.Apply(Journal.Shared); v.Refresh(); }
         UpdateStats();
-        if (todo.Any(t => t.T.RestartExplorer)) ExplorerButton.Visibility = Visibility.Visible;
+        if (todo.Any(t => t.T.RestartExplorer)) Kestrel.Controls.Shell.SmartRestartSoon(() => ExplorerButton.Visibility = Visibility.Visible);
         Banner.Show(BannerKind.Success, Loc.T($"Turned on {todo.Count} recommended settings. Each can be switched back here or in History.",
                                               $"{todo.Count} önerilen ayar açıldı. Her biri burada ya da Geçmiş'te geri alınabilir."));
     }
@@ -215,15 +215,14 @@ public partial class TweaksPage : UserControl, IPage
         await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));
         foreach (var v in todo) { v.T.Apply(Journal.Shared); v.Refresh(); }
         UpdateStats();
-        if (todo.Any(t => t.T.RestartExplorer)) ExplorerButton.Visibility = Visibility.Visible;
+        if (todo.Any(t => t.T.RestartExplorer)) Kestrel.Controls.Shell.SmartRestartSoon(() => ExplorerButton.Visibility = Visibility.Visible);
         Banner.Show(BannerKind.Success, Loc.T($"Turned on {todo.Count} settings.", $"{todo.Count} ayar açıldı."));
     }
 
     void OnRestartExplorer(object sender, RoutedEventArgs e)
     {
-        foreach (var p in Process.GetProcessesByName("explorer")) { try { p.Kill(); } catch { } }
-        // Windows restarts the shell by itself; start it in case it doesn't.
-        _ = Task.Delay(1500).ContinueWith(_ => { if (Process.GetProcessesByName("explorer").Length == 0) Process.Start("explorer.exe"); });
+        if (Kestrel.Controls.Shell.Busy && Kestrel.Controls.Dialog.Show(Window.GetWindow(this), Kestrel.Controls.Shell.ButtonTip, "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        Kestrel.Controls.Shell.Restart();
         ExplorerButton.Visibility = Visibility.Collapsed;
     }
 }

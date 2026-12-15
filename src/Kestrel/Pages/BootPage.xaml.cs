@@ -118,7 +118,7 @@ public partial class BootPage : UserControl, IPage
     {
         CulpritKind.App => Loc.T("app", "uygulama"),
         CulpritKind.Driver => Loc.T("driver", "sürücü"),
-        CulpritKind.Service => Loc.T("service", "servis"),
+        CulpritKind.Service => Loc.T("service", "hizmet"),
         _ => Loc.T("other", "diğer"),
     };
 

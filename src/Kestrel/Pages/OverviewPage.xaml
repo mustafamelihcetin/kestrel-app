@@ -13,14 +13,24 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Hero: a glow in the verdict's colour behind the ring, the sentence, one action -->
+            <!-- Hero: a raised card tinted in the verdict's colour, the ring, the sentence, one action -->
+            <Border Style="{StaticResource Card}" CornerRadius="14" Padding="28,24" ClipToBounds="True">
+            <Grid>
+                <Border Margin="-28,-24" CornerRadius="14" IsHitTestVisible="False">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.6">
+                            <GradientStop x:Name="TintStop" Color="#2EF2A93B" Offset="0" />
+                            <GradientStop Color="#00F2A93B" Offset="0.75" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Grid Width="220" Height="220" Margin="-20,-20,0,-20">
+                <Grid Width="200" Height="200" Margin="-16,-16,0,-16">
                     <Ellipse x:Name="Glow" Width="220" Height="220" Opacity="0.55">
                         <Ellipse.Fill>
                             <RadialGradientBrush>
@@ -49,12 +59,13 @@
                     </StackPanel>
                 </Button>
             </Grid>
+            </Grid>
+            </Border>
 
             <c:Banner x:Name="Banner" Grid.Row="1" Margin="0,20,0,0" />
 
-            <!-- Four figures on one band: no boxes, hairlines between them -->
-            <Border Grid.Row="2" Margin="0,28,0,0" Padding="0,16" BorderThickness="0,1"
-                    BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <!-- Four figures, each on its own tile with an icon chip -->
+            <Border Grid.Row="2" Margin="-6,20,-6,0">
                 <ItemsControl x:Name="Stats" Focusable="False" Visibility="Collapsed">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -63,10 +74,15 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="24,0" Margin="0,8,0,8">
+                            <Border Style="{StaticResource Card}" CornerRadius="12" Padding="18,16" Margin="6">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" FontSize="12" />
-                                    <TextBlock Text="{Binding Value}" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
+                                    <DockPanel>
+                                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AccentSoft}">
+                                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Value}" FontSize="30" FontWeight="SemiBold" Margin="0,10,0,0" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Border>
@@ -76,7 +92,7 @@
             </Border>
 
             <!-- What to do, and what changed lately -->
-            <Grid x:Name="Columns" Grid.Row="3" Margin="0,32,0,0">
+            <Grid x:Name="Columns" Grid.Row="3" Margin="0,28,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition x:Name="SideGap" Width="40" />
@@ -89,10 +105,11 @@
 
                 <StackPanel x:Name="Main">
                     <TextBlock x:Name="TodoHeader" Style="{StaticResource Subtitle}" Margin="0,0,0,8" Visibility="Collapsed" />
-                    <ItemsControl x:Name="Todo" Focusable="False">
+                    <Border Style="{StaticResource Card}" CornerRadius="12" Padding="0" ClipToBounds="True">
+                    <ItemsControl x:Name="Todo" Focusable="False" Margin="0,0,0,-1">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Padding="0,14" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                <Border Padding="18,14" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="36" />
@@ -113,18 +130,28 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </Border>
                 </StackPanel>
 
                 <StackPanel x:Name="Side" Grid.Column="2">
+                    <Border Style="{StaticResource Card}" CornerRadius="12" Padding="18,16">
+                    <StackPanel>
                     <TextBlock x:Name="BootHeader" Style="{StaticResource Subtitle}" />
                     <TextBlock x:Name="BootNote" Style="{StaticResource Caption}" Margin="0,2,0,10" />
                     <c:LiveChart x:Name="BootChart" Height="110" Stroke="{DynamicResource Accent}" />
                     <c:BarChart x:Name="BootBars" Visibility="Collapsed" />
+                    </StackPanel>
+                    </Border>
 
-                    <TextBlock x:Name="CleanHeader" Style="{StaticResource Subtitle}" Margin="0,28,0,0" />
+                    <Border Style="{StaticResource Card}" CornerRadius="12" Padding="18,16" Margin="0,12,0,0">
+                    <StackPanel>
+                    <TextBlock x:Name="CleanHeader" Style="{StaticResource Subtitle}" />
                     <TextBlock x:Name="CleanNote" Style="{StaticResource Caption}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                    </Border>
 
-                    <StackPanel x:Name="NewCard" Margin="0,28,0,0" Visibility="Collapsed">
+                    <Border Style="{StaticResource Card}" CornerRadius="12" Padding="18,16" Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=NewCard}">
+                    <StackPanel x:Name="NewCard" Visibility="Collapsed">
                         <TextBlock x:Name="NewHeader" Style="{StaticResource Subtitle}" />
                         <ItemsControl x:Name="NewItems" Margin="0,8,0,0" Focusable="False">
                             <ItemsControl.ItemTemplate>
@@ -145,6 +172,7 @@
                         <Button x:Name="NewButton" Style="{StaticResource LinkButton}" Click="OnNew" HorizontalAlignment="Left" Margin="0,6,0,0" />
                         <TextBlock x:Name="NewList" Visibility="Collapsed" />
                     </StackPanel>
+                    </Border>
                 </StackPanel>
             </Grid>
         </Grid>

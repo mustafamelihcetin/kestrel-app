@@ -23,6 +23,7 @@
   <ItemGroup>
     <Resource Include="Assets\kestrel.ico" />
     <Resource Include="Assets\kestrel.png" />
+    <Resource Include="Assets\family\*.ico" />
   </ItemGroup>
 
   <ItemGroup>

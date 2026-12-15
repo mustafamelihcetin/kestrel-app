@@ -16,7 +16,9 @@ public static class SearchBox
         {
             Stretch = Stretch.None,
             AlignmentX = AlignmentX.Left,
-            Visual = new TextBlock { Text = placeholder, Margin = new(10, 0, 0, 0), Opacity = 0.65 },
+            Visual = new TextBlock { Text = placeholder, Opacity = 0.65 },
+            // A VisualBrush ignores its visual's margin; shift it so the hint starts where typed text starts.
+            Transform = new TranslateTransform(11, 0),
         };
         ((TextBlock)hint.Visual).SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         void Update()

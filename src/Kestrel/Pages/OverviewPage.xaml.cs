@@ -154,6 +154,7 @@ public partial class OverviewPage : UserControl, IPage
             FillSide(boot);
             var tone = (System.Windows.Media.SolidColorBrush)FindResource(score >= 80 ? "Success" : score >= 55 ? "Accent" : "Critical");
             GlowStop.Color = System.Windows.Media.Color.FromArgb(0x66, tone.Color.R, tone.Color.G, tone.Color.B);
+            TintStop.Color = System.Windows.Media.Color.FromArgb(0x2E, tone.Color.R, tone.Color.G, tone.Color.B);
             ScoreChanged?.Invoke(score);
             Verdict.Text = Health.Verdict(score);
             var worst = factors.FirstOrDefault(f => f.Severity != Severity.Good);
