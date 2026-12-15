@@ -19,13 +19,14 @@ public sealed class DesktopCard : Window
                     _diskRow = new("\uEDA2", "C:", bar: true),
                     _bootRow = new("\uE7E8", Loc.T("Last boot", "Son açılış"), bar: false),
                     _cpuRow = new("\uE9D9", Loc.T("Processor", "İşlemci"), bar: true),
-                    _upRow = new("\uE916", Loc.T("On for", "Açık kalma süresi"), bar: false);
+                    _upRow = new("\uE916", Loc.T("On for", "Açık kalma süresi"), bar: false),
+                    _gpuRow = new("\uE7F4", Loc.T("Graphics card", "Ekran kartı"), bar: true);
     readonly StackPanel _rows = new();
 
     /// <summary>What the card shows, in this order; the user picks from the gear menu or a right-click.</summary>
     static readonly (string Id, string En, string Tr)[] Choices =
     [
-        ("memory", "Memory", "Bellek"), ("cpu", "Processor", "İşlemci"), ("disk", "Free space", "Boş alan"),
+        ("memory", "Memory", "Bellek"), ("cpu", "Processor", "İşlemci"), ("gpu", "Graphics card", "Ekran kartı"), ("disk", "Free space", "Boş alan"),
         ("uptime", "Time since restart", "Açık kalma süresi"), ("boot", "Last boot time", "Son açılış süresi"),
     ];
 
@@ -42,7 +43,77 @@ public sealed class DesktopCard : Window
         set { try { File.WriteAllText(PrefsFile, string.Join(",", value)); } catch (IOException) { } }
     }
 
-    Metric Row(string id) => id switch { "memory" => _memRow, "cpu" => _cpuRow, "disk" => _diskRow, "uptime" => _upRow, _ => _bootRow };
+    static string LookFile => AppData.File("card-look.txt");
+
+    /// <summary>How solid the card's background is: 1 opaque, lower lets the wallpaper show through. Text stays fully opaque.</summary>
+    static double Look
+    {
+        get { try { return double.TryParse(File.ReadAllText(LookFile), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, 0.5, 1) : 1; } catch (IOException) { return 1; } }
+        set { try { File.WriteAllText(LookFile, value.ToString(System.Globalization.CultureInfo.InvariantCulture)); } catch (IOException) { } }
+    }
+
+    Border? _surface;
+
+    void ApplyLook()
+    {
+        if (_surface is null) return;
+        var c = (Application.Current.TryFindResource("SolidBackgroundFillColorBase") as Color?)
+                ?? ((Application.Current.TryFindResource("SolidBackgroundFillColorBaseBrush") as SolidColorBrush)?.Color ?? Colors.Black);
+        _surface.Background = new SolidColorBrush(Color.FromArgb((byte)(Look * 255), c.R, c.G, c.B));
+        _surface.Effect = Look >= 0.99 ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 2, Opacity = 0.2 } : null; // a shadow under glass looks dirty
+    }
+
+    /// <summary>Dropped within 24 px of a screen edge, the card snaps flush against it, top and corners included.</summary>
+    void Snap()
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var mon = MonitorFromWindow(hwnd, 2);
+        var info = new MonitorInfo { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(mon, ref info)) return;
+        var toDip = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
+        var tl = toDip.Transform(new Point(info.Work.Left, info.Work.Top));
+        var br = toDip.Transform(new Point(info.Work.Right, info.Work.Bottom));
+        const double near = 24, gap = -8; // the window's 8 px shadow margin goes past the edge: the card itself sits flush
+        double l = Left, t = Top;
+        if (Math.Abs(l - tl.X) < near) l = tl.X + gap;
+        if (Math.Abs(l + ActualWidth - br.X) < near) l = br.X - ActualWidth - gap;
+        if (Math.Abs(t - tl.Y) < near) t = tl.Y + gap;
+        if (Math.Abs(t + ActualHeight - br.Y) < near) t = br.Y - ActualHeight - gap;
+        Left = l; Top = t;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct Rect32 { public int Left, Top, Right, Bottom; }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct MonitorInfo { public int cbSize; public Rect32 Monitor, Work; public uint Flags; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr mon, ref MonitorInfo info);
+
+    Metric Row(string id) => id switch { "memory" => _memRow, "cpu" => _cpuRow, "gpu" => _gpuRow, "disk" => _diskRow, "uptime" => _upRow, _ => _bootRow };
+
+    bool _gpuBusy;
+
+    /// <summary>The GPU counters take a moment to query, so they're read off the window's thread.</summary>
+    async void RefreshGpu()
+    {
+        if (_gpuBusy || _gpuRow.Root.Parent is null) return;
+        _gpuBusy = true;
+        try
+        {
+            var g = await Task.Run(Core.Checks.Gpu.Read);
+            if (g is null) { _gpuRow.Value.Text = "—"; _gpuRow.Note.Text = Loc.T("no data", "veri yok"); return; }
+            _gpuRow.Value.Text = Loc.IsTurkish ? $"%{g.Busy * 100:0}" : $"{g.Busy * 100:0}%";
+            _gpuRow.Bar!.Value = g.Busy;
+            var mem = g.MemoryTotal > 0 ? $"{Format.Bytes(g.MemoryUsed)} / {Format.Bytes(g.MemoryTotal)}" : Format.Bytes(g.MemoryUsed);
+            // Temperature only when the driver reports it (the source Task Manager uses); never a guessed figure.
+            _gpuRow.Note.Text = g.Celsius is { } c ? $"{c:0}°C · {mem}" : mem;
+            bool hot = g.Celsius > 85, warm = g.Celsius > 75;
+            _gpuRow.Tone(hot || g.Busy > 0.85 ? "Critical" : warm || g.Busy > 0.5 ? "Caution" : "Success");
+        }
+        finally { _gpuBusy = false; }
+    }
 
     void Arrange()
     {
@@ -54,7 +125,8 @@ public sealed class DesktopCard : Window
 
     ContextMenu Menu()
     {
-        var m = new ContextMenu();
+        // Its own text font: a menu opened from the gear button would otherwise inherit the icon font and draw boxes.
+        var m = new ContextMenu { FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), FontSize = 13 };
         m.Items.Add(new MenuItem { Header = Loc.T("Show on the card", "Kartta göster"), IsEnabled = false });
         var shown = Shown;
         foreach (var c in Choices)
@@ -66,6 +138,14 @@ public sealed class DesktopCard : Window
                 if (item.IsChecked) s.Add(c.Id); else if (s.Count > 1) s.Remove(c.Id); else item.IsChecked = true; // never an empty card
                 Shown = s; Arrange();
             };
+            m.Items.Add(item);
+        }
+        m.Items.Add(new Separator());
+        m.Items.Add(new MenuItem { Header = Loc.T("Look", "Görünüm"), IsEnabled = false });
+        foreach (var (op, en, tr) in new[] { (1.0, "Solid", "Opak"), (0.85, "Slightly see-through", "Hafif saydam"), (0.65, "See-through", "Saydam") })
+        {
+            var item = new MenuItem { Header = Loc.T(en, tr), IsCheckable = true, IsChecked = Math.Abs(Look - op) < 0.01, StaysOpenOnClick = false };
+            item.Click += (_, _) => { Look = op; ApplyLook(); };
             m.Items.Add(item);
         }
         m.Items.Add(new Separator());
@@ -173,7 +253,9 @@ public sealed class DesktopCard : Window
 
         // Drag to move; a click without moving opens Kestrel.
         Point down = default;
-        border.MouseLeftButtonDown += (_, e) => { down = e.GetPosition(this); DragMove(); };
+        border.MouseLeftButtonDown += (_, e) => { down = e.GetPosition(this); DragMove(); Snap(); SavePlace(); };
+        _surface = border;
+        ApplyLook();
         border.MouseRightButtonUp += (_, e) => { var m = Menu(); m.PlacementTarget = border; m.IsOpen = true; e.Handled = true; };
         border.MouseLeftButtonUp += (_, e) => { if ((e.GetPosition(this) - down).Length < 3) OpenKestrel(); SavePlace(); };
         KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) OpenKestrel(); };
@@ -229,9 +311,12 @@ public sealed class DesktopCard : Window
             _cpuRow.Note.Text = busy > 0.85 ? Loc.T("very busy", "çok yoğun") : busy > 0.5 ? Loc.T("busy", "yoğun") : Loc.T("calm", "sakin");
             _cpuRow.Tone(busy > 0.85 ? "Critical" : busy > 0.5 ? "Caution" : "Success");
         }
+        RefreshGpu();
         // Time since restart: many slow-downs are just a PC that hasn't restarted in weeks (fast startup doesn't count as one).
         var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
-        _upRow.Value.Text = up.TotalDays >= 1 ? Loc.T($"{(int)up.TotalDays} d {up.Hours} h", $"{(int)up.TotalDays} gün {up.Hours} sa") : Loc.T($"{up.Hours} h {up.Minutes} min", $"{up.Hours} sa {up.Minutes} dk");
+        _upRow.Value.Text = up.TotalDays >= 1 ? Loc.T($"{(int)up.TotalDays} d {up.Hours} h", $"{(int)up.TotalDays} gün {up.Hours} sa")
+                          : up.TotalHours >= 1 ? Loc.T($"{up.Hours} h {up.Minutes} min", $"{up.Hours} sa {up.Minutes} dk")
+                          : Loc.T($"{up.Minutes} min", $"{up.Minutes} dk");
         _upRow.Note.Text = up.TotalDays >= 7 ? Loc.T("restart soon", "yeniden başlat") : "";
         _upRow.Tone(up.TotalDays >= 7 ? "Caution" : "Success");
         System.Windows.Automation.AutomationProperties.SetName(this, string.Join(". ", new[] { _memRow, _diskRow, _bootRow }

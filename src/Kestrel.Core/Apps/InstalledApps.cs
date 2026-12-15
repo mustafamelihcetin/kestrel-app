@@ -145,13 +145,18 @@ public static partial class InstalledApps
 
     /// <summary>Runs the program's own uninstaller and waits for it. MSI installs are switched from
     /// /I (repair) to /X (remove).</summary>
-    public static async Task<int> Uninstall(InstalledApp app, bool quiet = false)
+    public static async Task<int> Uninstall(InstalledApp app, bool quiet = false, int graceSeconds = 120)
     {
         // Only the app's own declared quiet command; Kestrel never guesses silent switches.
         var cmd = (quiet && app.QuietUninstallString.Trim().Length > 0 ? app.QuietUninstallString : app.UninstallString).Trim();
         var m = MsiGuid().Match(cmd);
         ProcessStartInfo psi;
-        if (cmd.Contains("msiexec", StringComparison.OrdinalIgnoreCase) && m.Success)
+        // A launcher link (steam://uninstall/…): handed to Explorer, so it reaches the launcher already running as the
+        // user instead of starting a second copy with Kestrel's admin rights.
+        var link = cmd.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(a => a.Trim('"')).FirstOrDefault(a => a.Contains("://"));
+        if (link is not null && Launcher(app) is not null)
+            psi = new ProcessStartInfo("explorer.exe", "\"" + link + "\"");
+        else if (cmd.Contains("msiexec", StringComparison.OrdinalIgnoreCase) && m.Success)
             psi = new ProcessStartInfo("msiexec.exe", $"/X{m.Value}");
         else
         {
@@ -164,11 +169,28 @@ public static partial class InstalledApps
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Uninstaller did not start");
         await p.WaitForExitAsync();
         // Many uninstallers copy themselves to %TEMP% and exit at once; give the real one time to finish.
-        for (int i = 0; i < 120 && StillInstalled(app); i++) await Task.Delay(1000);
+        for (int i = 0; i < graceSeconds && StillInstalled(app); i++) await Task.Delay(1000);
         return p.ExitCode;
     }
 
     public static bool StillInstalled(InstalledApp app) => RegistryUtil.KeyExists(app.RegistryKey);
+
+    static readonly (string Token, string Name)[] Launchers =
+    [
+        ("steam://", "Steam"), ("gfclient://", "Gameforge"), ("com.epicgames.launcher://", "Epic Games"), ("uplay://", "Ubisoft Connect"),
+        ("origin2://", "EA app"), ("eadesktop", "EA app"), ("battlenet://", "Battle.net"), ("Battle.net", "Battle.net"),
+        ("goggalaxy://", "GOG Galaxy"), ("Rockstar Games\\Launcher", "Rockstar Games Launcher"),
+    ];
+
+    /// <summary>The game launcher that removes this program in its own window (Steam, Gameforge…), or null.
+    /// Those uninstallers only pass the request on and return at once; the user confirms in the launcher.</summary>
+    public static string? Launcher(InstalledApp app)
+    {
+        var cmd = app.UninstallString;
+        foreach (var (token, name) in Launchers)
+            if (cmd.Contains(token, StringComparison.OrdinalIgnoreCase)) return name;
+        return cmd.Contains("://") ? Path.GetFileNameWithoutExtension(CommandLine.ExtractPath(cmd) ?? "") is { Length: > 0 } exe ? exe : null : null;
+    }
 
     [GeneratedRegex(@"\{[0-9A-Fa-f\-]{36}\}")]
     private static partial Regex MsiGuid();

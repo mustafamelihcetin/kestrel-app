@@ -93,6 +93,7 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
         Loading.Visibility = Visibility.Collapsed;
         UpdateSummary();
         Apply();
+        _ = Reconcile();
         // Sizes the installers didn't report, measured in the background; the list fills in when done.
         await Task.Run(() => InstalledApps.MeasureMissing(_all.Select(a => a.App).ToList()));
         UpdateSummary();
@@ -276,29 +277,99 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
                 "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         BatchButton.IsEnabled = false;
         var done = new List<AppVm>();
-        foreach (var v in picked) if (await UninstallOne(v, quiet: true)) done.Add(v);
+        int waiting = 0;
+        foreach (var v in picked)
+            switch (await UninstallOne(v, quiet: true, inBatch: true))
+            {
+                case Outcome.Removed: done.Add(v); break;
+                case Outcome.Waiting: waiting++; break;
+            }
         BatchButton.IsEnabled = true;
         UpdateBatch();
+        int failed = picked.Count - done.Count - waiting;
         if (done.Count < picked.Count)
-            Banner.Show(BannerKind.Caution, Loc.T($"{done.Count} of {picked.Count} removed. The rest are still installed.", $"{picked.Count} uygulamanın {done.Count} tanesi kaldırıldı. Diğerleri hâlâ kurulu."));
+            Banner.Show(BannerKind.Info, (Loc.IsTurkish ? $"{picked.Count} uygulamanın {done.Count} tanesi kaldırıldı." : $"{done.Count} of {picked.Count} removed.")
+                + (waiting > 0 ? Loc.T($" {waiting} still finishing (Steam and similar ask you first); Kestrel notices when they're gone.", $" {waiting} tanesi hâlâ bitiyor (Steam gibi olanlar önce sana sorar); bittiğinde Kestrel fark eder.") : "")
+                + (failed > 0 ? Loc.T($" {failed} could not be removed.", $" {failed} tanesi kaldırılamadı.") : ""));
         if (done.Count > 0) await ShowLeftovers(done, keepBanner: done.Count < picked.Count);
     }
 
-    async Task<bool> UninstallOne(AppVm v, bool quiet)
+    enum Outcome { Removed, Waiting, Failed }
+
+    async Task<bool> UninstallOne(AppVm v, bool quiet) => await UninstallOne(v, quiet, inBatch: false) == Outcome.Removed;
+
+    /// <summary>Runs the uninstaller. If the program is still there when that returns, it isn't a failure yet: Steam,
+    /// Epic and the like hand the job to their own window and ask first. Kestrel keeps watching (also across restarts)
+    /// and finishes the job (History, leftovers) the moment the program is gone.</summary>
+    async Task<Outcome> UninstallOne(AppVm v, bool quiet, bool inBatch)
     {
-        Banner.Show(BannerKind.Info, Loc.T($"Waiting for {v.Name}'s uninstaller to finish…", $"{v.Name} kaldırıcısının bitmesi bekleniyor…"));
-        try { await InstalledApps.Uninstall(v.App, quiet); }
-        catch (Exception ex) { Banner.Show(BannerKind.Critical, ex.Message); return false; }
+        var launcher = InstalledApps.Launcher(v.App);
+        Banner.Show(BannerKind.Info, launcher is null
+            ? Loc.T($"Waiting for {v.Name}'s uninstaller to finish…", $"{v.Name} kaldırıcısının bitmesi bekleniyor…")
+            : Loc.T($"{v.Name} is removed by {launcher}. Confirm it in the {launcher} window (it may be behind other windows or by the clock); Kestrel notices when it's gone.",
+                    $"{v.Name}, {launcher} üzerinden kaldırılıyor. {launcher} penceresinde onayla (başka pencerelerin arkasında ya da saatin yanında olabilir); bittiğinde Kestrel fark eder."));
+        try { await InstalledApps.Uninstall(v.App, quiet, graceSeconds: launcher is not null ? 15 : inBatch ? 20 : 120); }
+        catch (Exception ex) { Banner.Show(BannerKind.Critical, ex.Message); return Outcome.Failed; }
         if (InstalledApps.StillInstalled(v.App))
         {
-            Banner.Show(BannerKind.Caution, Loc.T($"{v.Name} is still installed — the uninstaller was cancelled or needs a restart.", $"{v.Name} hâlâ kurulu — kaldırıcı iptal edildi ya da yeniden başlatma gerekiyor."));
-            return false;
+            PendingUninstalls.Add(v.App);
+            _ = WatchUntilGone(v);
+            if (!inBatch && launcher is null)
+                Banner.Show(BannerKind.Info, Loc.T($"{v.Name} isn't gone yet. If its uninstaller (or Steam) is asking you something, answer it; Kestrel notices when it's done and shows what it left behind.",
+                                                   $"{v.Name} henüz kaldırılmadı. Kaldırıcısı (ya da Steam) sana bir şey soruyorsa yanıtla; bittiğinde Kestrel fark edip geride kalanları gösterecek."));
+            return Outcome.Waiting;
         }
+        Finished(v);
+        return Outcome.Removed;
+    }
+
+    /// <summary>The program is gone: History, off the list, nothing left to watch.</summary>
+    void Finished(AppVm v)
+    {
+        PendingUninstalls.Remove(v.App);
         Journal.Shared.Add(new ChangeRecord { Title = Loc.T($"Uninstalled {v.Name}", $"{v.Name} kaldırıldı"), Kind = "uninstall", CanUndo = false });
         v.Selected = false;
         _all.Remove(v);
         Apply();
-        return true;
+        UpdateSummary();
+    }
+
+    readonly HashSet<string> _watching = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Checks every few seconds for up to an hour; after that the next start of the page picks it up again.</summary>
+    async Task WatchUntilGone(AppVm v)
+    {
+        if (!_watching.Add(v.App.RegistryKey)) return;
+        try
+        {
+            for (int i = 0; i < 1200; i++)
+            {
+                await Task.Delay(3000);
+                if (InstalledApps.StillInstalled(v.App)) continue;
+                // Leftovers are only offered when no other step is on screen; otherwise after it.
+                while (_busy || LeftoverCard.Visibility == Visibility.Visible) await Task.Delay(1000);
+                Finished(v);
+                await ShowLeftovers([v]);
+                return;
+            }
+        }
+        finally { _watching.Remove(v.App.RegistryKey); }
+    }
+
+    /// <summary>On load: uninstalls that finished while Kestrel wasn't watching are recorded now; the rest are watched again.</summary>
+    async Task Reconcile()
+    {
+        foreach (var app in PendingUninstalls.All())
+        {
+            var v = _all.FirstOrDefault(a => a.App.RegistryKey.Equals(app.RegistryKey, StringComparison.OrdinalIgnoreCase));
+            if (v is not null) { _ = WatchUntilGone(v); continue; }
+            // Already gone from the list: it finished meanwhile.
+            var gone = new AppVm(app);
+            PendingUninstalls.Remove(app);
+            Journal.Shared.Add(new ChangeRecord { Title = Loc.T($"Uninstalled {app.Name}", $"{app.Name} kaldırıldı"), Kind = "uninstall", CanUndo = false });
+            while (LeftoverCard.Visibility == Visibility.Visible) await Task.Delay(1000);
+            await ShowLeftovers([gone]);
+        }
     }
 
     async Task ShowLeftovers(List<AppVm> gone, bool keepBanner = false)

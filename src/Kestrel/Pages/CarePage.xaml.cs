@@ -10,9 +10,68 @@ using Kestrel.Core.History;
 
 namespace Kestrel.Pages;
 
-public sealed record ToolVm(string Glyph, string Title, string Description, string Duration, string Command, bool Elevated, bool Restart)
+/// <summary>One repair tool row. While it runs, the row itself shows the progress and the time left; nothing else opens.</summary>
+public sealed class ToolVm(string id, string glyph, string title, string description, string typical, bool elevated, bool restart) : System.ComponentModel.INotifyPropertyChanged
 {
-    public string ActionLabel => Loc.T("Run", "Çalıştır") + (Elevated && !Elevation.IsAdmin ? " (" + Loc.T("admin", "yönetici") + ")" : "");
+    public string Id { get; } = id;
+    public string Glyph { get; } = glyph;
+    public string Title { get; } = title;
+    public string Description { get; } = description;
+    public bool Elevated { get; } = elevated;
+    public bool Restart { get; } = restart;
+
+    bool _running;
+    double _done;
+    bool _knowsDone;
+    string _status = "";
+    DateTime _start;
+
+    public bool Running { get => _running; set { _running = value; Changed(nameof(Running)); Changed(nameof(ActionLabel)); Changed(nameof(CanRun)); Changed(nameof(Detail)); } }
+    public bool CanRun => !_running;
+    public double Done => _done;
+    public bool Indeterminate => _running && !_knowsDone;
+    public string ActionLabel => _running ? Loc.T("Running…", "Çalışıyor…") : Loc.T("Run", "Çalıştır");
+
+    /// <summary>At rest: what it does and how long it takes on this PC (measured last time), else the usual range.
+    /// Running: the share done and the time left, worked out from how fast it has gone so far.</summary>
+    public string Detail
+    {
+        get
+        {
+            if (_running)
+            {
+                var gone = DateTime.Now - _start;
+                if (_knowsDone && _done > 0.03)
+                {
+                    var left = TimeSpan.FromSeconds(gone.TotalSeconds / _done * (1 - _done));
+                    return Loc.IsTurkish ? $"%{_done * 100:0} · yaklaşık {Span(left)} kaldı" : $"{_done * 100:0}% · about {Span(left)} left";
+                }
+                return _status.Length > 0 ? _status : Loc.T($"Started {Span(gone)} ago", $"{Span(gone)} önce başladı");
+            }
+            if (_status.Length > 0) return _status;
+            var last = Repair.LastTook(Id);
+            return Description + " · " + (last is { } t ? Loc.T($"about {Span(t)} on this PC", $"bu bilgisayarda yaklaşık {Span(t)}") : typical);
+        }
+    }
+
+    static string Span(TimeSpan t) => t.TotalMinutes >= 1.5 ? Loc.T($"{Math.Round(t.TotalMinutes)} min", $"{Math.Round(t.TotalMinutes)} dk")
+                                                            : Loc.T($"{Math.Max(1, Math.Round(t.TotalSeconds))} s", $"{Math.Max(1, Math.Round(t.TotalSeconds))} sn");
+
+    public void Begin() { _start = DateTime.Now; _done = 0; _knowsDone = false; _status = ""; Running = true; Changed(nameof(Indeterminate)); }
+
+    public void Report(RepairProgress p)
+    {
+        if (p.Done is { } d) { _done = d; _knowsDone = true; }
+        else if (!_knowsDone) _status = p.Line.Length > 90 ? p.Line[..90] + "…" : p.Line;
+        Changed(nameof(Done)); Changed(nameof(Indeterminate)); Changed(nameof(Detail));
+    }
+
+    public void Tick() => Changed(nameof(Detail));
+
+    public void End(string result) { _status = result; Running = false; Changed(nameof(Indeterminate)); }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    void Changed(string n) => PropertyChanged?.Invoke(this, new(n));
 }
 
 public partial class CarePage : UserControl, IPage
@@ -21,7 +80,7 @@ public partial class CarePage : UserControl, IPage
     {
         InitializeComponent();
         Header.Text = Loc.T("Care", "Bakım");
-        Summary.Text = Loc.T("Set-and-forget care and Windows' repair tools.", "Kur-unut bakım ve Windows'un onarım araçları.");
+        Summary.Text = Loc.T("Automatic care and Windows' repair tools.", "Otomatik bakım ve Windows'un onarım araçları.");
         AutoHeader.Text = Loc.T("Automatic", "Otomatik");
         WeeklyTitle.Text = Loc.T("Clean up every week", "Her hafta temizle");
         WeeklyText.Text = Loc.T("Safe clean-up on Sundays at noon. Not on battery.", "Pazar öğlen güvenli temizlik. Pildeyken çalışmaz.");
@@ -34,12 +93,12 @@ public partial class CarePage : UserControl, IPage
         System.Windows.Automation.AutomationProperties.SetName(StartToggle, StartTitle.Text);
         System.Windows.Automation.AutomationProperties.SetName(TrayToggle, TrayTitle.Text);
         CardTitle.Text = Loc.T("Desktop card", "Masaüstü kartı");
-        CardText.Text = Loc.T("Memory, last boot and free space on your desktop.", "Bellek, son açılış ve boş alan masaüstünde.");
+        CardText.Text = Loc.T("Memory, free space and more at a glance on your desktop; pick what it shows with its gear.", "Bellek, boş alan ve dahası masaüstünde bir bakışta; neyin görüneceğini kartın dişlisinden seç.");
         System.Windows.Automation.AutomationProperties.SetName(CardToggle, CardTitle.Text);
         AdminTitle.Text = Loc.T("Open as admin without asking", "Yönetici olarak açarken sorma");
         System.Windows.Automation.AutomationProperties.SetName(AdminToggle, AdminTitle.Text);
         RepairHeader.Text = Loc.T("Repair", "Onarım");
-        RepairNote.Text = Loc.T("Windows' own tools, in a window you can watch.", "Windows'un kendi araçları, izleyebileceğin bir pencerede.");
+        RepairNote.Text = Loc.T("Windows' own repair tools. They run here; you can keep using Kestrel meanwhile.", "Windows'un kendi onarım araçları. Burada çalışır; bu sırada Kestrel'i kullanmaya devam edebilirsin.");
         System.Windows.Automation.AutomationProperties.SetName(Tools, RepairHeader.Text);
         System.Windows.Automation.AutomationProperties.SetName(WeeklyToggle, WeeklyTitle.Text);
         System.Windows.Automation.AutomationProperties.SetName(WatchToggle, WatchTitle.Text);
@@ -74,32 +133,22 @@ public partial class CarePage : UserControl, IPage
         CrashlensText.Text = Loc.T("Finds why your PC crashed or froze", "Bilgisayarın neden çöktüğünü ya da donduğunu bulur");
         DuskText.Text = Loc.T("Shut down, sleep or restart on a timer", "Zamanlayıcıyla kapat, uyut ya da yeniden başlat");
         DataButton.Content = Loc.T("Open Kestrel's data folder", "Kestrel veri klasörünü aç");
-        var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         Tools.ItemsSource = new List<ToolVm>
         {
-            new("\uE7EF", Loc.T("Create a restore point", "Geri yükleme noktası oluştur"),
-                Loc.T("A snapshot of system settings you can roll back to.", "Geri dönebileceğin bir sistem ayarları anlık görüntüsü."),
-                Loc.T("About a minute", "Yaklaşık bir dakika"),
-                "powershell -NoProfile -Command \"Checkpoint-Computer -Description 'Kestrel' -RestorePointType MODIFY_SETTINGS; Write-Host Done\"", true, false),
-            new("\uE9F5", Loc.T("Check system files", "Sistem dosyalarını denetle"),
-                Loc.T("SFC finds and repairs damaged Windows files.", "Bozuk Windows dosyalarını bulur ve onarır."),
-                Loc.T("10–20 minutes", "10–20 dakika"), "sfc /scannow", true, false),
-            new("\uE90F", Loc.T("Repair the Windows image", "Windows görüntüsünü onar"),
-                Loc.T("DISM downloads fresh copies of damaged components. Run before SFC if SFC can't fix something.", "Windows'un bozulmuş parçalarını Microsoft'tan indirdiği temiz kopyalarla değiştirir. Sistem dosyalarını denetlemek sorunu çözmezse bunu dene."),
-                Loc.T("15–30 minutes", "15–30 dakika"), "DISM /Online /Cleanup-Image /RestoreHealth", true, false),
-            new("\uE74D", Loc.T("Clean up old Windows components", "Eski Windows bileşenlerini temizle"),
-                Loc.T("Removes superseded update files from the component store.", "Yerine yenisi kurulmuş eski güncelleme dosyalarını siler."),
-                Loc.T("5–15 minutes", "5–15 dakika"), "DISM /Online /Cleanup-Image /StartComponentCleanup", true, false),
-            new("\uE968", Loc.T("Reset networking", "Ağı sıfırla"),
-                Loc.T("Flushes DNS and resets Winsock and TCP/IP. Fixes many “connected but no internet” cases. Needs a restart.", "İnternet ayarlarını sıfırlar. Çoğu “bağlı ama internet yok” durumunu çözer. Sonrasında bilgisayarı yeniden başlatman gerekir."),
-                Loc.T("Seconds", "Saniyeler"), "ipconfig /flushdns & netsh winsock reset & netsh int ip reset", true, true),
-            new("\uE895", Loc.T("Reset Windows Update", "Windows Update'i sıfırla"),
-                Loc.T("Stops the update services, sets the download cache aside and starts them again. For updates stuck failing.", "Windows Update'i baştan başlatır. Sürekli hata veren güncellemeler için."),
-                Loc.T("A minute", "Bir dakika"),
-                $"net stop wuauserv & net stop bits & net stop cryptsvc & ren \"{win}\\SoftwareDistribution\" SoftwareDistribution.kestrel-{DateTime.Now:yyyyMMddHHmm} & net start cryptsvc & net start bits & net start wuauserv", true, false),
-            new("\uE91B", Loc.T("Rebuild icon cache", "Simge önbelleğini yenile"),
-                Loc.T("Fixes blank or wrong icons.", "Boş ya da yanlış simgeleri düzeltir."),
-                Loc.T("Seconds", "Saniyeler"), "ie4uinit.exe -show", false, false),
+            new("restore", "\uE7EF", Loc.T("Create a restore point", "Geri yükleme noktası oluştur"),
+                Loc.T("A snapshot of system settings you can go back to", "Geri dönebileceğin bir sistem ayarları anlık görüntüsü"), Loc.T("about a minute", "yaklaşık bir dakika"), true, false),
+            new("sfc", "\uE9F5", Loc.T("Check system files", "Sistem dosyalarını denetle"),
+                Loc.T("Finds and repairs damaged Windows files", "Bozuk Windows dosyalarını bulur ve onarır"), Loc.T("usually 5–20 min", "genelde 5–20 dk"), true, false),
+            new("dism", "\uE90F", Loc.T("Repair the Windows image", "Windows görüntüsünü onar"),
+                Loc.T("Replaces damaged Windows parts with clean copies; try it if the check above can't fix something", "Bozulmuş Windows parçalarını temiz kopyalarla değiştirir; üstteki denetim düzeltemezse dene"), Loc.T("usually 10–30 min", "genelde 10–30 dk"), true, false),
+            new("components", "\uE74D", Loc.T("Clean up old Windows components", "Eski Windows bileşenlerini temizle"),
+                Loc.T("Removes update files that newer ones replaced", "Yerine yenisi kurulmuş eski güncelleme dosyalarını siler"), Loc.T("usually 5–15 min", "genelde 5–15 dk"), true, false),
+            new("network", "\uE968", Loc.T("Reset networking", "Ağı sıfırla"),
+                Loc.T("Fixes most “connected but no internet” cases; needs a restart", "Çoğu “bağlı ama internet yok” durumunu çözer; sonra yeniden başlatma gerekir"), Loc.T("seconds", "saniyeler"), true, true),
+            new("wu", "\uE895", Loc.T("Reset Windows Update", "Windows Update'i sıfırla"),
+                Loc.T("For updates that keep failing", "Sürekli hata veren güncellemeler için"), Loc.T("about a minute", "yaklaşık bir dakika"), true, false),
+            new("icons", "\uE91B", Loc.T("Rebuild icon cache", "Simge önbelleğini yenile"),
+                Loc.T("Fixes blank or wrong icons", "Boş ya da yanlış simgeleri düzeltir"), Loc.T("seconds", "saniyeler"), false, false),
         };
     }
 
@@ -315,20 +364,35 @@ public partial class CarePage : UserControl, IPage
 
     void OnData(object sender, RoutedEventArgs e) => Process.Start("explorer.exe", $"\"{AppData.Dir("")}\"");
 
-    void OnTool(object sender, RoutedEventArgs e)
+    /// <summary>Runs the tool inside Kestrel: its row shows the progress, the time left and, at the end, Windows' own verdict.</summary>
+    async void OnTool(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: ToolVm t }) return;
-        bool started;
-        if (t.Elevated) started = Elevation.RunElevatedConsole(t.Command);
-        else
+        if (sender is not Button { Tag: ToolVm t } || t.Running) return;
+        if (t.Elevated && !Elevation.IsAdmin)
         {
-            try { Process.Start(new ProcessStartInfo("cmd.exe", "/c " + t.Command) { CreateNoWindow = true, UseShellExecute = false }); started = true; }
-            catch { started = false; }
+            Banner.Show(BannerKind.Info, Loc.T($"{t.Title} needs admin rights.", $"{t.Title} için yönetici izni gerekiyor."),
+                Loc.T("Restart as admin", "Yönetici olarak yeniden aç"), () => { if (Elevation.RestartElevated("--page care")) App.Quit(); });
+            return;
         }
-        if (!started) { Banner.Show(BannerKind.Info, Loc.T("Cancelled.", "İptal edildi.")); return; }
-        Journal.Shared.Add(new ChangeRecord { Title = Loc.T($"Ran: {t.Title}", $"Çalıştırıldı: {t.Title}"), Kind = "tool", CanUndo = false });
-        Banner.Show(BannerKind.Success, t.Restart ? Loc.T($"{t.Title} started. Restart your PC when it finishes.", $"{t.Title} başladı. Bitince bilgisayarını yeniden başlat.")
-                                                  : Loc.T($"{t.Title} started in its own window.", $"{t.Title} kendi penceresinde başladı."));
+        t.Begin();
+        var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        tick.Tick += (_, _) => t.Tick(); // the time left keeps counting even between progress lines
+        tick.Start();
+        try
+        {
+            var r = await Repair.Run(t.Id, new Progress<RepairProgress>(t.Report));
+            Journal.Shared.Add(new ChangeRecord { Title = Loc.T($"Ran: {t.Title}", $"Çalıştırıldı: {t.Title}"), Kind = "tool", CanUndo = false });
+            var verdict = r.Message.Length > 0 ? r.Message : r.Ok ? Loc.T("Done.", "Bitti.") : Loc.T("It stopped with an error.", "Bir hatayla durdu.");
+            t.End(verdict);
+            if (r.Ok && t.Restart) Banner.Show(BannerKind.Success, Loc.T($"{t.Title}: done. Restart your PC to finish.", $"{t.Title}: bitti. Tamamlamak için bilgisayarını yeniden başlat."));
+            else if (!r.Ok) Banner.Show(BannerKind.Caution, $"{t.Title}: {verdict}");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+        {
+            t.End(ex.Message);
+            Banner.Show(BannerKind.Critical, $"{t.Title}: {ex.Message}");
+        }
+        finally { tick.Stop(); }
     }
 
     void OnStartWithWindows(object sender, RoutedEventArgs e)
