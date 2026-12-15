@@ -118,6 +118,13 @@ public partial class TweaksPage : UserControl, IPage
     }
     public void SetLayout(WidthClass w) { }
 
+    /// <summary>From the search box: scroll to that setting and outline it for a moment.</summary>
+    public void Spot(string id)
+    {
+        if (_items.FirstOrDefault(i => i.T.Id == id) is { } vm)
+            Kestrel.Controls.Spotlight.Show(() => Kestrel.Controls.Spotlight.RowFor(Groups, vm));
+    }
+
     async void OnToggle(object sender, RoutedEventArgs e)
     {
         // One action at a time: a second click while this one waits (restore point, uninstaller) would repeat it.

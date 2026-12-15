@@ -35,6 +35,13 @@ public sealed class HealthRing : FrameworkElement
     }
     public string Caption { get; set; } = "";
 
+    /// <summary>The score the ring is heading for. While the number counts up, the colour is already the final one,
+    /// so a good score never flashes red on its way.</summary>
+    public double? Target { get; set; }
+
+    /// <summary>One rule for the score colour, used by the ring, the hero light and the rail card.</summary>
+    public static string ToneKey(double score) => score >= 75 ? "Success" : score >= 55 ? "Accent" : "Critical";
+
     public HealthRing() { Width = Height = 132; Focusable = false; }
 
     void UpdateName() => AutomationProperties.SetName(this, $"{Value:0} / 100");
@@ -45,7 +52,7 @@ public sealed class HealthRing : FrameworkElement
         var c = new Point(ActualWidth / 2, ActualHeight / 2);
         double r = size / 2 - stroke / 2 - 1;
         var track = (TryFindResource("SubtleFillColorSecondaryBrush") as Brush) ?? Brushes.Gray;
-        var brush = (TryFindResource(Value >= 75 ? "Success" : Value >= 55 ? "Accent" : "Critical") as Brush) ?? Brushes.Orange;
+        var brush = (TryFindResource(ToneKey(Target ?? Value)) as Brush) ?? Brushes.Orange;
         var text = (TryFindResource("TextFillColorPrimaryBrush") as Brush) ?? Brushes.White;
         var sub = (TryFindResource("TextFillColorSecondaryBrush") as Brush) ?? Brushes.Gray;
 

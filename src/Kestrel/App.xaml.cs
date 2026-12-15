@@ -47,6 +47,8 @@ public partial class App : Application
     {
         SessionEnding += (_, _) => Quitting = true; // signing out or shutting down must not be held by the tray
         base.OnStartup(e);
+        // Started through the no-prompt admin task: whoever started it chose the arguments, so only a page may be opened.
+        var args = Core.Care.AdminTask.FromTask(e.Args);
         DispatcherUnhandledException += (_, a) =>
         {
             ErrorLog.Write(a.Exception, "UI");
@@ -67,34 +69,35 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, a) => { ErrorLog.Write(a.Exception, "Task"); a.SetObserved(); };
 
         // QA hook: --lang en|tr shows the UI in that language (Store screenshots).
-        if (Arg(e, "--lang") is "en" or "tr") Loc.IsTurkish = Arg(e, "--lang") == "tr";
+        if (Arg(args, "--lang") is "en" or "tr") Loc.IsTurkish = Arg(args, "--lang") == "tr";
+        else if (Core.Care.Prefs.Language is "en" or "tr") Loc.IsTurkish = Core.Care.Prefs.Language == "tr";
         // QA hook: --theme light|dark forces a theme without touching Windows settings.
-        var theme = Arg(e, "--theme");
-        if (theme is "light" or "dark") { ThemeMode = theme == "light" ? ThemeMode.Light : ThemeMode.Dark; _forcedLight = theme == "light"; }
-        ApplyPalette();
+        var theme = Arg(args, "--theme");
+        SetTheme(theme is "light" or "dark" ? theme : Core.Care.Prefs.Theme);
+        Kestrel.Controls.DropDownFix.Register();
         SystemEvents.UserPreferenceChanged += (_, _) => Dispatcher.Invoke(() => { ApplyPalette(); MainWindow?.Dispatcher.Invoke(() => (MainWindow as MainWindow)?.ApplyTextScale()); });
 
         // The desktop card is its own small process with its own lock; it never asks for admin.
-        if (e.Args.Contains("--card")) { DesktopCard.Run(this); return; }
+        if (args.Contains("--card")) { DesktopCard.Run(this); return; }
 
         // Headless runs from Kestrel's scheduled tasks don't take the single-instance lock.
-        if (e.Args.Contains("--maintain")) { WatchCheck.Maintain(); Shutdown(); return; }
-        if (e.Args.Contains("--uninstall")) { Core.Care.Uninstall.Run(); Shutdown(); return; }
-        if (e.Args.Contains("--enable-admin-task"))
+        if (args.Contains("--maintain")) { WatchCheck.Maintain(); Shutdown(); return; }
+        if (args.Contains("--uninstall")) { Core.Care.Uninstall.Run(); Shutdown(); return; }
+        if (args.Contains("--enable-admin-task"))
         {
             try { Core.Care.AdminTask.EnableFromInstaller(Environment.ProcessPath); } catch (Exception ex) { ErrorLog.Write(ex, "Installer admin task"); }
             Shutdown(); return;
         }
-        if (e.Args.Contains("--check")) { ShutdownMode = ShutdownMode.OnExplicitShutdown; WatchCheck.Run(); return; }
+        if (args.Contains("--check")) { ShutdownMode = ShutdownMode.OnExplicitShutdown; WatchCheck.Run(); return; }
 
         // QA runs (UI automation) next to the user's own Kestrel: no instance lock, no hand-over.
-        if (e.Args.Contains("--qa") && !Installed)
+        if (args.Contains("--qa") && !Installed)
         {
             // QA: --shot-surface tray|dialog draws the tray menu or a question box into a PNG.
-            if (Arg(e, "--shot-surface") is { } surface && Arg(e, "--shot") is { } surfaceShot)
+            if (Arg(args, "--shot-surface") is { } surface && Arg(args, "--shot") is { } surfaceShot)
             {
                 ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                Window w = surface == "tray" ? new TrayMenu() : new Window { Width = 10, Height = 10, ShowInTaskbar = false };
+                Window w = surface == "tray" ? new TrayMenu() : surface == "card" ? new DesktopCard() : new Window { Width = 10, Height = 10, ShowInTaskbar = false };
                 w.Show();
                 Dispatcher.BeginInvoke(async () =>
                 {
@@ -109,28 +112,28 @@ public partial class App : Application
                 return;
             }
             Core.Care.SelfHeal.Run();
-            var qa = new MainWindow(Arg(e, "--page"));
-            if (Arg(e, "--shot") is { } qaShot) Screenshot(qa, qaShot);
+            var qa = new MainWindow(Arg(args, "--page"));
+            if (Arg(args, "--shot") is { } qaShot) Screenshot(qa, qaShot);
             qa.Show();
             return;
         }
 
         // "Open as admin without asking": a normal start hands over to the elevated task and exits.
-        if (!Elevation.IsAdmin && !e.Args.Contains("--no-elevate") && !e.Args.Contains("--tray") && Core.Care.AdminTask.TryRun($"--page {Arg(e, "--page") ?? "overview"}"))
+        if (!Elevation.IsAdmin && !args.Contains("--no-elevate") && !args.Contains("--tray") && Core.Care.AdminTask.TryRun($"--page {Arg(args, "--page") ?? "overview"}"))
         {
             Shutdown();
             return;
         }
-        // Installed or Store copy: ask for admin once at start, as system tools (CCleaner and the like) do, so no page
+        // Installed copy: ask for admin once at start (the Store copy opens without, and asks when a page needs it), as system tools (CCleaner and the like) do, so no page
         // has to offer it later. Saying no still opens Kestrel, with fewer powers and a small shield in the title bar.
-        if ((AppData.IsStore || Installed) && !Elevation.IsAdmin && !e.Args.Contains("--tray") && !e.Args.Contains("--no-elevate")
-            && Elevation.RestartElevated($"--no-elevate --page {Arg(e, "--page") ?? "overview"}"))
+        if (Installed && !Elevation.IsAdmin && !args.Contains("--tray") && !args.Contains("--no-elevate")
+            && Elevation.RestartElevated($"--no-elevate --page {Arg(args, "--page") ?? "overview"}"))
         {
             Shutdown();
             return;
         }
         // One-time switch requested from Care (this run was started elevated for it).
-        if (Arg(e, "--admin-task") is { } at && Elevation.IsAdmin)
+        if (Arg(args, "--admin-task") is { } at && Elevation.IsAdmin)
         {
             try { if (at == "on") Core.Care.AdminTask.Enable(Environment.ProcessPath!); else Core.Care.AdminTask.Disable(); }
             catch (Exception ex) { ErrorLog.Write(ex, "AdminTask toggle"); }
@@ -150,7 +153,7 @@ public partial class App : Application
             return;
         }
         // An elevated restart must not be blocked by the instance it replaces, which is closing.
-        if (!first && !Acquire(_instance, TimeSpan.FromSeconds(e.Args.Contains("--page") ? 5 : 0)))
+        if (!first && !Acquire(_instance, TimeSpan.FromSeconds(args.Contains("--page") ? 5 : 0)))
         {
             _activate.Set();
             Shutdown();
@@ -163,7 +166,7 @@ public partial class App : Application
         }) { IsBackground = true }.Start();
 
         // Started with Windows: just the icon by the clock, scans warming in the background. No window, no prompt.
-        if (e.Args.Contains("--tray"))
+        if (args.Contains("--tray"))
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _ = new Tray();
@@ -171,14 +174,14 @@ public partial class App : Application
             return;
         }
         // With the icon on, closing the window keeps Kestrel by the clock; "Quit" in its menu ends it.
-        if (Core.Care.AppPresence.TrayOn && Arg(e, "--shot") is null)
+        if (Core.Care.AppPresence.TrayOn && Arg(args, "--shot") is null)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _ = new Tray();
         }
 
-        if (double.TryParse(Arg(e, "--textscale"), out var ts)) TextScale.Override = ts;
-        var shot = Arg(e, "--shot");
+        if (double.TryParse(Arg(args, "--textscale"), out var ts)) TextScale.Override = ts;
+        var shot = Arg(args, "--shot");
         // The logo card is drawn first; the main window is built right after it is on screen.
         var splash = shot is null ? new SplashWindow() : null;
         splash?.Show();
@@ -189,7 +192,7 @@ public partial class App : Application
         {
             if (splash is not null) await Task.WhenAny(warm, Task.Delay(TimeSpan.FromSeconds(6)));
             Core.Care.SelfHeal.Run();
-            var main = new MainWindow(Arg(e, "--page"));
+            var main = new MainWindow(Arg(args, "--page"));
             MainWindow = main;
             if (shot is not null) Screenshot(main, shot);
             if (splash is not null) main.ContentRendered += (_, _) => splash.Finish();
@@ -242,8 +245,8 @@ public partial class App : Application
         catch (AbandonedMutexException) { return true; } // the previous Kestrel was killed
     }
 
-    static string? Arg(StartupEventArgs e, string name) =>
-        QaOnly.Contains(name) && Installed ? null : e.Args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+    static string? Arg(string[] args, string name) =>
+        QaOnly.Contains(name) && Installed ? null : args.SkipWhile(a => a != name).Skip(1).FirstOrDefault();
 
     /// <summary>Test switches. The no-prompt admin task passes any arguments through and any program on the PC
     /// can start it, so an installed Kestrel ignores these (--shot could write a file anywhere as admin).</summary>
@@ -272,6 +275,14 @@ public partial class App : Application
     }
 
     bool? _forcedLight;
+
+    /// <summary>system | light | dark, applied live: Fluent's own brushes and Kestrel's amber both switch.</summary>
+    public void SetTheme(string theme)
+    {
+        _forcedLight = theme switch { "light" => true, "dark" => false, _ => null };
+        ThemeMode = theme switch { "light" => ThemeMode.Light, "dark" => ThemeMode.Dark, _ => ThemeMode.System };
+        ApplyPalette();
+    }
 
     void Set(string key, Color c) => Resources[key] = new SolidColorBrush(c);
 

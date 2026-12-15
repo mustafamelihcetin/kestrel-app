@@ -108,6 +108,18 @@ public sealed class Section : UserControl, IPage, IRefreshable
         if (_host.Content is IRefreshable r) r.Reload(); else (_host.Content as IPage)?.OnShown();
     }
 
+    /// <summary>A tab's page, made (once) without showing it: the search box reads the settings it offers.</summary>
+    public UserControl Made(string key)
+    {
+        if (!_made.TryGetValue(key, out var page))
+        {
+            page = _tabs.First(t => t.Key == key).Make();
+            if (_tabs.Count > 1 && page.FindName("Header") is FrameworkElement h) h.Visibility = Visibility.Collapsed;
+            _made[key] = page;
+        }
+        return page;
+    }
+
     /// <summary>The page shown now, for pages that talk to each other (Overview → Startup).</summary>
     public UserControl? Page => _host.Content as UserControl;
 }

@@ -178,7 +178,7 @@ public partial class StartupPage : UserControl, IPage, IRefreshable
         bool App(AutostartEntry x) => x.Trust is not (TrustClass.Windows or TrustClass.Missing) && (x.Source is SourceKind.RunKey or SourceKind.StartupFolder || x.State == EntryState.Delayed);
         int off = _all.Count(v => App(v.Entry) && v.Entry.State != EntryState.Enabled);
         int risky = _all.Count(v => v.Entry.Trust is TrustClass.Unsigned or TrustClass.Missing && v.Entry.State == EntryState.Enabled);
-        int gone = _all.Count(v => v.Entry.Trust == TrustClass.Missing && v.Entry.State == EntryState.Enabled);
+        int gone = _all.Count(v => SystemState.IsBroken(v.Entry));
         int delayed = _all.Count(v => App(v.Entry) && v.Entry.State == EntryState.Delayed);
         // One sentence that says what it means, then the figures.
         Summary.Text = gone > 0

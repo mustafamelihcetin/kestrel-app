@@ -135,7 +135,7 @@ public partial class OverviewPage : UserControl, IPage
             var mem = Core.Memory.MemoryInfo.Read();
             int appsOn = SystemState.AppsOn(startup);
             var crashlens = startup.FirstOrDefault(x => x.Name.Contains("Crashlens", StringComparison.OrdinalIgnoreCase) && x.ImagePath is { } ip && File.Exists(ip))?.ImagePath;
-            int leftovers = startup.Count(e => e.Trust == TrustClass.Missing && e.State == EntryState.Enabled && e.Source is SourceKind.RunKey or SourceKind.StartupFolder or SourceKind.ScheduledTask);
+            int leftovers = startup.Count(SystemState.IsBroken);
             int suspicious = startup.Count(e => e.Source == SourceKind.ImageHijack || e.Source == SourceKind.AppInit
                 || e.Source == SourceKind.Winlogon && e.Data.GetValueOrDefault("default") == "False");
             var (score, factors) = Health.Score(new HealthInput
@@ -148,13 +148,16 @@ public partial class OverviewPage : UserControl, IPage
             });
 
             Busy(false);
+            Ring.Target = score;
             if (Motion.On) Ring.BeginAnimation(HealthRing.ValueProperty, new System.Windows.Media.Animation.DoubleAnimation(score, TimeSpan.FromMilliseconds(900))
                 { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
             else Ring.Value = score;
             FillSide(boot);
-            var tone = (System.Windows.Media.SolidColorBrush)FindResource(score >= 80 ? "Success" : score >= 55 ? "Accent" : "Critical");
-            GlowStop.Color = System.Windows.Media.Color.FromArgb(0x66, tone.Color.R, tone.Color.G, tone.Color.B);
-            TintStop.Color = System.Windows.Media.Color.FromArgb(0x2E, tone.Color.R, tone.Color.G, tone.Color.B);
+            var tone = ((System.Windows.Media.SolidColorBrush)FindResource(HealthRing.ToneKey(score))).Color;
+            System.Windows.Media.Color A(byte a) => System.Windows.Media.Color.FromArgb(a, tone.R, tone.G, tone.B);
+            LightStop.Color = A(0x30); LightMid.Color = A(0x10); LightEnd.Color = A(0x00); // fades to the same hue, never to grey
+            if (Motion.On) Light.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, TimeSpan.FromMilliseconds(700)));
+            else Light.Opacity = 1;
             ScoreChanged?.Invoke(score);
             Verdict.Text = Health.Verdict(score);
             var worst = factors.FirstOrDefault(f => f.Severity != Severity.Good);

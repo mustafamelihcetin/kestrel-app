@@ -99,15 +99,18 @@ public partial class MainWindow : Window
         {
             var o = _entries.First(x => x.Key == "overview");
             o.Status = score.ToString(); o.Alert = score < 60;
-            MiniRing.Value = score;
-            RailLabel.Text = Loc.T("Your PC", "Bilgisayarın");
-            RailVerdict.Text = Core.Health.Verdict(score);
+            MiniRing.Target = score; MiniRing.Value = score;
+            RailLabel.Text = Loc.T("Health score", "Sağlık puanı");
+            RailVerdict.Text = score >= 90 ? Loc.T("Excellent", "Çok iyi") : score >= 75 ? Loc.T("Good", "İyi") : score >= 55 ? Loc.T("Time for care", "Bakım zamanı") : Loc.T("Needs attention", "İlgi istiyor");
             _scored = true; ApplyRailCard();
         });
         Core.History.Journal.Shared.Changed += () => Dispatcher.BeginInvoke(() => _ = RefreshRail());
         var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         tick.Tick += (_, _) => UpdateMemoryStatus();
         tick.Start();
+        var fresh = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
+        fresh.Tick += async (_, _) => { if (!IsVisible) return; await Task.WhenAll(SystemState.Startup(refresh: true), SystemState.Reclaimable(refresh: true)); await RefreshRail(); };
+        fresh.Start();
         _ = RefreshRail();
         if (startPage is not null) Navigate(startPage);
         if (Nav.SelectedIndex < 0) Nav.SelectedIndex = 0;
@@ -144,7 +147,7 @@ public partial class MainWindow : Window
             UpdateMemoryStatus();
             var startup = await SystemState.Startup();
             int on = SystemState.AppsOn(startup);
-            int gone = startup.Count(e => e.Trust == Core.Startup.TrustClass.Missing && e.State == Core.Startup.EntryState.Enabled);
+            int gone = startup.Count(SystemState.IsBroken);
             E("startup").Status = Loc.T($"{on} on", $"{on} açık");
             E("startup").Alert = gone > 0;
             long reclaim = await SystemState.Reclaimable();
@@ -155,13 +158,19 @@ public partial class MainWindow : Window
             int apps = (await SystemState.InstalledApps()).Count;
             E("apps").Status = apps.ToString();
             int undoable = Core.History.Journal.Shared.Records.Where(r => r.CanUndo && !r.Undone).Select(r => r.Group).Distinct().Count();
-            RailUndo.Content = Loc.T($"{undoable} changes can be undone", $"Kestrel'in yaptıkları ({undoable})");
-            RailUndo.Visibility = undoable > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var mem = Core.Memory.MemoryInfo.Read();
+            var facts = new List<(string text, string tone, string page)>();
+            if (reclaim > 1L << 30) facts.Add((Loc.T($"{Format.Bytes(reclaim)} of junk files", $"{Format.Bytes(reclaim)} gereksiz dosya"), reclaim > 5L << 30 ? "Caution" : "TextFillColorSecondaryBrush", "cleanup"));
+            if (gone > 0) facts.Add((Loc.T($"{gone} broken startup entries", $"{gone} kırık başlangıç kaydı"), "Caution", "startup"));
+            if (on > 8) facts.Add((Loc.T($"{on} programs start with Windows", $"{on} program Windows'la açılıyor"), "TextFillColorSecondaryBrush", "startup"));
+            if (mem.Pressure == Core.Memory.MemoryPressure.Tight) facts.Add((Loc.T("Memory is tight", "Bellek sıkışık"), "Critical", "memory"));
+            if (facts.Count == 0) facts.Add((Loc.T("Nothing needs doing", "Yapılacak bir şey yok"), "Success", "overview"));
+            RailFacts.Children.Clear();
+            foreach (var (text, tone, page) in facts.Take(3)) RailFacts.Children.Add(Fact(text, tone, page));
             E("tweaks").Status = undoable > 0 ? Loc.T($"{undoable} undoable", $"{undoable} değişiklik") : "";
             // The rail card's score comes from the overview check; run it in the background if that page hasn't been opened.
             if (!_scored) { var o = E("overview"); o.Page ??= o.Make(); if (o.Page is IPage ip && Host.Content != o.Page) ip.OnShown(); }
-            Checked.Text = Loc.T($"Checked at {DateTime.Now:HH:mm}", $"{DateTime.Now:HH:mm} itibarıyla güncel");
-            Checked.ToolTip = Loc.T("Everything Kestrel changes can be undone in History.", "Kestrel'in yaptığı her değişiklik Geçmiş'ten geri alınabilir.");
+
         }
         catch (Exception ex) { ErrorLog.Write(ex, "Rail status"); }
     }
@@ -179,7 +188,21 @@ public partial class MainWindow : Window
     bool _scored, _railOpen = true;
     void ApplyRailCard() => RailCard.Visibility = _scored && _railOpen && ActualHeight >= 560 ? Visibility.Visible : Visibility.Collapsed;
     void OnRailClean(object sender, RoutedEventArgs e) => Navigate("cleanup");
-    void OnRailUndo(object sender, RoutedEventArgs e) => Navigate("history");
+
+    /// <summary>One finding in the rail card: a coloured dot and a short line; clicking opens the page that fixes it.</summary>
+    Button Fact(string text, string tone, string page)
+    {
+        var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Margin = new(1, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
+        dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, tone);
+        var label = new TextBlock { Text = text, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        var b = new Button { Content = new DockPanel { Children = { dot, label } }, Margin = new(-6, 0, -6, 0), HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left, ToolTip = text };
+        b.SetResourceReference(StyleProperty, "RowButton");
+        AutomationProperties.SetName(b, text);
+        b.Click += (_, _) => Navigate(page);
+        return b;
+    }
 
     public void Navigate(string key)
     {
@@ -228,7 +251,7 @@ public partial class MainWindow : Window
     {
         bool open = _width == WidthClass.Narrow ? _railOpenNarrow : _railPref ?? _width == WidthClass.Wide;
         RailColumn.Width = new GridLength(open ? 220 : 56);
-        Checked.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+
         _railOpen = open; ApplyRailCard();
         foreach (var entry in _entries) entry.LabelVisibility = open ? Visibility.Visible : Visibility.Collapsed;
         var label = open ? Loc.T("Collapse menu", "Menüyü daralt") : Loc.T("Expand menu", "Menüyü genişlet");

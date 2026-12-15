@@ -14,13 +14,15 @@ public sealed record FindHit(string Glyph, string Title, string Kind, Action Go)
 public partial class MainWindow
 {
     List<FindHit>? _index;
+    Task<List<FindHit>>? _building;
 
     void InitFind()
     {
         var hint = Loc.T("Search programs, apps and settings", "Program, uygulama ya da ayar ara");
         FindHint.Text = hint;
         System.Windows.Automation.AutomationProperties.SetName(Find, hint);
-        Find.TextChanged += (_, _) => FindHint.Visibility = Find.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Typing replaces the hint and the shortcut badge (the box's clear button takes that spot).
+        Find.TextChanged += (_, _) => FindHint.Visibility = FindKey.Visibility = Find.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationPropertiesHelp();
         foreach (var k in new[] { Key.K, Key.F })
         {
@@ -50,7 +52,19 @@ public partial class MainWindow
         try
         {
             foreach (var t in Core.Tweaks.Catalog.All())
-                list.Add(new("\uE713", t.Name, Loc.T("Tweak", "İnce ayar"), () => Navigate("tweaks")));
+            {
+                var id = t.Id;
+                list.Add(new("\uE713", t.Name, Loc.T("Tweak", "İnce ayar"), () => { Navigate("tweaks"); Tab<Pages.TweaksPage>("tweaks")?.Spot(id); }));
+            }
+            // Kestrel's own settings (Care): the result scrolls to the row and outlines it.
+            if (_entries.First(x => x.Key == "tweaks").Page is Pages.Section settings && settings.Made("care") is Pages.CarePage care)
+                foreach (var (title, row) in care.Settings().ToList())
+                {
+                    var find = row;
+                    list.Add(new("\uE713", title, Loc.T("Setting", "Ayar"), () => { Navigate("care"); Kestrel.Controls.Spotlight.Show(find); }));
+                }
+            // Pages and settings answer at once; startup entries and apps join when their scans are in.
+            _index = list;
             foreach (var s in (await SystemState.Startup()).Select(x => x.Name).Distinct())
             {
                 var name = s;
@@ -70,7 +84,7 @@ public partial class MainWindow
 
     async void OnFindFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        _index ??= await BuildIndex();
+        _index ??= await (_building ??= BuildIndex());
         if (Find.Text.Length > 0) OnFindChanged(Find, null!);
     }
 
@@ -85,8 +99,9 @@ public partial class MainWindow
     {
         var q = Find.Text.Trim();
         if (q.Length == 0) { FindPopup.IsOpen = false; return; }
-        _index ??= await BuildIndex();
-        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
+        _index ??= await (_building ??= BuildIndex());
+        if (q != Find.Text.Trim()) return; // typed on while the index was being built: the newer call answers
+        var tr = System.Globalization.CultureInfo.GetCultureInfo(Loc.IsTurkish ? "tr-TR" : "en-US").CompareInfo;
         bool Has(string s) => tr.IndexOf(s, q, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
         bool Starts(string s) => tr.IsPrefix(s, q, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace);
         var hits = _index.Where(h => Has(h.Title)).OrderByDescending(h => Starts(h.Title)).ThenBy(h => h.Kind == Loc.T("Page", "Sayfa") ? 0 : 1).ThenBy(h => h.Title.Length).Take(9).ToList();

@@ -48,6 +48,20 @@ public partial class CarePage : UserControl, IPage
         System.Windows.Automation.AutomationProperties.SetName(SnapshotToggle, SnapshotTitle.Text);
 
         AboutHeader.Text = Loc.T("About", "Hakkında");
+        LookHeader.Text = Loc.T("Appearance", "Görünüm");
+        ThemeTitle.Text = Loc.T("Theme", "Tema");
+        ThemeText.Text = Loc.T("Light, dark, or the same as Windows.", "Açık, koyu ya da Windows'la aynı.");
+        LanguageTitle.Text = Loc.T("Language", "Dil");
+        LanguageText.Text = Loc.T("The language of Kestrel's screens.", "Kestrel ekranlarının dili.");
+        LanguageRestart.Content = Loc.T("Restart Kestrel to switch", "Değiştirmek için Kestrel'i yeniden başlat");
+        _loadingLook = true;
+        ThemeChoice.ItemsSource = new[] { Loc.T("Same as Windows", "Windows'la aynı"), Loc.T("Light", "Açık"), Loc.T("Dark", "Koyu") };
+        ThemeChoice.SelectedIndex = Array.IndexOf(new[] { "system", "light", "dark" }, Core.Care.Prefs.Theme);
+        LanguageChoice.ItemsSource = new[] { Loc.T("Same as Windows", "Windows'la aynı"), "Türkçe", "English" };
+        LanguageChoice.SelectedIndex = Array.IndexOf(new[] { "system", "tr", "en" }, Core.Care.Prefs.Language);
+        System.Windows.Automation.AutomationProperties.SetName(ThemeChoice, ThemeTitle.Text);
+        System.Windows.Automation.AutomationProperties.SetName(LanguageChoice, LanguageTitle.Text);
+        _loadingLook = false;
         AboutVersion.Text = $"Kestrel {Updates.Current.ToString(3)}";
         AboutText.Text = Loc.T("Free and open source (MIT). No ads, no telemetry. The only thing Kestrel asks the internet is GitHub's “what is the latest version?”.",
                                "Ücretsiz ve açık kaynak (MIT). Reklam yok, telemetri yok. Kestrel'in internete sorduğu tek şey GitHub'a “son sürüm hangisi?” sorusu.");
@@ -214,10 +228,51 @@ public partial class CarePage : UserControl, IPage
         finally { UpdateButton.IsEnabled = true; }
     }
 
+    bool _loadingLook;
+
+    /// <summary>Every setting on this page, for the search box: its title and the row to point at.</summary>
+    public IEnumerable<(string Title, Func<FrameworkElement?> Row)> Settings()
+    {
+        static FrameworkElement? Up(FrameworkElement el) => (el.Parent as FrameworkElement)?.Parent as FrameworkElement; // switch › DockPanel › row
+        (TextBlock title, FrameworkElement sw)[] rows =
+        [
+            (WeeklyTitle, WeeklyToggle), (WatchTitle, WatchToggle), (SnapshotTitle, SnapshotToggle), (StartTitle, StartToggle),
+            (TrayTitle, TrayToggle), (CardTitle, CardToggle), (AdminTitle, AdminToggle), (AutoUpdateText, AutoUpdateToggle),
+        ];
+        foreach (var (title, sw) in rows)
+            if (Up(sw) is { Visibility: Visibility.Visible } && title.Text.Length > 0) { var s = sw; yield return (title.Text, () => Up(s)); }
+        yield return (ThemeTitle.Text, () => ThemeRow);
+        yield return (LanguageTitle.Text, () => LanguageRow);
+    }
+
+    void OnTheme(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingLook || ThemeChoice.SelectedIndex < 0) return;
+        var t = new[] { "system", "light", "dark" }[ThemeChoice.SelectedIndex];
+        Core.Care.Prefs.Theme = t;
+        ((App)Application.Current).SetTheme(t); // live: no restart
+    }
+
+    void OnLanguage(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingLook || LanguageChoice.SelectedIndex < 0) return;
+        var l = new[] { "system", "tr", "en" }[LanguageChoice.SelectedIndex];
+        Core.Care.Prefs.Language = l;
+        bool tr = l == "tr" || (l == "system" && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr");
+        LanguageRestart.Visibility = tr != Loc.IsTurkish ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void OnLanguageRestart(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--page care") { UseShellExecute = false }); } catch (System.ComponentModel.Win32Exception) { return; }
+        App.Quit();
+    }
+
     /// <summary>"Update now": download the installer, run it silently; it restarts Kestrel.</summary>
     public static void OfferUpdate(Banner banner, Updates.Release rel)
     {
-        if (rel.SetupUrl is null)
+        // No published checksum: Kestrel won't run a download it can't check, so the page is offered instead.
+        if (rel.SetupUrl is null || rel.Sha256 is null)
         {
             banner.Show(BannerKind.Info, Loc.T($"Kestrel {rel.Version} is available.", $"Kestrel {rel.Version} çıktı."), Loc.T("Open download page", "İndirme sayfasını aç"),
                 () => Process.Start(new ProcessStartInfo(rel.PageUrl) { UseShellExecute = true }));
@@ -232,7 +287,9 @@ public partial class CarePage : UserControl, IPage
                 {
                     var progress = new Progress<double>(f => banner.Show(BannerKind.Info, Loc.T($"Downloading the update… {f:P0}", $"Güncelleme indiriliyor… %{f * 100:0}")));
                     if (await Updates.InstallAsync(rel, progress)) Application.Current.Shutdown();
-                    else banner.Show(BannerKind.Caution, Loc.T("The update file wasn't found.", "Güncelleme dosyası bulunamadı."));
+                    else banner.Show(BannerKind.Caution, Loc.T("The download didn't match the published file, so it wasn't run. You can get the update from the download page.",
+                                                               "İndirilen dosya yayımlanan dosyayla eşleşmedi, bu yüzden çalıştırılmadı. Güncellemeyi indirme sayfasından alabilirsin."),
+                        Loc.T("Open download page", "İndirme sayfasını aç"), () => Process.Start(new ProcessStartInfo(rel.PageUrl) { UseShellExecute = true }));
                 }
                 catch (Exception ex)
                 {

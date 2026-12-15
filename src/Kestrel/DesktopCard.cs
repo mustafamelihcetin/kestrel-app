@@ -15,8 +15,64 @@ namespace Kestrel;
 /// so it doesn't keep the main window's memory around. Clicking it opens Kestrel.</summary>
 public sealed class DesktopCard : Window
 {
-    readonly TextBlock _mem = Line(22, FontWeights.SemiBold), _memNote = Line(12), _boot = Line(13), _disk = Line(13);
-    readonly ProgressBar _bar = new() { Maximum = 1, Height = 4, Margin = new(0, 6, 0, 8), Focusable = false };
+    readonly Metric _memRow = new("\uE964", Loc.T("Memory", "Bellek"), bar: true),
+                    _diskRow = new("\uEDA2", "C:", bar: true),
+                    _bootRow = new("\uE7E8", Loc.T("Last boot", "Son açılış"), bar: false),
+                    _cpuRow = new("\uE9D9", Loc.T("Processor", "İşlemci"), bar: true),
+                    _upRow = new("\uE916", Loc.T("On for", "Açık kalma süresi"), bar: false);
+    readonly StackPanel _rows = new();
+
+    /// <summary>What the card shows, in this order; the user picks from the gear menu or a right-click.</summary>
+    static readonly (string Id, string En, string Tr)[] Choices =
+    [
+        ("memory", "Memory", "Bellek"), ("cpu", "Processor", "İşlemci"), ("disk", "Free space", "Boş alan"),
+        ("uptime", "Time since restart", "Açık kalma süresi"), ("boot", "Last boot time", "Son açılış süresi"),
+    ];
+
+    static string PrefsFile => AppData.File("card-items.txt");
+
+    static HashSet<string> Shown
+    {
+        get
+        {
+            try { var s = File.ReadAllText(PrefsFile).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(); if (s.Count > 0) return s; }
+            catch (IOException) { }
+            return ["memory", "disk", "uptime"]; // what most people want at a glance; boot time is opt-in
+        }
+        set { try { File.WriteAllText(PrefsFile, string.Join(",", value)); } catch (IOException) { } }
+    }
+
+    Metric Row(string id) => id switch { "memory" => _memRow, "cpu" => _cpuRow, "disk" => _diskRow, "uptime" => _upRow, _ => _bootRow };
+
+    void Arrange()
+    {
+        var shown = Shown;
+        _rows.Children.Clear();
+        foreach (var c in Choices.Where(c => shown.Contains(c.Id))) _rows.Children.Add(Row(c.Id).Root);
+        Refresh();
+    }
+
+    ContextMenu Menu()
+    {
+        var m = new ContextMenu();
+        m.Items.Add(new MenuItem { Header = Loc.T("Show on the card", "Kartta göster"), IsEnabled = false });
+        var shown = Shown;
+        foreach (var c in Choices)
+        {
+            var item = new MenuItem { Header = Loc.T(c.En, c.Tr), IsCheckable = true, IsChecked = shown.Contains(c.Id), StaysOpenOnClick = true };
+            item.Click += (_, _) =>
+            {
+                var s = Shown;
+                if (item.IsChecked) s.Add(c.Id); else if (s.Count > 1) s.Remove(c.Id); else item.IsChecked = true; // never an empty card
+                Shown = s; Arrange();
+            };
+            m.Items.Add(item);
+        }
+        m.Items.Add(new Separator());
+        var open = new MenuItem { Header = Loc.T("Open Kestrel", "Kestrel'i aç") }; open.Click += (_, _) => OpenKestrel(); m.Items.Add(open);
+        var hide = new MenuItem { Header = Loc.T("Hide until next sign-in", "Sonraki oturuma kadar gizle") }; hide.Click += (_, _) => Close(); m.Items.Add(hide);
+        return m;
+    }
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
 
     static Mutex? _single;
@@ -32,14 +88,49 @@ public sealed class DesktopCard : Window
         card.Show();
     }
 
-    static TextBlock Line(double size, FontWeight? w = null)
+    /// <summary>One row: icon chip, a short label over a big value, a plain-words note on the right, an optional bar.
+    /// The same shape three times, so the eye reads it like a gauge cluster rather than sentences.</summary>
+    sealed class Metric
     {
-        var t = new TextBlock { FontSize = size, FontWeight = w ?? FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
-        t.SetResourceReference(TextBlock.ForegroundProperty, size >= 20 ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
-        return t;
+        public readonly Grid Root = new() { Margin = new(0, 10, 0, 0) };
+        public readonly TextBlock Value = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI") };
+        public readonly TextBlock Note = new() { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(8, 0, 0, 2), TextAlignment = TextAlignment.Right };
+        public readonly Border Chip = new() { Width = 30, Height = 30, CornerRadius = new(8), Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top };
+        readonly TextBlock _icon = new() { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        public readonly ProgressBar? Bar;
+        public readonly TextBlock Label;
+
+        public Metric(string glyph, string label, bool bar)
+        {
+            _icon.Text = glyph; Chip.Child = _icon;
+            System.Windows.Documents.Typography.SetNumeralAlignment(Value, FontNumeralAlignment.Tabular); // figures don't jump as they change
+            Label = new TextBlock { Text = label, FontSize = 11.5 };
+            Label.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            Value.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+            Note.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            Root.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            Root.ColumnDefinitions.Add(new());
+            var line = new DockPanel();
+            DockPanel.SetDock(Note, Dock.Right);
+            line.Children.Add(Note); line.Children.Add(Value);
+            var col = new StackPanel { Children = { Label, line } };
+            if (bar) { Bar = new ProgressBar { Maximum = 1, Height = 3, MinHeight = 3, Margin = new(0, 5, 0, 0), Focusable = false }; col.Children.Add(Bar); }
+            Grid.SetColumn(col, 1);
+            Root.Children.Add(Chip); Root.Children.Add(col);
+            Tone("Success");
+        }
+
+        /// <summary>Chip and bar take the state's colour: green fine, amber busy, red tight.</summary>
+        public void Tone(string key)
+        {
+            _icon.SetResourceReference(TextBlock.ForegroundProperty, key);
+            Bar?.SetResourceReference(ForegroundProperty, key);
+            var soft = (Application.Current.TryFindResource(key) as SolidColorBrush)?.Color ?? Colors.Gray;
+            Chip.Background = new SolidColorBrush(Color.FromArgb(0x26, soft.R, soft.G, soft.B));
+        }
     }
 
-    DesktopCard()
+    internal DesktopCard()
     {
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -47,10 +138,11 @@ public sealed class DesktopCard : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         ShowActivated = false;
-        Width = 220; SizeToContent = SizeToContent.Height;
+        Width = 248; SizeToContent = SizeToContent.Height;
+        Cpu.Sample(); // the first reading only sets the baseline
         Title = Loc.T("Kestrel card", "Kestrel kartı");
 
-        var title = new TextBlock { Text = Loc.T("Memory", "Bellek"), FontSize = 12 };
+        var title = new TextBlock { Text = "Kestrel", FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         title.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         var hide = new Button { Content = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10, Padding = new(6, 2, 6, 2),
             Background = Brushes.Transparent, BorderThickness = new(0), ToolTip = Loc.T("Hide until next sign-in", "Sonraki oturuma kadar gizle") };
@@ -59,19 +151,30 @@ public sealed class DesktopCard : Window
         var head = new DockPanel();
         DockPanel.SetDock(hide, Dock.Right);
         head.Children.Add(hide);
+        var gear = new Button { Content = "\uE713", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Padding = new(6, 2, 6, 2),
+            Background = Brushes.Transparent, BorderThickness = new(0), ToolTip = Loc.T("Choose what the card shows", "Kartta neyin görüneceğini seç") };
+        System.Windows.Automation.AutomationProperties.SetName(gear, (string)gear.ToolTip);
+        gear.Click += (_, _) => { var m = Menu(); m.PlacementTarget = gear; m.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; m.IsOpen = true; };
+        DockPanel.SetDock(gear, Dock.Right);
+        head.Children.Add(gear);
+        var logo = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/kestrel.png")), Width = 16, Height = 16, Margin = new(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+        DockPanel.SetDock(logo, Dock.Left);
+        head.Children.Add(logo);
         head.Children.Add(title);
 
-        var stack = new StackPanel { Children = { head, _mem, _bar, _memNote, _boot, _disk } };
-        var border = new Border { CornerRadius = new(12), Padding = new(14, 10, 10, 12), Margin = new(8), Child = stack, BorderThickness = new(1), Cursor = Cursors.Hand,
+        var stack = new StackPanel { Children = { head, _rows } };
+        var border = new Border { CornerRadius = new(12), Padding = new(14, 8, 8, 14), Margin = new(8), Child = stack, BorderThickness = new(1), Cursor = Cursors.Hand,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 2, Opacity = 0.2 } };
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         border.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
         Content = border;
-        _boot.Margin = new(0, 6, 0, 0);
+
 
         // Drag to move; a click without moving opens Kestrel.
         Point down = default;
         border.MouseLeftButtonDown += (_, e) => { down = e.GetPosition(this); DragMove(); };
+        border.MouseRightButtonUp += (_, e) => { var m = Menu(); m.PlacementTarget = border; m.IsOpen = true; e.Handled = true; };
         border.MouseLeftButtonUp += (_, e) => { if ((e.GetPosition(this) - down).Length < 3) OpenKestrel(); SavePlace(); };
         KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) OpenKestrel(); };
 
@@ -79,28 +182,78 @@ public sealed class DesktopCard : Window
         _timer.Tick += (_, _) => Refresh();
         Loaded += async (_, _) =>
         {
-            Refresh();
+            Arrange();
             _timer.Start();
             var r = await Task.Run(() => Core.Boot.BootHistory.Read(10));
-            _boot.Text = r.LastMeasured is { } b ? Loc.T($"Last boot {Format.Seconds(b.TotalMs)}", $"Son açılış {Format.Seconds(b.TotalMs)}") : "";
+            if (r.LastMeasured is { } b)
+            {
+                _bootRow.Value.Text = Format.Seconds(b.TotalMs);
+                bool slow = b.TotalMs > 60_000;
+                _bootRow.Note.Text = slow ? Loc.T("slow", "yavaş") : Loc.T("quick", "hızlı");
+                _bootRow.Tone(slow ? "Caution" : "Success");
+            }
+            else { _bootRow.Value.Text = "—"; _bootRow.Note.Text = Loc.T("not measured", "ölçülmedi"); }
         };
     }
 
     void Refresh()
     {
         var m = MemoryInfo.Read();
-        _mem.Text = Loc.T($"{m.UsedFraction * 100:0}% in use", $"%{m.UsedFraction * 100:0} kullanımda");
-        _bar.Value = m.UsedFraction;
-        _bar.SetResourceReference(ForegroundProperty, m.Pressure switch { MemoryPressure.Tight => "Critical", MemoryPressure.Busy => "Caution", _ => "Success" });
-        _memNote.Text = m.Pressure switch
+        _memRow.Value.Text = $"%{m.UsedFraction * 100:0}";
+        if (!Loc.IsTurkish) _memRow.Value.Text = $"{m.UsedFraction * 100:0}%";
+        _memRow.Bar!.Value = m.UsedFraction;
+        _memRow.Tone(m.Pressure switch { MemoryPressure.Tight => "Critical", MemoryPressure.Busy => "Caution", _ => "Success" });
+        _memRow.Note.Text = m.Pressure switch
         {
-            MemoryPressure.Tight => Loc.T("Tight — click to see who uses it", "Sıkışık — kimin kullandığını görmek için tıkla"),
-            MemoryPressure.Busy => Loc.T($"Busy · {Format.Bytes((long)m.Available)} available", $"Yoğun · {Format.Bytes((long)m.Available)} kullanılabilir"),
-            _ => Loc.T($"Fine · {Format.Bytes((long)m.Available)} available", $"Rahat · {Format.Bytes((long)m.Available)} kullanılabilir"),
+            MemoryPressure.Tight => Loc.T("tight · click", "sıkışık · tıkla"),
+            MemoryPressure.Busy => Loc.T($"busy · {Format.Bytes((long)m.Available)} free", $"yoğun · {Format.Bytes((long)m.Available)} boş"),
+            _ => Loc.T($"{Format.Bytes((long)m.Available)} free", $"{Format.Bytes((long)m.Available)} boş"),
         };
         var (free, size) = SystemState.SystemDrive();
-        _disk.Text = size > 0 ? Loc.T($"{Format.Bytes(free)} free on {Path.GetPathRoot(Environment.SystemDirectory)?.TrimEnd('\\')}", $"{Path.GetPathRoot(Environment.SystemDirectory)?.TrimEnd('\\')} sürücüsünde {Format.Bytes(free)} boş") : "";
-        System.Windows.Automation.AutomationProperties.SetName(this, string.Join(". ", new[] { _mem.Text, _memNote.Text, _boot.Text, _disk.Text }.Where(x => x.Length > 0)));
+        var drive = Path.GetPathRoot(Environment.SystemDirectory)?.TrimEnd('\\') ?? "C:";
+        if (size > 0)
+        {
+            double used = 1 - (double)free / size;
+            _diskRow.Label.Text = Loc.T($"Disk {drive}", $"{drive} sürücüsü");
+            _diskRow.Value.Text = Format.Bytes(free);
+            _diskRow.Value.Text = Loc.T($"{Format.Bytes(free)} free", $"{Format.Bytes(free)} boş");
+            _diskRow.Note.Text = Loc.T($"{used * 100:0}% full", $"%{used * 100:0} dolu");
+            _diskRow.Bar!.Value = used;
+            _diskRow.Tone(free < 10L << 30 ? "Critical" : used > 0.9 ? "Caution" : "Success");
+        }
+        // Processor: share of time busy since the last tick (5 s), from GetSystemTimes; no counters, no WMI.
+        if (Cpu.Sample() is { } busy)
+        {
+            _cpuRow.Value.Text = Loc.IsTurkish ? $"%{busy * 100:0}" : $"{busy * 100:0}%";
+            _cpuRow.Bar!.Value = busy;
+            _cpuRow.Note.Text = busy > 0.85 ? Loc.T("very busy", "çok yoğun") : busy > 0.5 ? Loc.T("busy", "yoğun") : Loc.T("calm", "sakin");
+            _cpuRow.Tone(busy > 0.85 ? "Critical" : busy > 0.5 ? "Caution" : "Success");
+        }
+        // Time since restart: many slow-downs are just a PC that hasn't restarted in weeks (fast startup doesn't count as one).
+        var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
+        _upRow.Value.Text = up.TotalDays >= 1 ? Loc.T($"{(int)up.TotalDays} d {up.Hours} h", $"{(int)up.TotalDays} gün {up.Hours} sa") : Loc.T($"{up.Hours} h {up.Minutes} min", $"{up.Hours} sa {up.Minutes} dk");
+        _upRow.Note.Text = up.TotalDays >= 7 ? Loc.T("restart soon", "yeniden başlat") : "";
+        _upRow.Tone(up.TotalDays >= 7 ? "Caution" : "Success");
+        System.Windows.Automation.AutomationProperties.SetName(this, string.Join(". ", new[] { _memRow, _diskRow, _bootRow }
+            .Where(r => r.Root.Visibility == Visibility.Visible && r.Value.Text.Length > 0).Select(r => $"{r.Label.Text} {r.Value.Text} {r.Note.Text}")));
+    }
+
+    static class Cpu
+    {
+        static ulong _idle, _total;
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
+
+        /// <summary>Busy share since the previous call; null on the first call.</summary>
+        public static double? Sample()
+        {
+            if (!GetSystemTimes(out var idle, out var kernel, out var user)) return null;
+            ulong total = kernel + user; // kernel time includes idle
+            double? r = _total == 0 || total == _total ? null : 1 - (double)(idle - _idle) / (total - _total);
+            _idle = idle; _total = total;
+            return r is { } v ? Math.Clamp(v, 0, 1) : null;
+        }
     }
 
     void OpenKestrel()
