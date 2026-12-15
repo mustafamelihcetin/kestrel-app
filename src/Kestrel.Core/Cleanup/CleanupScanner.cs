@@ -27,7 +27,7 @@ public static partial class CleanupScanner
 
     internal static IEnumerable<FileInfo> Files(string root, CleanTarget t, CancellationToken ct)
     {
-        if (!Directory.Exists(root)) yield break;
+        if (!Directory.Exists(root) || (t.NeedsAdmin && !IsPlainPath(root))) yield break; // admin runs: no linked root at all
         var cutoff = DateTime.Now.AddHours(-t.MinAgeHours);
         var stack = new Stack<DirectoryInfo>();
         stack.Push(new DirectoryInfo(root));
@@ -64,6 +64,8 @@ public static partial class CleanupScanner
             foreach (var f in Files(root, t, ct).ToList())
             {
                 if (keep is not null && keep.Contains(f.FullName)) continue; // the user chose to keep it
+                // Between the scan and now a folder on the way could have been swapped for a link elsewhere.
+                if (!StillUnder(root, f)) { skipped++; continue; }
                 try
                 {
                     long len = f.Length;
@@ -76,6 +78,38 @@ public static partial class CleanupScanner
             if (t.Recursive) RemoveEmptyDirs(root, isRoot: true);
         }
         return new(freed, deleted, skipped);
+    }
+
+    /// <summary>True when no folder from the drive down to <paramref name="dir"/> is a junction or symlink.
+    /// Windows' own profile links (e.g. "Application Data") are never part of a clean root.</summary>
+    internal static bool IsPlainPath(string dir)
+    {
+        try
+        {
+            for (var d = new DirectoryInfo(Path.GetFullPath(dir)); d.Parent is not null; d = d.Parent)
+                if (d.Exists && d.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>The file is still a plain file inside the root, reached without passing through any link.</summary>
+    internal static bool StillUnder(string root, FileInfo f)
+    {
+        try
+        {
+            var full = Path.GetFullPath(f.FullName);
+            var r = Path.GetFullPath(root).TrimEnd('\\') + "\\";
+            if (!full.StartsWith(r, StringComparison.OrdinalIgnoreCase)) return false;
+            for (var d = new DirectoryInfo(Path.GetDirectoryName(full)!); d.FullName.Length > r.Length - 1; d = d.Parent!) // the folders below the root
+            {
+                if (!d.Exists || d.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+                if (d.Parent is null) break;
+            }
+            f.Refresh();
+            return f.Exists && !f.Attributes.HasFlag(FileAttributes.ReparsePoint);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>Removes empty folders below the root, never the root itself.</summary>

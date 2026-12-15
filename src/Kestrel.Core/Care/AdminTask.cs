@@ -38,13 +38,30 @@ public static class AdminTask
               <Settings><AllowStartOnDemand>true</AllowStartOnDemand><MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>
                 <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
                 <ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>4</Priority></Settings>
-              <Actions Context="Author"><Exec><Command>{SecurityElement.Escape(exe)}</Command><Arguments>$(Arg0)</Arguments></Exec></Actions>
+              <Actions Context="Author"><Exec><Command>{SecurityElement.Escape(exe)}</Command><Arguments>{Marker} $(Arg0)</Arguments></Exec></Actions>
             </Task>
             """;
         TaskSource.Register(Name, xml);
     }
 
     public static void Disable() => TaskSource.Delete("\\" + Name);
+
+    /// <summary>Put in front of whatever the caller passes. Any program on the PC can start this task with its own
+    /// arguments, so a run that carries this marker may only open a page: see <see cref="FromTask"/>.</summary>
+    public const string Marker = "--via-admin-task";
+
+    /// <summary>Registered before the marker existed: re-register (needs admin).</summary>
+    public static bool IsOutdated => IsOn && TaskSource.ExecArgs("\\" + Name) is { } a && !a.StartsWith(Marker, StringComparison.Ordinal);
+
+    static readonly System.Text.RegularExpressions.Regex PageKey = new("^[a-z][a-z-]{0,23}$");
+
+    /// <summary>What a run started through the task may do: open Kestrel on a page. Everything else is dropped.</summary>
+    public static string[] FromTask(string[] args)
+    {
+        if (args.Length == 0 || args[0] != Marker) return args;
+        int i = Array.IndexOf(args, "--page");
+        return i > 0 && i + 1 < args.Length && PageKey.IsMatch(args[i + 1]) ? ["--page", args[i + 1]] : [];
+    }
 
     static string OffFile => AppData.File("admintask-off.txt");
 

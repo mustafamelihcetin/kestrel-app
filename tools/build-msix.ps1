@@ -1,8 +1,10 @@
 # Builds the Microsoft Store package (MSIX) for upload to Partner Center. The Store signs it.
 # Needs makeappx.exe: Windows SDK, or the Microsoft.Windows.SDK.BuildTools NuGet package (pass -MakeAppx).
 # Output: artifacts\Kestrel-<version>.msix
-param([string]$Version = "1.6.0", [string]$MakeAppx = "")
+param([string]$Version = "", [string]$MakeAppx = "")
 $ErrorActionPreference = "Stop"
+# One version for everything: Directory.Build.props, unless one is passed.
+if (-not $Version) { $Version = ([xml](Get-Content "$PSScriptRoot\..\Directory.Build.props")).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
 $root = Resolve-Path "$PSScriptRoot\.."
 $stage = Join-Path $root "artifacts\msix"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }

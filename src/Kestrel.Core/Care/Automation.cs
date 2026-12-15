@@ -68,7 +68,9 @@ public static class Maintenance
         {
             try
             {
-                var r = CleanupScanner.Clean(t);
+                var keep = FileGroups.List(t, int.MaxValue).Where(g => !g.Safe).SelectMany(g => g.Files).Select(f => f.FullName)
+                                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var r = CleanupScanner.Clean(t, keep);
                 freed += r.FreedBytes; deleted += r.Deleted; skipped += r.Skipped;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

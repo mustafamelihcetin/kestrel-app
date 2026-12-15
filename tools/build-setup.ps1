@@ -1,7 +1,9 @@
 # Publishes self-contained Kestrel (no .NET install needed, ReadyToRun for fast start) and builds the installer.
 # Output: artifacts\Kestrel-Setup-<version>.exe and artifacts\publish\Kestrel.exe
-param([string]$Version = "1.13.0", [string]$Iscc = "")
+param([string]$Version = "", [string]$Iscc = "")
 $ErrorActionPreference = "Stop"
+# One version for everything: Directory.Build.props, unless one is passed.
+if (-not $Version) { $Version = ([xml](Get-Content "$PSScriptRoot\..\Directory.Build.props")).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
 $root = Resolve-Path "$PSScriptRoot\.."
 $pub = Join-Path $root "artifacts\publish"
 if (Test-Path $pub) { Remove-Item -Recurse -Force $pub }

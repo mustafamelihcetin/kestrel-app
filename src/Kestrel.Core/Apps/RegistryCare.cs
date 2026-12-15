@@ -128,22 +128,28 @@ public static class RegistryCare
             try
             {
                 var file = RegistryBackup.Export(byKey.Key);
-                foreach (var f in byKey)
-                {
-                    if (f.Value is null) RegistryBackup.DeleteKey(f.Key);
-                    else
-                    {
-                        using var k = RegistryUtil.Open(f.Key, write: true);
-                        k?.DeleteValue(f.Value, false);
-                    }
-                    done++;
-                }
-                j.Add(new History.ChangeRecord
+                // Journaled before anything is removed: if History can't be written, nothing changes.
+                var rec = j.Add(new History.ChangeRecord
                 {
                     Title = byKey.Count() == 1 ? Loc.T($"Registry: removed {byKey.First().Title}", $"Kayıt defteri: kaldırıldı — {byKey.First().Title}")
                                                : Loc.T($"Registry: removed {byKey.Count()} entries under {byKey.Key}", $"Kayıt defterinden {byKey.Count()} boşa duran kayıt kaldırıldı"),
-                    Kind = "reg-import", Group = group, Data = { ["file"] = file, ["key"] = byKey.Key },
+                    Kind = "reg-import", Group = group, Data = RegistryBackup.RecordData(file, byKey.Key),
                 });
+                int before = done;
+                try
+                {
+                    foreach (var f in byKey)
+                    {
+                        if (f.Value is null) RegistryBackup.DeleteKey(f.Key);
+                        else
+                        {
+                            using var k = RegistryUtil.Open(f.Key, write: true);
+                            k?.DeleteValue(f.Value, false);
+                        }
+                        done++;
+                    }
+                }
+                catch { if (done == before) j.Remove(rec); throw; } // nothing removed: no History line
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
             {

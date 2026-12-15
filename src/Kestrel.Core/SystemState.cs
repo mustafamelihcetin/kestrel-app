@@ -65,6 +65,10 @@ public static class SystemState
     }
 
     /// <summary>Startup apps a user would count: on, not part of Windows, Run keys / folder / non-Microsoft tasks.</summary>
+    /// <summary>A startup entry of a deleted program that the user can clean up: one rule for the overview, the rail and Startup.</summary>
+    public static bool IsBroken(AutostartEntry e) =>
+        e.Trust == TrustClass.Missing && e.State == EntryState.Enabled && e.Source is SourceKind.RunKey or SourceKind.StartupFolder or SourceKind.ScheduledTask;
+
     public static int AppsOn(IEnumerable<AutostartEntry> all) => all.Count(e =>
         e.State == EntryState.Enabled && e.Trust is not (TrustClass.Windows or TrustClass.Missing)
         && e.Source is SourceKind.RunKey or SourceKind.StartupFolder);

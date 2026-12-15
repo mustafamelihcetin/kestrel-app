@@ -1,14 +1,15 @@
-# Kestrel — QA report (v1.4)
+# Kestrel — QA report (v1.13)
 
 How Kestrel was checked before release, and what is still open.
 
-## Automated (103 tests, `dotnet test`)
+## Automated (191 tests, `dotnet test`)
 
 | Area | What is verified |
 |---|---|
 | Startup parsing | Quoted / unquoted / rundll32 / `\SystemRoot` command lines; bare names found in System32 and PATH |
 | StartupApproved | Enabled/disabled flag format and timestamp, Run → Run32 mapping |
-| Classification | Windows / Microsoft / signed / unsigned / missing; no Windows driver or task falsely reported missing |
+| Classification | Windows / Microsoft / signed / unsigned / missing; no Windows driver or task falsely reported missing; a "Microsoft" company name in an unsigned file outside admin-only folders counts as unsigned |
+| Failure paths | Registry backup of a missing key fails and leaves no file; empty or foreign `.reg` files are not backups; undo refuses a backup changed after it was made; two processes writing one History keep both records; a record taken back after a failed change never returns; admin-task starts can only open a page; a folder swapped for a junction after the scan is not followed; offline site data is kept until looked at |
 | Actions (end to end) | Disable → undo, delay → logon task created → enable removes it, leftover removal → undo, missing programs can't be delayed |
 | Journal | Survives reload; a damaged file is kept aside, never silently lost |
 | Registry restore | DWORD, string, binary restored exactly; values and keys that did not exist are removed again |

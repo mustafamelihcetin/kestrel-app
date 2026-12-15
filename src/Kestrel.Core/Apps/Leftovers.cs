@@ -192,12 +192,13 @@ public static partial class Leftovers
                 if (l.IsRegistry)
                 {
                     var file = RegistryBackup.Export(l.Path);
-                    RegistryBackup.DeleteKey(l.Path);
-                    j.Add(new History.ChangeRecord
+                    var rec = j.Add(new History.ChangeRecord
                     {
                         Title = Loc.T($"Removed {appName} leftover key", $"{appName} programından kalan ayarlar silindi"), Kind = "reg-import", Group = group,
-                        Data = { ["file"] = file, ["key"] = l.Path },
+                        Data = RegistryBackup.RecordData(file, l.Path),
                     });
+                    try { RegistryBackup.DeleteKey(l.Path); }
+                    catch { j.Remove(rec); throw; }
                 }
                 else if (File.Exists(l.Path))
                 {

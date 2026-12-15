@@ -50,6 +50,7 @@ public static class Updates
     public static async Task<bool> InstallAsync(Release rel, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         if (rel.SetupUrl is null || !rel.SetupUrl.StartsWith("https://github.com/" + Repo + "/", StringComparison.OrdinalIgnoreCase)) return false;
+        if (rel.Sha256 is not { Length: 64 }) return false; // nothing to check the download against: never run it
         // A fresh folder of its own: no other file (a planted DLL) sits next to the installer.
         var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Kestrel-update-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -71,12 +72,9 @@ public static class Updates
             }
         }
         // Kestrel runs as admin and the installer will too: run only the exact bytes GitHub published.
-        if (rel.Sha256 is { Length: 64 } want)
-        {
-            string got;
-            await using (var fs = File.OpenRead(file)) got = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs, ct));
-            if (!got.Equals(want, StringComparison.OrdinalIgnoreCase)) { try { Directory.Delete(dir, true); } catch (IOException) { } return false; }
-        }
+        string got;
+        await using (var fs = File.OpenRead(file)) got = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs, ct));
+        if (!got.Equals(rel.Sha256, StringComparison.OrdinalIgnoreCase)) { try { Directory.Delete(dir, true); } catch (IOException) { } return false; }
         // Update where it is installed: Program Files (all users) or the user's own folder.
         // Always all users: a just-for-me copy moves to Program Files on its next update (one UAC prompt),
         // after which Kestrel opens as admin without asking. The installer removes the old copy.

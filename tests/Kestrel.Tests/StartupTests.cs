@@ -74,6 +74,9 @@ public class ClassifierTests
     {
         Assert.Equal(TrustClass.Signed, Classifier.Classify(@"C:\a.exe", true, "Valve Corp.", true));
         Assert.Equal(TrustClass.Unsigned, Classifier.Classify(@"C:\a.exe", true, "Somebody", false));
+        // A company name in an unsigned file proves nothing, except in folders only admins can write to.
+        Assert.Equal(TrustClass.Unsigned, Classifier.Classify(@"C:\Users\x\AppData\Local\a.exe", true, "Microsoft Corporation", false));
+        Assert.Equal(TrustClass.Unsigned, Classifier.Classify(Win + @"\Temp\a.exe", true, "Microsoft Corporation", false));
     }
 
     [Fact]

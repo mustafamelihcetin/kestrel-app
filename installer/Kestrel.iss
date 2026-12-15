@@ -51,6 +51,10 @@ Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
 en.ReadyLabel2b=Click Install. It takes a few seconds, then Kestrel opens by itself.
 tr.ReadyLabel2b=Kur'a tıkla. Birkaç saniye sürer, sonra Kestrel kendiliğinden açılır.
 
+[CustomMessages]
+en.DeleteData=Also delete Kestrel's settings, History and registry backups?%n%nChoose No to keep them, so a reinstall picks up where you left off.
+tr.DeleteData=Kestrel'in ayarları, geçmişi ve kayıt defteri yedekleri de silinsin mi?%n%nHayır dersen saklanır; yeniden kurunca kaldığın yerden devam edersin.
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
@@ -100,6 +104,18 @@ begin
   RegDeleteKeyIncludingSubkeys(HKCU, UserUninstallKey);
   DeleteFile(ExpandConstant('{userdesktop}\Kestrel.lnk'));
   DeleteFile(ExpandConstant('{userprograms}\Kestrel.lnk'));
+end;
+
+{ Uninstall: settings and History stay unless the user says otherwise (a reinstall picks them up again).
+  Asked only in a normal uninstall, never in a silent one. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
+    if MsgBox(ExpandConstant('{cm:DeleteData}'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    begin
+      DelTree(ExpandConstant('{localappdata}\Kestrel'), True, True, True);
+      DelTree(ExpandConstant('{commonappdata}\Kestrel'), True, True, True);
+    end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

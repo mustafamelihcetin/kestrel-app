@@ -18,6 +18,8 @@ public static class SelfHeal
                 var current = Automation.ExePath(task);
                 if (current is not null && !string.Equals(current, exe, StringComparison.OrdinalIgnoreCase)) set(true, exe);
             }
+            // The no-prompt task from an older version passes any arguments on: re-register it with the page-only marker.
+            if (Elevation.IsAdmin && AdminTask.IsSafeLocation(exe) && AdminTask.IsOutdated) AdminTask.Enable(exe);
         }
         catch (Exception ex) { ErrorLog.Write(ex, "SelfHeal"); }
         RemoveOldUserCopy(Environment.ProcessPath);

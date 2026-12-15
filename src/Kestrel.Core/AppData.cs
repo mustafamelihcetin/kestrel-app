@@ -16,7 +16,8 @@ public static class AppData
 
     static readonly Lazy<string?> _secure = new(() =>
     {
-        if (!Elevation.IsAdmin || IsStore) return null;
+        // Store copies too: a packaged full-trust app writes ProgramData directly (only AppData is redirected).
+        if (!Elevation.IsAdmin) return null;
         try
         {
             using var me = System.Security.Principal.WindowsIdentity.GetCurrent();

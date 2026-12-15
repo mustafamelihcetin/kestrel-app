@@ -84,6 +84,9 @@ public static class FileGroups
         if (g.Label == Loc.T("Claude Code work files", "Claude Code çalışma dosyaları")) return g with { Safe = false, Advice = Loc.T(
             "Scratch folders of Claude Code sessions. Safe once those sessions are closed; an open session may still be using them.",
             "Claude Code oturumlarının geçici çalışma klasörleri. Oturumlar kapalıysa güvenle silinir; açık bir oturum hâlâ kullanıyor olabilir.") };
+        if (g.Files.Any(f => f.FullName.Contains(@"\Service Worker\", StringComparison.OrdinalIgnoreCase))) return g with { Safe = false, Advice = Loc.T(
+            "Pages and data sites saved to work offline. Some web apps keep things here you haven't synced; clean only if you don't use them offline.",
+            "Sitelerin çevrimdışı çalışmak için sakladığı sayfa ve veriler. Bazı web uygulamaları henüz eşitlenmemiş verilerini burada tutar; çevrimdışı kullanmıyorsan sil.") };
         bool zip = g.Label.StartsWith(Loc.T("Opened from a zip", "Zip'ten açılan"));
         if (zip) return g with { Safe = false, Advice = Loc.T(
             "Windows copied these out of a zip you opened. The originals are still in the zip, but have a look if you are not sure.",

@@ -160,6 +160,19 @@ public static class TaskSource
         return null;
     }
 
+    /// <summary>The arguments of a task's program action, or null.</summary>
+    public static string? ExecArgs(string taskPath)
+    {
+        try
+        {
+            dynamic svc = Connect();
+            foreach (dynamic a in svc.GetFolder("\\").GetTask(taskPath).Definition.Actions)
+                if ((int)a.Type == ActionExec) return (string?)a.Arguments ?? "";
+        }
+        catch { }
+        return null;
+    }
+
     public static bool Exists(string taskPath)
     {
         try { dynamic svc = Connect(); svc.GetFolder("\\").GetTask(taskPath); return true; }

@@ -92,12 +92,12 @@ public static class StartupActions
                 using (var test = RegistryUtil.Open(e.Data["approvedKey"], write: true)) { }
                 var (exe, args) = SplitCommand(e);
                 var taskPath = TaskSource.CreateDelayed(e.Name, exe, args, seconds);
-                j.Add(new ChangeRecord
-                {
-                    Title = title, Kind = "task-created", Group = group,
-                    Data = { ["target"] = e.Id, ["task"] = taskPath },
-                });
-                SetApproved(e, enabled: false, j, group, title);
+                ChangeRecord created;
+                // If History can't record the new task, take the task away again: never a delayed copy nobody can undo.
+                try { created = j.Add(new ChangeRecord { Title = title, Kind = "task-created", Group = group, Data = { ["target"] = e.Id, ["task"] = taskPath } }); }
+                catch { try { TaskSource.Delete(taskPath); } catch { } throw; }
+                try { SetApproved(e, enabled: false, j, group, title); }
+                catch { try { TaskSource.Delete(taskPath); } catch { } j.Remove(created); throw; } // else it would start twice
                 break;
             default:
                 throw new InvalidOperationException(Loc.T("This entry cannot be delayed.", "Bu kayıt ertelenemez."));
@@ -162,7 +162,8 @@ public static class StartupActions
     {
         var path = e.Data["task"];
         bool old = TaskSource.GetEnabled(path);
-        TaskSource.SetEnabled(path, enabled); // throws before journaling if refused
-        j.Add(new ChangeRecord { Title = title, Kind = "task-enabled", Group = group, Data = { ["target"] = e.Id, ["task"] = path, ["old"] = old.ToString() } });
+        var rec = j.Add(new ChangeRecord { Title = title, Kind = "task-enabled", Group = group, Data = { ["target"] = e.Id, ["task"] = path, ["old"] = old.ToString() } });
+        try { TaskSource.SetEnabled(path, enabled); }
+        catch { j.Remove(rec); throw; } // refused: no History line for a change that didn't happen
     }
 }
