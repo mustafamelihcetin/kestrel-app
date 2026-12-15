@@ -24,25 +24,21 @@ public partial class CarePage : UserControl, IPage
         Summary.Text = Loc.T("Set-and-forget care and Windows' repair tools.", "Kur-unut bakım ve Windows'un onarım araçları.");
         AutoHeader.Text = Loc.T("Automatic", "Otomatik");
         WeeklyTitle.Text = Loc.T("Clean up every week", "Her hafta temizle");
-        WeeklyText.Text = Loc.T("Sundays at noon (or the next time the PC is on), the safe clean-up runs quietly. Not on battery.",
-                                "Pazar öğlen (ya da bilgisayar ilk açıldığında) güvenli temizlik sessizce çalışır. Pildeyken çalışmaz.");
+        WeeklyText.Text = Loc.T("Safe clean-up on Sundays at noon. Not on battery.", "Pazar öğlen güvenli temizlik. Pildeyken çalışmaz.");
         WatchTitle.Text = Loc.T("Tell me when something new starts with Windows", "Windows ile yeni bir şey başladığında bana söyle");
-        WatchText.Text = Loc.T("Two minutes after you sign in, Kestrel checks once and notifies you if a program added itself to startup.",
-                               "Oturum açtıktan iki dakika sonra Kestrel bir kez bakar; bir program kendini başlangıca eklediyse bildirir.");
+        WatchText.Text = Loc.T("A note when a program adds itself to startup.", "Bir program kendini başlangıca eklerse haber verir.");
         CardTitle.Text = Loc.T("Desktop card", "Masaüstü kartı");
-        CardText.Text = Loc.T("A small card on the desktop with memory, last boot and free space. Starts when you sign in; drag it anywhere, click it to open Kestrel.",
-                              "Masaüstünde bellek, son açılış ve boş alanı gösteren küçük bir kart. Oturum açınca başlar; istediğin yere sürükle, tıklayınca Kestrel açılır.");
+        CardText.Text = Loc.T("Memory, last boot and free space on your desktop.", "Bellek, son açılış ve boş alan masaüstünde.");
         System.Windows.Automation.AutomationProperties.SetName(CardToggle, CardTitle.Text);
         AdminTitle.Text = Loc.T("Open as admin without asking", "Yönetici olarak açarken sorma");
         System.Windows.Automation.AutomationProperties.SetName(AdminToggle, AdminTitle.Text);
         RepairHeader.Text = Loc.T("Repair", "Onarım");
-        RepairNote.Text = Loc.T("These run Windows' own tools in a window so you can watch them work.", "Bunlar Windows'un kendi araçlarını, çalışmalarını izleyebileceğin bir pencerede çalıştırır.");
+        RepairNote.Text = Loc.T("Windows' own tools, in a window you can watch.", "Windows'un kendi araçları, izleyebileceğin bir pencerede.");
         System.Windows.Automation.AutomationProperties.SetName(Tools, RepairHeader.Text);
         System.Windows.Automation.AutomationProperties.SetName(WeeklyToggle, WeeklyTitle.Text);
         System.Windows.Automation.AutomationProperties.SetName(WatchToggle, WatchTitle.Text);
         SnapshotTitle.Text = Loc.T("Restore point before changes", "Değişiklikten önce geri yükleme noktası");
-        SnapshotText.Text = Loc.T("Before Kestrel changes startup, tweaks, the registry or the right-click menu, Windows takes a restore point. At most once a day; needs admin and System Protection.",
-                                  "Kestrel başlangıcı, ince ayarları, kayıt defterini ya da sağ tık menüsünü değiştirmeden önce Windows bir geri yükleme noktası alır. Günde en fazla bir kez; yönetici ve Sistem Koruması gerekir.");
+        SnapshotText.Text = Loc.T("A Windows restore point before Kestrel changes system settings. Once a day at most.", "Kestrel sistem ayarlarını değiştirmeden önce Windows geri yükleme noktası. Günde en fazla bir kez.");
         System.Windows.Automation.AutomationProperties.SetName(SnapshotToggle, SnapshotTitle.Text);
 
         AboutHeader.Text = Loc.T("About", "Hakkında");
@@ -97,10 +93,8 @@ public partial class CarePage : UserControl, IPage
         AdminToggle.IsChecked = AdminTask.IsOn;
         AdminToggle.IsEnabled = safe;
         AdminText.Text = safe
-            ? Loc.T("Kestrel always opens with admin rights, without the Windows prompt each time. Setting it up asks once.",
-                    "Kestrel her açılışta Windows'un sorusu olmadan yönetici yetkisiyle açılır. Kurmak için bir kez sorar.")
-            : Loc.T("Available when Kestrel is installed for all users (in Program Files). In a folder your account can change, it wouldn't be safe: another program could use it to get admin rights silently.",
-                    "Kestrel tüm kullanıcılar için (Program Files'a) kurulduğunda kullanılabilir. Hesabının değiştirebildiği bir klasörde güvenli olmaz: başka bir program bunu kullanıp sessizce yönetici yetkisi alabilirdi.");
+            ? Loc.T("No Windows prompt at each start. Asks once to set up.", "Her açılışta Windows sorusu yok. Kurmak için bir kez sorar.")
+            : Loc.T("Only when installed in Program Files: elsewhere another program could misuse it.", "Yalnız Program Files'a kuruluyken: başka yerde bir program bunu kötüye kullanabilir.");
         WeeklyToggle.IsChecked = Automation.IsOn(Automation.WeeklyTask);
         WatchToggle.IsChecked = Automation.IsOn(Automation.WatchTask);
         SnapshotToggle.IsChecked = RestorePoint.Enabled;

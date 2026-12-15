@@ -32,7 +32,7 @@
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
-    <Grid Margin="32,24,32,24">
+    <Grid Margin="0,12,0,24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -55,10 +55,10 @@
         <StackPanel>
             <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
             <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
-            <Border CornerRadius="8" Padding="14,10" Margin="0,14,0,0" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+            <Border Margin="0,8,0,0">
                 <DockPanel>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE72E;" Foreground="{DynamicResource Success}" Margin="0,1,10,0" VerticalAlignment="Top" />
-                    <TextBlock x:Name="Promise" Style="{StaticResource Body}" />
+                    <TextBlock x:Name="Promise" Style="{StaticResource Caption}" FontSize="13" TextWrapping="Wrap" />
                 </DockPanel>
             </Border>
         </StackPanel>

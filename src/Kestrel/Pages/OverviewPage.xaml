@@ -1,11 +1,11 @@
-<UserControl x:Class="Kestrel.Pages.OverviewPage"
+﻿<UserControl x:Class="Kestrel.Pages.OverviewPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls">
     <!-- The front page. One surface, few lines, big type: the score and the one thing to do, then the four
          figures that matter, then what changed. Boxes only where a group needs one. -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <Grid Margin="40,28,40,40" MaxWidth="1240">
+        <Grid Margin="0,20,0,40">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -53,7 +53,7 @@
             <c:Banner x:Name="Banner" Grid.Row="1" Margin="0,20,0,0" />
 
             <!-- Four figures on one band: no boxes, hairlines between them -->
-            <Border Grid.Row="2" Margin="0,28,0,0" Padding="0,20" BorderThickness="0,1"
+            <Border Grid.Row="2" Margin="0,28,0,0" Padding="0,16" BorderThickness="0,1"
                     BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                 <ItemsControl x:Name="Stats" Focusable="False" Visibility="Collapsed">
                     <ItemsControl.ItemsPanel>
@@ -63,7 +63,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="24,0" Margin="0,0,0,0">
+                            <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="24,0" Margin="0,8,0,8">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" FontSize="12" />
                                     <TextBlock Text="{Binding Value}" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />

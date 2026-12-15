@@ -84,7 +84,9 @@ public partial class OverviewPage : UserControl, IPage
         Grid.SetColumn(Side, side ? 2 : 0);
         Grid.SetRow(Side, side ? 0 : 1);
         Side.Margin = new Thickness(0, side ? 0 : 12, 0, 0);
-        if (FindGrid(Stats) is { } g) g.Columns = _columns;
+        // Figures and the recheck label follow the page's own width too.
+        if (FindGrid(Stats) is { } g) g.Columns = ActualWidth < 700 ? 2 : 4;
+        RecheckLabel.Visibility = ActualWidth < 760 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     static UniformGrid? FindGrid(DependencyObject root)

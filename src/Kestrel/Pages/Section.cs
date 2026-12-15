@@ -12,8 +12,9 @@ public sealed class Section : UserControl, IPage, IRefreshable
 
     readonly List<Tab> _tabs;
     readonly Dictionary<string, UserControl> _made = [];
-    readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal, Margin = new(28, 18, 32, 0) };
-    readonly ContentControl _host = new() { Focusable = false };
+    readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal, Margin = new(-10, 18, 0, 0) };
+    readonly ContentControl _host = new() { Focusable = false, RenderTransform = new System.Windows.Media.TranslateTransform() };
+    readonly Grid _column = new() { MaxWidth = 1280 };
     WidthClass _width = WidthClass.Wide;
 
     public string Current { get; private set; }
@@ -23,7 +24,8 @@ public sealed class Section : UserControl, IPage, IRefreshable
     {
         _tabs = [.. tabs];
         Current = _tabs[0].Key;
-        var grid = new Grid();
+        // One centred column for the tabs and the page, so every page starts on the same line at every width.
+        var grid = _column;
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition());
         if (_tabs.Count > 1)
@@ -40,6 +42,7 @@ public sealed class Section : UserControl, IPage, IRefreshable
         Grid.SetRow(_host, 1);
         grid.Children.Add(_host);
         Content = grid;
+        ApplyPadding();
     }
 
     public bool Has(string key) => _tabs.Any(t => t.Key == key);
@@ -63,17 +66,37 @@ public sealed class Section : UserControl, IPage, IRefreshable
             if (_tabs.Count > 1 && page.FindName("Header") is FrameworkElement h) h.Visibility = Visibility.Collapsed;
             _made[key] = page;
         }
+        bool changed = !ReferenceEquals(_host.Content, page);
         Current = key;
         _host.Content = page;
+        if (changed) Enter();
         if (page is IPage p) { p.SetLayout(_width); p.OnShown(); }
         if (Window.GetWindow(this) is { } w) w.Title = $"{tab.Label} – Kestrel";
     }
 
-    public void OnShown() => Select(Current);
+    /// <summary>The page settles in: a short fade and an 8-pixel rise, so a switch feels like a glide, not a jump.</summary>
+    public void Enter()
+    {
+        if (!Kestrel.Controls.Motion.On) return;
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        var d = TimeSpan.FromMilliseconds(220);
+        _host.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, d) { EasingFunction = ease });
+        ((System.Windows.Media.TranslateTransform)_host.RenderTransform).BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(8, 0, d) { EasingFunction = ease });
+    }
+
+    void ApplyPadding()
+    {
+        double side = _width == WidthClass.Narrow ? 20 : 40;
+        _column.Margin = new Thickness(side, 0, side, 0);
+    }
+
+    public void OnShown() { Select(Current); Enter(); }
 
     public void SetLayout(WidthClass width)
     {
         _width = width;
+        ApplyPadding();
         (_host.Content as IPage)?.SetLayout(width);
     }
 

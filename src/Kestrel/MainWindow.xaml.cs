@@ -144,7 +144,8 @@ public partial class MainWindow : Window
             E("apps").Status = apps.ToString();
             int undoable = Core.History.Journal.Shared.Records.Where(r => r.CanUndo && !r.Undone).Select(r => r.Group).Distinct().Count();
             E("tweaks").Status = undoable > 0 ? Loc.T($"{undoable} undoable", $"{undoable} geri alınabilir") : "";
-            Checked.Text = Loc.T($"Checked {DateTime.Now:HH:mm} · everything can be undone", $"{DateTime.Now:HH:mm} kontrol edildi · her şey geri alınabilir");
+            Checked.Text = Loc.T($"Checked at {DateTime.Now:HH:mm}", $"{DateTime.Now:HH:mm} itibarıyla güncel");
+            Checked.ToolTip = Loc.T("Everything Kestrel changes can be undone in History.", "Kestrel'in yaptığı her değişiklik Geçmiş'ten geri alınabilir.");
         }
         catch (Exception ex) { ErrorLog.Write(ex, "Rail status"); }
     }
@@ -176,7 +177,7 @@ public partial class MainWindow : Window
         Host.Content = entry.Page;
         Title = $"{entry.Label} – Kestrel";
         if (entry.Page is IPage p) p.SetLayout(_width);
-        if (entry.Page is Pages.Section s) s.Select(_pendingTab ?? s.Current);
+        if (entry.Page is Pages.Section s) { s.Select(_pendingTab ?? s.Current); s.Enter(); }
         else (entry.Page as IPage)?.OnShown();
         _pendingTab = null;
     }
