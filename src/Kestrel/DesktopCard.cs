@@ -222,21 +222,18 @@ public sealed class DesktopCard : Window
         Cpu.Sample(); // the first reading only sets the baseline
         Title = Loc.T("Kestrel card", "Kestrel kartı");
 
-        var title = new TextBlock { Text = "Kestrel", FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        title.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         var hide = new Button { Content = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10, Padding = new(6, 2, 6, 2),
             Background = Brushes.Transparent, BorderThickness = new(0), ToolTip = Loc.T("Hide until next sign-in", "Sonraki oturuma kadar gizle") };
         System.Windows.Automation.AutomationProperties.SetName(hide, (string)hide.ToolTip);
         hide.Click += (_, _) => Close();
-        var head = new DockPanel();
-        DockPanel.SetDock(hide, Dock.Right);
-        head.Children.Add(hide);
+        // No title row: the card is its figures. The gear and close float in the top corner, shown on hover.
+        var head = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, -2, -2, 0) };
         var gear = new Button { Content = "\uE713", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Padding = new(6, 2, 6, 2),
             Background = Brushes.Transparent, BorderThickness = new(0), ToolTip = Loc.T("Choose what the card shows", "Kartta neyin görüneceğini seç") };
         System.Windows.Automation.AutomationProperties.SetName(gear, (string)gear.ToolTip);
         gear.Click += (_, _) => { var m = Menu(); m.PlacementTarget = gear; m.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; m.IsOpen = true; };
-        DockPanel.SetDock(gear, Dock.Right);
         head.Children.Add(gear);
+        head.Children.Add(hide);
         // The gear and the close button show only while the pointer is on the card (or a key brings focus to them):
         // at rest the card is just its figures.
         var controls = new[] { gear, hide };
@@ -250,13 +247,8 @@ public sealed class DesktopCard : Window
         MouseEnter += (_, _) => ShowControls(true);
         MouseLeave += (_, _) => ShowControls(IsKeyboardFocusWithin);
         IsKeyboardFocusWithinChanged += (_, _) => ShowControls(IsKeyboardFocusWithin || IsMouseOver);
-        var logo = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/kestrel.png")), Width = 16, Height = 16, Margin = new(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
-        DockPanel.SetDock(logo, Dock.Left);
-        head.Children.Add(logo);
-        head.Children.Add(title);
-
-        var stack = new StackPanel { Children = { head, _rows } };
+        _rows.Margin = new(0, -6, 0, 0); // the first row starts at the top edge, not below a header
+        var stack = new Grid { Children = { _rows, head } };
         var border = new Border { CornerRadius = new(12), Padding = new(14, 8, 8, 14), Margin = new(8), Child = stack, BorderThickness = new(1), Cursor = Cursors.Hand,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 2, Opacity = 0.2 } };
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
