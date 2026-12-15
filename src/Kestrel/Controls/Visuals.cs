@@ -35,7 +35,7 @@ public static class Motion
 public sealed class LiveChart : FrameworkElement
 {
     readonly List<double> _values = [];
-    readonly int _capacity;
+    int _capacity;
     double _shift; // 0→1 while the newest point slides in
     DateTime _pushed = DateTime.MinValue;
 
@@ -45,6 +45,18 @@ public sealed class LiveChart : FrameworkElement
     public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(nameof(Stroke), typeof(Brush), typeof(LiveChart),
         new FrameworkPropertyMetadata(Brushes.Orange, FrameworkPropertyMetadataOptions.AffectsRender));
     public Brush Stroke { get => (Brush)GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
+
+    /// <summary>A fixed series (boot times): drawn left to right, sliding in once.</summary>
+    public void SetSeries(IReadOnlyList<double> values)
+    {
+        if (values.Count < 2) { _values.Clear(); InvalidateVisual(); return; }
+        _capacity = values.Count;
+        _values.Clear();
+        _values.Add(values[0]);
+        _values.AddRange(values.Select(v => Math.Clamp(v, 0, 1)));
+        _pushed = DateTime.UtcNow; _shift = 0;
+        if (Motion.On) { CompositionTarget.Rendering -= Tick; CompositionTarget.Rendering += Tick; } else { _shift = 1; InvalidateVisual(); }
+    }
 
     public void Push(double v)
     {
@@ -72,7 +84,8 @@ public sealed class LiveChart : FrameworkElement
         for (int i = 1; i < 4; i++) dc.DrawLine(grid, new Point(0, h * i / 4), new Point(w, h * i / 4));
 
         int n = _values.Count;
-        double step = w / (_capacity - 1);
+        const double pad = 10; // room for the newest point's dot
+        double step = (w - pad) / (_capacity - 1);
         var pts = new List<Point>(n);
         for (int i = 0; i < n; i++)
             pts.Add(new Point((i - (n - _capacity)) * step - _shift * step + step, h - 4 - _values[i] * (h - 8)));

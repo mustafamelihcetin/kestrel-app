@@ -17,6 +17,8 @@ public sealed record TodoVm(string Glyph, Brush? Brush, string Title, string Det
     public override string ToString() => $"{Title}. {Detail}";
 }
 
+public sealed record NewVm(string Name, System.Windows.Media.ImageSource? Icon, string When);
+
 public partial class OverviewPage : UserControl, IPage
 {
     bool _busy;
@@ -34,7 +36,8 @@ public partial class OverviewPage : UserControl, IPage
             : h < 18 ? Loc.T("Good afternoon", "İyi günler") : Loc.T("Good evening", "İyi akşamlar");
         SubGreeting.Text = Loc.T("Here is how your PC is doing.", "Bilgisayarının durumu burada.");
         TidyButton.Content = Loc.T("Review startup", "Başlangıcı gözden geçir");
-        RecheckButton.Content = Loc.T("Check again", "Yeniden kontrol et");
+        RecheckLabel.Text = Loc.T("Check again", "Yeniden kontrol et");
+        Greeting.Text += Loc.T(" · here is how your PC is doing", " · bilgisayarının durumu");
         TodoHeader.Text = Loc.T("Suggestions", "Öneriler");
         System.Windows.Automation.AutomationProperties.SetName(Stats, Loc.T("Key figures", "Temel göstergeler"));
         System.Windows.Automation.AutomationProperties.SetName(Todo, TodoHeader.Text);
@@ -68,7 +71,7 @@ public partial class OverviewPage : UserControl, IPage
 
     public void SetLayout(WidthClass w)
     {
-        _columns = w switch { WidthClass.Wide => 2, WidthClass.Medium => 2, _ => 1 };
+        _columns = w switch { WidthClass.Narrow => 2, _ => 4 };
         ApplySide();
     }
 
@@ -147,6 +150,8 @@ public partial class OverviewPage : UserControl, IPage
                 { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
             else Ring.Value = score;
             FillSide(boot);
+            var tone = (System.Windows.Media.SolidColorBrush)FindResource(score >= 80 ? "Success" : score >= 55 ? "Accent" : "Critical");
+            GlowStop.Color = System.Windows.Media.Color.FromArgb(0x66, tone.Color.R, tone.Color.G, tone.Color.B);
             ScoreChanged?.Invoke(score);
             Verdict.Text = Health.Verdict(score);
             var worst = factors.FirstOrDefault(f => f.Severity != Severity.Good);
@@ -186,10 +191,16 @@ public partial class OverviewPage : UserControl, IPage
             TodoHeader.Visibility = Todo.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             Stats.Visibility = Actions.Visibility = Visibility.Visible;
 
-            var fresh = Watch.RecentlyAdded(7);
+            // Only programs: Windows' and Microsoft's own tasks appearing after an update are noise here.
+            var byId = startup.ToDictionary(e => e.Id, e => e);
+            var fresh = Watch.RecentlyAdded(7)
+                .Select(s => byId.TryGetValue(s.Id, out var e) ? (s, e) : (s, null))
+                .Where(x => x.e is { } e && e.Trust is not (TrustClass.Windows or TrustClass.Microsoft) && e.Source is not SourceKind.Service and not SourceKind.Driver)
+                .ToList();
             NewCard.Visibility = fresh.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            NewHeader.Text = Loc.T($"New at startup this week ({fresh.Count})", $"Bu hafta başlangıca eklenenler ({fresh.Count})");
-            NewList.Text = string.Join("\n", fresh.Take(5).Select(s => $"•  {s.Name} — {s.FirstSeen:g}")) + (fresh.Count > 5 ? "\n…" : "");
+            NewHeader.Text = Loc.T("New at startup this week", "Bu hafta başlangıca eklenenler");
+            NewItems.ItemsSource = fresh.Take(5).Select(x => new NewVm(x.s.Name, Controls.FileIcons.For(x.e!.ImagePath), Ago(x.s.FirstSeen))).ToList();
+            NewButton.Content = fresh.Count > 5 ? Loc.T($"See all {fresh.Count} in Startup", $"{fresh.Count} kaydın hepsini Başlangıç'ta gör") : Loc.T("Show in Startup", "Başlangıç'ta göster");
         }
         catch (Exception ex)
         {
@@ -202,6 +213,14 @@ public partial class OverviewPage : UserControl, IPage
         }
     }
 
+    static string Ago(DateTime t)
+    {
+        var d = DateTime.Now - t;
+        return d.TotalMinutes < 60 ? Loc.T($"{Math.Max(1, (int)d.TotalMinutes)} min ago", $"{Math.Max(1, (int)d.TotalMinutes)} dk önce")
+            : d.TotalHours < 24 ? Loc.T($"{(int)d.TotalHours} h ago", $"{(int)d.TotalHours} sa önce")
+            : Loc.T($"{(int)d.TotalDays} d ago", $"{(int)d.TotalDays} gün önce");
+    }
+
     /// <summary>The side column: boots over the last weeks and the last cleanup.</summary>
     void FillSide(Core.Boot.BootReport boot)
     {
@@ -209,8 +228,8 @@ public partial class OverviewPage : UserControl, IPage
         BootHeader.Text = Loc.T("Boot time", "Açılış süresi");
         BootNote.Text = boots.Count == 0 ? Loc.T("No measured boot yet.", "Henüz ölçülmüş açılış yok.")
             : Loc.T($"Last {boots.Count} starts · typical {Format.Seconds(Core.Boot.BootStats.Median(boots.Select(x => x.TotalMs)))}", $"Son {boots.Count} açılış · tipik {Format.Seconds(Core.Boot.BootStats.Median(boots.Select(x => x.TotalMs)))}");
-        BootChart.FormatValue = v => Format.Seconds(v);
-        BootChart.SetData(boots.Select(b => (b.Time.ToString("d MMM", Loc.Culture), b.TotalMs, b == boots[^1])).ToList(), BootHeader.Text);
+        double top = boots.Count == 0 ? 1 : boots.Max(x => x.TotalMs) * 1.25;
+        BootChart.SetSeries(boots.Select(x => x.TotalMs / top).ToList());
         var last = Core.History.Journal.Shared.Records.LastOrDefault(r => r.Kind == "cleanup");
         CleanHeader.Text = Loc.T("Last cleanup", "Son temizlik");
         CleanNote.Text = last is null
