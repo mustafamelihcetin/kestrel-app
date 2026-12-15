@@ -89,6 +89,23 @@ public sealed class DesktopCard : Window
     struct MonitorInfo { public int cbSize; public Rect32 Monitor, Work; public uint Flags; }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    static readonly IntPtr HwndBottom = new(1);
+    const uint NoMoveSizeActivate = 0x0001 | 0x0002 | 0x0010; // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct WindowPos { public IntPtr hwnd, hwndInsertAfter; public int x, y, cx, cy; public uint flags; }
+
+    /// <summary>WM_WINDOWPOSCHANGING: whatever would raise the card (a click, a drag, Windows) puts it at the bottom instead.</summary>
+    IntPtr StayBehind(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != 0x0046 || Topmost) return IntPtr.Zero;
+        var p = System.Runtime.InteropServices.Marshal.PtrToStructure<WindowPos>(lParam);
+        if ((p.flags & 0x0004) != 0) return IntPtr.Zero; // SWP_NOZORDER: not a z-order change
+        p.hwndInsertAfter = HwndBottom;
+        System.Runtime.InteropServices.Marshal.StructureToPtr(p, lParam, false);
+        return IntPtr.Zero;
+    }
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr mon, ref MonitorInfo info);
 
     Metric Row(string id) => id switch { "memory" => _memRow, "cpu" => _cpuRow, "gpu" => _gpuRow, "disk" => _diskRow, "uptime" => _upRow, _ => _bootRow };
@@ -192,7 +209,11 @@ public sealed class DesktopCard : Window
             m.Items.Add(item);
         }
         var top = new MenuItem { Header = Loc.T("Always on top", "Hep üstte"), IsCheckable = true, IsChecked = Flag("topmost") };
-        top.Click += (_, _) => { Flag("topmost", top.IsChecked); Topmost = top.IsChecked; };
+        top.Click += (_, _) =>
+        {
+            Flag("topmost", top.IsChecked); Topmost = top.IsChecked;
+            if (!Topmost) SetWindowPos(new System.Windows.Interop.WindowInteropHelper(this).Handle, HwndBottom, 0, 0, 0, 0, NoMoveSizeActivate);
+        };
         m.Items.Add(top);
         var pin = new MenuItem { Header = Loc.T("Lock in place", "Yerini kilitle"), IsCheckable = true, IsChecked = Flag("locked") };
         pin.Click += (_, _) => Flag("locked", pin.IsChecked);
@@ -318,6 +339,14 @@ public sealed class DesktopCard : Window
         border.MouseLeftButtonDown += (_, e) => { down = e.GetPosition(this); if (Flag("locked")) return; DragMove(); Snap(); SavePlace(); };
         // A new size (layout, figures) or a changed screen (resolution, monitor unplugged): pull the card back into view.
         SizeChanged += (_, _) => KeepOnScreen();
+        // Unless pinned on top, the card lives on the desktop: behind every window, even after a click or a drag,
+        // so it never has to be pushed back by hand.
+        SourceInitialized += (_, _) =>
+        {
+            var src = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this)!;
+            src.AddHook(StayBehind);
+            if (!Topmost) SetWindowPos(src.Handle, HwndBottom, 0, 0, 0, 0, NoMoveSizeActivate);
+        };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(ApplyLayout);
         _surface = border;
         ApplyLook();
