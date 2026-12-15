@@ -71,15 +71,15 @@ sealed class TrayMenu : Window
         Closing += (_, _) => _closing = true;
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
 
-        var stack = new StackPanel { Width = 280, Margin = new Thickness(6) };
+        var stack = new StackPanel { MinWidth = 200, Margin = new Thickness(4) };
 
         // Header: the logo, the name, the state in one line.
-        var head = new DockPanel { Margin = new Thickness(12, 10, 12, 10) };
-        var logo = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/kestrel.png")), Width = 28, Height = 28 };
+        var head = new DockPanel { Margin = new Thickness(10, 8, 12, 8) };
+        var logo = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/kestrel.png")), Width = 24, Height = 24 };
         RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
         head.Children.Add(logo);
-        var names = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        names.Children.Add(Text("Kestrel", 14, FontWeights.SemiBold, "TextFillColorPrimaryBrush"));
+        var names = new StackPanel { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        names.Children.Add(Text("Kestrel", 13, FontWeights.SemiBold, "TextFillColorPrimaryBrush"));
         var mem = Core.Memory.MemoryInfo.Read();
         var state = Text(Loc.T($"Memory {mem.UsedFraction * 100:0}% · checking…", $"Bellek %{mem.UsedFraction * 100:0} · bakılıyor…"), 12, FontWeights.Normal, "TextFillColorSecondaryBrush");
         names.Children.Add(state);
@@ -97,12 +97,12 @@ sealed class TrayMenu : Window
         stack.Children.Add(Divider());
 
         // Start with Windows, as a switch right in the menu.
-        var row = new DockPanel { Margin = new Thickness(12, 6, 12, 6) };
-        var startIcon = new TextBlock { Text = "\uE7E8", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 15, Width = 28, VerticalAlignment = VerticalAlignment.Center };
+        var row = new DockPanel { Margin = new Thickness(10, 4, 14, 4) };
+        var startIcon = new TextBlock { Text = "\uE7E8", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 14, Width = 30, VerticalAlignment = VerticalAlignment.Center };
         startIcon.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         DockPanel.SetDock(startIcon, Dock.Left);
         row.Children.Add(startIcon);
-        var sw = new Kestrel.Controls.Switch { IsChecked = AppPresence.StartsWithWindows, Width = 46 };
+        var sw = new Kestrel.Controls.Switch { IsChecked = AppPresence.StartsWithWindows, Width = 46, Margin = new Thickness(16, 0, 0, 0) };
         sw.ToggleRequested += (_, _) =>
         {
             AppPresence.SetStartsWithWindows(sw.IsChecked != true, Environment.ProcessPath!);
@@ -111,7 +111,7 @@ sealed class TrayMenu : Window
         System.Windows.Automation.AutomationProperties.SetName(sw, Loc.T("Start with Windows", "Windows açılınca başlat"));
         DockPanel.SetDock(sw, Dock.Right);
         row.Children.Add(sw);
-        row.Children.Add(Text(Loc.T("Start with Windows", "Windows açılınca başlat"), 14, FontWeights.Normal, "TextFillColorPrimaryBrush"));
+        row.Children.Add(Text(Loc.T("Start with Windows", "Windows açılınca başlat"), 13, FontWeights.Normal, "TextFillColorPrimaryBrush"));
         stack.Children.Add(row);
         stack.Children.Add(Divider());
         stack.Children.Add(Item("\uE8BB", Loc.T("Quit Kestrel", "Kestrel'den çık"), App.Quit));
@@ -180,28 +180,28 @@ sealed class TrayMenu : Window
 
     static Border Divider()
     {
-        var b = new Border { Height = 1, Margin = new Thickness(8, 4, 8, 4) };
+        var b = new Border { Height = 1, Margin = new Thickness(4, 3, 4, 3) };
         b.SetResourceReference(Border.BackgroundProperty, "DividerStrokeColorDefaultBrush");
         return b;
     }
 
     Button Item(string glyph, string label, Action act)
     {
-        var d = new DockPanel { Width = 238 }; // full row width, so the figure sits on the right edge
-        var icon = new TextBlock { Text = glyph, FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 15, Width = 28, VerticalAlignment = VerticalAlignment.Center };
+        var d = new DockPanel();
+        var icon = new TextBlock { Text = glyph, FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 14, Width = 30, VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         d.Children.Add(icon);
         // Right: a quiet figure (the size for Quick clean); the label fills the rest.
         var size = Text("", 12, FontWeights.Normal, "TextFillColorSecondaryBrush");
         size.Tag = "size";
-        size.Margin = new Thickness(12, 0, 0, 0);
+        size.Margin = new Thickness(24, 0, 0, 0);
         DockPanel.SetDock(size, Dock.Right);
         d.Children.Add(size);
-        d.Children.Add(Text(label, 14, FontWeights.Normal, "TextFillColorPrimaryBrush"));
+        d.Children.Add(Text(label, 13, FontWeights.Normal, "TextFillColorPrimaryBrush"));
         var b = new Button
         {
-            Content = d, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 9, 12, 9),
-            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(0, 1, 0, 1),
+            Content = d, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 7, 14, 7),
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(0),
         };
         System.Windows.Automation.AutomationProperties.SetName(b, label);
         b.Click += (_, _) => { if (!_closing) Close(); act(); };
