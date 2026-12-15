@@ -27,8 +27,7 @@
                                             </Border>
         </DataTemplate>
     </UserControl.Resources>
-    <!-- Readable width: on a wide screen the switch stays next to the words it belongs to -->
-    <Grid Margin="{DynamicResource PagePad}" MaxWidth="1080" HorizontalAlignment="Left">
+    <Grid Margin="{DynamicResource PagePad}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
