@@ -8,13 +8,39 @@ using Kestrel.Core.Startup;
 
 namespace Kestrel.Pages;
 
-public sealed record StatVm(string Glyph, string Label, string Value, string Note);
+/// <summary>A figure tile. Value and Note can change in place (memory refreshes live while the page is open).</summary>
+public sealed class StatVm(string glyph, string label, string value, string note) : System.ComponentModel.INotifyPropertyChanged
+{
+    string _value = value, _note = note;
+    public string Glyph => glyph;
+    public string Label => label;
+    public string Value { get => _value; set { _value = value; Changed(nameof(Value)); } }
+    public string Note { get => _note; set { _note = value; Changed(nameof(Note)); } }
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    void Changed(string n) => PropertyChanged?.Invoke(this, new(n));
+}
 
 public sealed record TodoVm(string Glyph, Brush? Brush, string Title, string Detail, string? ActionLabel, Action? Action)
 {
     public Visibility ActionVisibility => ActionLabel is null ? Visibility.Collapsed : Visibility.Visible;
     public string ActionName => $"{ActionLabel}: {Title}";
     public override string ToString() => $"{Title}. {Detail}";
+    public string DismissText => Loc.T("Not now (comes back if this changes)", "Şimdilik gizle (durum değişirse geri gelir)");
+    public string DismissName => $"{DismissText}: {Title}";
+    /// <summary>Hidden until the suggestion's own wording (its numbers) changes.</summary>
+    public string Stamp => Title;
+}
+
+/// <summary>Suggestions the user put aside, one title per line.</summary>
+static class Dismissed
+{
+    static string FilePath => AppData.File("dismissed.txt");
+    public static HashSet<string> All()
+    {
+        try { return File.Exists(FilePath) ? File.ReadAllLines(FilePath).ToHashSet() : []; }
+        catch (IOException) { return []; }
+    }
+    public static void Save(IEnumerable<string> set) { try { File.WriteAllLines(FilePath, set); } catch (IOException) { } }
 }
 
 public sealed record NewVm(string Name, System.Windows.Media.ImageSource? Icon, string When);
@@ -27,9 +53,16 @@ public partial class OverviewPage : UserControl, IPage
     /// <summary>The health score, for the rail.</summary>
     public static event Action<int>? ScoreChanged;
 
+    readonly System.Windows.Threading.DispatcherTimer _live = new() { Interval = TimeSpan.FromSeconds(3) };
+    List<TodoVm> _todo = [];
+
     public OverviewPage()
     {
         InitializeComponent();
+        // Memory moves; the tile follows it while the page is on screen.
+        _live.Tick += (_, _) => LiveMemory();
+        IsVisibleChanged += (_, _) => { if (IsVisible) _live.Start(); else _live.Stop(); };
+        WeekHeader.Text = Loc.T("Last 7 days", "Son 7 gün");
         SizeChanged += (_, _) => ApplySide();
         var h = DateTime.Now.Hour;
         Greeting.Text = h < 6 ? Loc.T("Good evening", "İyi akşamlar") : h < 12 ? Loc.T("Good morning", "Günaydın")
@@ -160,7 +193,8 @@ public partial class OverviewPage : UserControl, IPage
             else Light.Opacity = 1;
             ScoreChanged?.Invoke(score);
             Verdict.Text = Health.Verdict(score);
-            var worst = factors.FirstOrDefault(f => f.Severity != Severity.Good);
+            var hidden = Dismissed.All();
+            var worst = factors.FirstOrDefault(f => f.Severity != Severity.Good && !hidden.Contains(f.Title));
             VerdictDetail.Text = worst is null
                 ? Loc.T("Nothing needs your attention. Kestrel keeps an eye on what starts with Windows.", "İlgilenmen gereken bir şey yok. Kestrel Windows ile başlayanlara göz kulak oluyor.")
                 : Loc.T($"Biggest win: {worst.Title.ToLowerInvariant()}. {worst.Detail}", $"En büyük kazanç: {worst.Title}. {worst.Detail}");
@@ -188,13 +222,14 @@ public partial class OverviewPage : UserControl, IPage
             };
             _ = Dispatcher.BeginInvoke(() => SetLayout(_columns == 4 ? WidthClass.Wide : _columns == 2 ? WidthClass.Medium : WidthClass.Narrow), System.Windows.Threading.DispatcherPriority.Loaded);
 
-            Todo.ItemsSource = factors.Where(f => f.Severity != Severity.Good).Select(f => new TodoVm(
+            _todo = factors.Where(f => f.Severity != Severity.Good).Select(f => new TodoVm(
                 f.Severity switch { Severity.Bad => "\uEA39", Severity.Warn => "\uE7BA", _ => "\uE946" },
                 Application.Current.TryFindResource(f.Severity switch { Severity.Bad => "Critical", Severity.Warn => "Caution", _ => "Info" }) as Brush,
                 f.Title, f.Detail,
                 f.Page is not null ? Loc.T("Open", "Aç") : f.Key == "crashes" ? (crashlens is null ? Loc.T("Get Crashlens", "Crashlens'i edin") : Loc.T("Open Crashlens", "Crashlens'i aç")) : null,
                 f.Page is not null ? () => Go(f.Page, f.Key) : f.Key == "crashes" ? () => OpenCrashlens(crashlens) : null)).ToList();
-            TodoHeader.Visibility = Todo.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ShowTodo();
+            _ = FillWeek();
             Stats.Visibility = Actions.Visibility = Visibility.Visible;
 
             // Only programs: Windows' and Microsoft's own tasks appearing after an update are noise here.
@@ -205,8 +240,8 @@ public partial class OverviewPage : UserControl, IPage
                 .ToList();
             NewCard.Visibility = fresh.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             NewHeader.Text = Loc.T("New at startup this week", "Bu hafta başlangıca eklenenler");
-            NewItems.ItemsSource = fresh.Take(5).Select(x => new NewVm(x.s.Name, Controls.FileIcons.For(x.e!.ImagePath), Ago(x.s.FirstSeen))).ToList();
-            NewButton.Content = fresh.Count > 5 ? Loc.T($"See all {fresh.Count} in Startup", $"{fresh.Count} kaydın hepsini Başlangıç'ta gör") : Loc.T("Show in Startup", "Başlangıç'ta göster");
+            NewItems.ItemsSource = fresh.Take(3).Select(x => new NewVm(x.s.Name, Controls.FileIcons.For(x.e!.ImagePath), Ago(x.s.FirstSeen))).ToList();
+            NewButton.Content = fresh.Count > 3 ? Loc.T($"See all {fresh.Count} in Startup", $"{fresh.Count} kaydın hepsini Başlangıç'ta gör") : Loc.T("Show in Startup", "Başlangıç'ta göster");
         }
         catch (Exception ex)
         {
@@ -237,11 +272,10 @@ public partial class OverviewPage : UserControl, IPage
         double top = boots.Count == 0 ? 1 : boots.Max(x => x.TotalMs) * 1.25;
         BootChart.SetSeries(boots.Select(x => x.TotalMs / top).ToList());
         var last = Core.History.Journal.Shared.Records.LastOrDefault(r => r.Kind == "cleanup");
-        CleanHeader.Text = Loc.T("Last cleanup", "Son temizlik");
+        long freed = last is not null && long.TryParse(last.Data.GetValueOrDefault("bytes"), out var b) ? b : 0;
         CleanNote.Text = last is null
-            ? Loc.T("Not yet. Quick clean takes a few seconds and only touches caches.", "Henüz yok. Hızlı temizlik birkaç saniye sürer ve yalnız önbelleklere dokunur.")
-            : Loc.T($"{(DateTime.Now - last.Time).Days} days ago · freed {Format.Bytes(long.TryParse(last.Data.GetValueOrDefault("bytes"), out var b) ? b : 0)}",
-                    $"{(DateTime.Now - last.Time).Days} gün önce · {Format.Bytes(long.TryParse(last.Data.GetValueOrDefault("bytes"), out var b2) ? b2 : 0)} açtı");
+            ? Loc.T("No cleanup yet.", "Henüz temizlik yapılmadı.")
+            : Loc.T($"Last cleanup {Ago(last.Time)} · freed {Format.Bytes(freed)}", $"Son temizlik {Ago(last.Time)} · {Format.Bytes(freed)} açtı");
     }
 
     /// <summary>The hero card's checking state: spinning ring, a plain sentence, no buttons.</summary>
@@ -278,4 +312,66 @@ public partial class OverviewPage : UserControl, IPage
     }
     void OnTodo(object sender, RoutedEventArgs e) { if (sender is Button { Tag: TodoVm t }) t.Action?.Invoke(); }
     void OnNew(object sender, RoutedEventArgs e) => Go("startup");
+    void OnWeek(object sender, RoutedEventArgs e) => Go("events");
+
+    void ShowTodo()
+    {
+        var hidden = Dismissed.All();
+        var shown = _todo.Where(t => !hidden.Contains(t.Stamp)).ToList();
+        Todo.ItemsSource = shown;
+        TodoHeader.Visibility = Todo.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ((FrameworkElement)Todo.Parent).Visibility = Todo.Visibility;
+        int n = _todo.Count - shown.Count;
+        HiddenButton.Content = Loc.T($"Show hidden ({n})", $"Gizlenenleri göster ({n})");
+        HiddenButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void OnDismiss(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: TodoVm t }) return;
+        // Keep only titles that are still current, so the file never grows with stale ones.
+        var current = _todo.Select(x => x.Stamp).ToHashSet();
+        var set = Dismissed.All().Where(current.Contains).ToHashSet();
+        set.Add(t.Stamp);
+        Dismissed.Save(set);
+        ShowTodo();
+    }
+
+    void OnShowHidden(object sender, RoutedEventArgs e) { Dismissed.Save([]); ShowTodo(); }
+
+    void LiveMemory()
+    {
+        if (Stats.ItemsSource is not StatVm[] { Length: 4 } s || s[3].Value == "—") return;
+        var mem = Core.Memory.MemoryInfo.Read();
+        if (mem.Total <= 0) return;
+        s[3].Value = Loc.T($"{mem.UsedFraction * 100:0}%", $"%{mem.UsedFraction * 100:0}");
+        s[3].Note = Loc.T($"{Format.Bytes((long)mem.Available)} available", $"{Format.Bytes((long)mem.Available)} kullanılabilir");
+    }
+
+    /// <summary>One line of counts from the Events timeline (crashes, devices dropping off, disk errors, updates).</summary>
+    async Task FillWeek()
+    {
+        var list = await Task.Run(() => Core.Checks.Timeline.Read(7));
+        int Count(params Core.Checks.MomentKind[] k) => list.Count(m => k.Contains(m.Kind));
+        var facts = new (int N, string Label, string Tone)[]
+        {
+            (Count(Core.Checks.MomentKind.BlueScreen, Core.Checks.MomentKind.Shutdown), Loc.T("stops", "beklenmedik durma"), "Critical"),
+            (Count(Core.Checks.MomentKind.AppCrash, Core.Checks.MomentKind.AppHang), Loc.T("app crashes", "uygulama çökmesi"), "Caution"),
+            (Count(Core.Checks.MomentKind.DiskError, Core.Checks.MomentKind.HardwareError), Loc.T("disk / hardware errors", "disk / donanım hatası"), "Caution"),
+            (Count(Core.Checks.MomentKind.Device), Loc.T("device drop-offs", "cihaz kopması"), "Caution"),
+            (Count(Core.Checks.MomentKind.Update), Loc.T("updates", "güncelleme"), "Success"),
+        };
+        WeekFacts.Children.Clear();
+        foreach (var f in facts)
+        {
+            var sp = new StackPanel();
+            var num = new TextBlock { Text = f.N.ToString(), FontSize = 24, FontWeight = FontWeights.SemiBold };
+            num.SetResourceReference(TextBlock.ForegroundProperty, f.N > 0 ? f.Tone : "TextFillColorSecondaryBrush");
+            sp.Children.Add(num);
+            sp.Children.Add(new TextBlock { Text = f.Label, Style = (Style)FindResource("Caption"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+            WeekFacts.Children.Add(sp);
+        }
+        WeekCard.Visibility = Visibility.Visible;
+        System.Windows.Automation.AutomationProperties.SetName(WeekCard, WeekHeader.Text + ": " + string.Join(", ", facts.Select(f => $"{f.N} {f.Label}")));
+    }
 }

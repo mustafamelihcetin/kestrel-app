@@ -116,14 +116,34 @@
                                             <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
                                             <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <Button Grid.Column="2" Content="{Binding ActionLabel}" Visibility="{Binding ActionVisibility}" Tag="{Binding}"
-                                                Click="OnTodo" VerticalAlignment="Center" AutomationProperties.Name="{Binding ActionName}" />
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="{Binding ActionLabel}" Visibility="{Binding ActionVisibility}" Tag="{Binding}"
+                                                    Click="OnTodo" VerticalAlignment="Center" AutomationProperties.Name="{Binding ActionName}" />
+                                            <!-- Not now: hides it until its numbers change -->
+                                            <Button Tag="{Binding}" Click="OnDismiss" Margin="6,0,-8,0" Padding="8" Background="Transparent" BorderThickness="0"
+                                                    ToolTip="{Binding DismissText}" AutomationProperties.Name="{Binding DismissName}">
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     </Border>
+                    <DockPanel Margin="2,8,0,0">
+                        <Button x:Name="HiddenButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Click="OnShowHidden" Visibility="Collapsed" FontSize="13" />
+                        <TextBlock x:Name="CleanNote" Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+
+                    <!-- The last 7 days in one glance; the whole card opens Events -->
+                    <TextBlock x:Name="WeekHeader" Style="{StaticResource Subtitle}" Margin="0,24,0,8" Visibility="{Binding Visibility, ElementName=WeekCard}" />
+                    <Button x:Name="WeekCard" Click="OnWeek" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="18,14">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <UniformGrid x:Name="WeekFacts" Rows="1" />
+                        </DockPanel>
+                    </Button>
                 </StackPanel>
 
                 <StackPanel x:Name="Side" Grid.Column="2">
@@ -133,13 +153,6 @@
                     <TextBlock x:Name="BootNote" Style="{StaticResource Caption}" Margin="0,2,0,10" />
                     <c:LiveChart x:Name="BootChart" Height="110" Stroke="{DynamicResource Accent}" />
                     <c:BarChart x:Name="BootBars" Visibility="Collapsed" />
-                    </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}" CornerRadius="12" Padding="18,16" Margin="0,12,0,0">
-                    <StackPanel>
-                    <TextBlock x:Name="CleanHeader" Style="{StaticResource Subtitle}" />
-                    <TextBlock x:Name="CleanNote" Style="{StaticResource Caption}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                     </Border>
 
