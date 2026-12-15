@@ -423,8 +423,9 @@ public sealed class DesktopCard : Window
         {
             var p = File.ReadAllText(PlaceFile).Split(',');
             if (p.Length == 2 && double.TryParse(p[0], System.Globalization.CultureInfo.InvariantCulture, out var l) && double.TryParse(p[1], System.Globalization.CultureInfo.InvariantCulture, out var t)
-                && l >= SystemParameters.VirtualScreenLeft && l < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 40
-                && t >= SystemParameters.VirtualScreenTop && t < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 40)
+                // A card snapped flush to an edge is saved 8 px past it (its shadow margin): that is still on screen.
+                && l >= SystemParameters.VirtualScreenLeft - 8 && l < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 40
+                && t >= SystemParameters.VirtualScreenTop - 8 && t < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 40)
             { Left = l; Top = t; }
         }
         catch (IOException) { }
