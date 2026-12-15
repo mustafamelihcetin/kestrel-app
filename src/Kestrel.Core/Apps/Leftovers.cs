@@ -48,6 +48,8 @@ public static partial class Leftovers
             Match(Path.GetFileName(folder), o.Name, o.Publisher) is Confidence.High or Confidence.Medium
             || (o.InstallLocation.Length > 3 && Path.GetFullPath(folder).TrimEnd('\\').Equals(Path.GetFullPath(o.InstallLocation).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)));
         var hits = new List<Leftover>();
+        // Another installed app with a similar name makes a name-only match less certain (BCU: UsedBySimilarNamedApp).
+        bool SimilarToOther(string folder) => others.Any(o => Match(folder, o.Name, o.Publisher) is Confidence.Low);
         // Strongest evidence first: what Kestrel saw this app's installer add.
         foreach (var f in InstallWatch.FoldersFor(app.Name))
             if (Directory.Exists(f) && !IsProtected(f) && !Owned(f))
@@ -66,8 +68,9 @@ public static partial class Leftovers
                 var c = Match(name, app.Name, app.Publisher);
                 if (c is { } conf)
                 {
-                    if (!hits.Any(h => h.Path.Equals(d, StringComparison.OrdinalIgnoreCase)) && !IsProtected(d) && !Owned(d))
-                        hits.Add(new(d, false, conf, Loc.T($"Named like the app, in {root}", $"Uygulamayla aynı adda, {root} içinde"), Size(d)));
+                    if (!hits.Any(h => h.Path.Equals(d, StringComparison.OrdinalIgnoreCase)) && !IsProtected(d) && !Owned(d)
+                        && Weigh(d, conf, SimilarToOther(name)) is { } w)
+                        hits.Add(new(d, false, w.Level, Loc.T($"Named like the app, in {root}", $"Uygulamayla aynı adda, {root} içinde") + w.Why, Size(d)));
                 }
                 else if (Match(name, app.Publisher, "") == Confidence.High)
                 {
@@ -75,8 +78,9 @@ public static partial class Leftovers
                     try
                     {
                         foreach (var sub in Directory.EnumerateDirectories(d))
-                            if (Match(Path.GetFileName(sub), app.Name, "") is { } c2 && !IsProtected(sub) && !Owned(sub))
-                                hits.Add(new(sub, false, c2, Loc.T("In the publisher's folder", "Yayıncının klasöründe"), Size(sub)));
+                            if (Match(Path.GetFileName(sub), app.Name, "") is { } c2 && !IsProtected(sub) && !Owned(sub)
+                                && Weigh(sub, c2, SimilarToOther(Path.GetFileName(sub)), publisherParent: true) is { } w2)
+                                hits.Add(new(sub, false, w2.Level, Loc.T("In the publisher's folder", "Yayıncının klasöründe") + w2.Why, Size(sub)));
                     }
                     catch (UnauthorizedAccessException) { }
                 }
@@ -88,6 +92,20 @@ public static partial class Leftovers
             foreach (var cand in new[] { $@"{baseKey}\{app.Publisher}\{app.Name}", $@"{baseKey}\{app.Name}" })
                 if (app.Name.Length >= 3 && !cand.Contains(@"\\") && RegistryUtil.KeyExists(cand) && !hits.Any(h => h.Path.Equals(cand, StringComparison.OrdinalIgnoreCase)))
                     hits.Add(new(cand, true, Confidence.Medium, Loc.T("Settings key named like the app", "Uygulamayla aynı adı taşıyan ayar kaydı"), 0));
+        }
+        // Settings keys that still point into its install folder: an explicit link, whatever the key is called.
+        // Not when another installed app shares that folder (or one inside it): its keys would point there too.
+        bool shared = app.InstallLocation.Length > 3 && others.Any(o => o.InstallLocation.Length > 3
+            && (o.InstallLocation.StartsWith(app.InstallLocation.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) || app.InstallLocation.StartsWith(o.InstallLocation.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)));
+        foreach (var (key, target) in shared ? [] : KeysAndTargets(app.InstallLocation))
+        {
+            // A program installed inside this one's folder (a game in Steam's) owns what points to it.
+            if (others.Any(o => o.InstallLocation.Length > 3 && target.StartsWith(o.InstallLocation.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) continue;
+            if (hits.Any(h => h.Path.Equals(key, StringComparison.OrdinalIgnoreCase))) continue;
+            // Path and name agree: certain. Path only: offered, not ticked.
+            var parts = key.Split('\\');
+            bool named = parts.Skip(2).Any(s => Match(s, app.Name, app.Publisher) is Confidence.High or Confidence.Medium);
+            hits.Add(new(key, true, named ? Confidence.High : Confidence.Medium, Loc.T("Settings key that still points to its install folder", "Hâlâ kurulum klasörünü gösteren ayar kaydı"), 0));
         }
         // Shortcuts that point into its folder or at a program that no longer exists.
         foreach (var lnk in Shortcuts())
@@ -103,6 +121,91 @@ public static partial class Leftovers
         if (app.Broken && RegistryUtil.KeyExists(app.RegistryKey))
             hits.Add(new(app.RegistryKey, true, Confidence.High, Loc.T("Its entry in the apps list (the uninstaller is gone)", "Uygulama listesindeki kaydı (kaldırıcısı yok)"), 0));
         return hits.DistinctBy(h => h.Path, StringComparer.OrdinalIgnoreCase).OrderByDescending(h => h.Confidence).ToList();
+    }
+
+    public sealed record Weight(Confidence Level, string Why);
+
+    /// <summary>Evidence score for a folder found by name, after Bulk Crap Uninstaller's confidence model: points for and
+    /// against, summed. Name match: exact +3, partial +1, publisher-only -1. In the publisher's folder +2. Empty +3,
+    /// no programs inside +1, programs inside -3, over 100 files -2, an installed app with a similar name -2.
+    /// 4 or more: pre-selected; 1–3: shown; -1–0: shown as unsure; below: not offered.</summary>
+    public static Weight? Weigh(string dir, Confidence nameMatch, bool similarAppInstalled, bool publisherParent = false)
+    {
+        int pts = nameMatch switch { Confidence.High => 3, Confidence.Medium => 1, _ => -1 };
+        var why = new List<string>();
+        if (publisherParent) pts += 2;
+        var (files, exes) = Contents(dir);
+        if (files == 0) { pts += 3; why.Add(Loc.T("empty", "boş")); }
+        else if (exes == 0) pts += 1;
+        else { pts -= 3; why.Add(Loc.T("has programs inside", "içinde program var")); }
+        if (files > 100) { pts -= 2; why.Add(Loc.T("many files", "çok dosya var")); }
+        if (similarAppInstalled) { pts -= 2; why.Add(Loc.T("an app with a similar name is installed", "benzer adlı bir uygulama kurulu")); }
+        var level = pts >= 4 ? Confidence.High : pts >= 1 ? Confidence.Medium : pts >= -1 ? Confidence.Low : (Confidence?)null;
+        return level is { } l ? new(l, why.Count > 0 ? " · " + string.Join(", ", why) : "") : null;
+    }
+
+    static readonly HashSet<string> ProgramExt = new(StringComparer.OrdinalIgnoreCase) { ".exe", ".dll", ".sys", ".msi", ".com", ".scr" };
+
+    /// <summary>Files (stops counting at 101) and programs in a folder tree.</summary>
+    static (int files, int exes) Contents(string dir)
+    {
+        int files = 0, exes = 0;
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(dir, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                files++;
+                if (ProgramExt.Contains(Path.GetExtension(f))) exes++;
+                if (files > 100) break;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return (files, exes);
+    }
+
+    static readonly HashSet<string> KeyBlacklist = new(StringComparer.OrdinalIgnoreCase) { "Microsoft", "Wow6432Node", "Windows", "Classes", "Clients", "RegisteredApplications", "Policies" };
+
+    /// <summary>Keys under HKCU/HKLM\Software (two levels, 32- and 64-bit) with a value that is a path inside
+    /// <paramref name="installDir"/> (BCU's SoftwareRegKeyScanner). Only that key, never its parent.</summary>
+    public static List<string> KeysPointingInto(string installDir) => KeysAndTargets(installDir).Select(k => k.Key).ToList();
+
+    /// <summary>Each key with the path inside the install folder that it points to.</summary>
+    public static List<(string Key, string Target)> KeysAndTargets(string installDir)
+    {
+        var found = new List<(string Key, string Target)>();
+        if (installDir.Length <= 3 || IsProtected(installDir)) return found;
+        var dir = Path.GetFullPath(installDir).TrimEnd('\\') + "\\";
+        string? Points(Microsoft.Win32.RegistryKey k)
+        {
+            foreach (var n in k.GetValueNames())
+                if (k.GetValue(n, null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) is string s && s.Length > dir.Length)
+                {
+                    var v = Environment.ExpandEnvironmentVariables(s.Trim().Trim('"'));
+                    if (v.StartsWith(dir, StringComparison.OrdinalIgnoreCase)) return v;
+                }
+            return null;
+        }
+        foreach (var (hive, root) in new[] { ("HKCU", @"Software"), ("HKLM", @"Software"), ("HKLM", @"Software\WOW6432Node") })
+        {
+            using var r = RegistryUtil.Open($@"{hive}\{root}");
+            if (r is null) continue;
+            foreach (var a in r.GetSubKeyNames().Where(n => !KeyBlacklist.Contains(n)))
+            {
+                try
+                {
+                    using var ka = r.OpenSubKey(a);
+                    if (ka is null) continue;
+                    if (Points(ka) is { } ta) { found.Add(($@"{hive}\{root}\{a}", ta)); continue; }
+                    foreach (var b in ka.GetSubKeyNames())
+                    {
+                        using var kb = ka.OpenSubKey(b);
+                        if (kb is not null && Points(kb) is { } tb) found.Add(($@"{hive}\{root}\{a}\{b}", tb));
+                    }
+                }
+                catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+            }
+        }
+        return found;
     }
 
     static IEnumerable<string> Shortcuts()
