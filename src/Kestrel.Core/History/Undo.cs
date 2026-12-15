@@ -21,6 +21,9 @@ public static class Undo
             case "task-created":
                 TaskSource.Delete(r.Data["task"]!);
                 break;
+            case "powercfg":
+                Care.UsbPower.Set(int.Parse(r.Data["ac"]!), int.Parse(r.Data["dc"]!));
+                break;
             case "reg-import":
                 // A .reg backup taken before keys were removed.
                 CheckBackup(r);
