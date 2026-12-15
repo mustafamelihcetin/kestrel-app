@@ -73,7 +73,7 @@ public partial class HistoryPage : UserControl, IPage
     {
         var all = (List.ItemsSource as List<ChangeVm>)?.Where(v => v.CanUndo).ToList() ?? [];
         if (all.Count == 0) return;
-        var ok = MessageBox.Show(Window.GetWindow(this)!,
+        var ok = Kestrel.Controls.Dialog.Show(Window.GetWindow(this)!,
             Loc.T($"Put back all {all.Count} changes Kestrel made?", $"Kestrel'in yaptığı {all.Count} değişikliğin hepsi geri alınsın mı?"),
             "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question);
         if (ok == MessageBoxResult.OK) Run(all);

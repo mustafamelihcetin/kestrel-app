@@ -12,9 +12,9 @@ public sealed class Section : UserControl, IPage, IRefreshable
 
     readonly List<Tab> _tabs;
     readonly Dictionary<string, UserControl> _made = [];
-    readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal, Margin = new(-10, 18, 0, 0) };
+    readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal, Margin = new(30, 18, 40, 0) };
     readonly ContentControl _host = new() { Focusable = false, RenderTransform = new System.Windows.Media.TranslateTransform() };
-    readonly Grid _column = new() { MaxWidth = 1280 };
+    readonly Grid _column = new();
     WidthClass _width = WidthClass.Wide;
 
     public string Current { get; private set; }
@@ -87,8 +87,11 @@ public sealed class Section : UserControl, IPage, IRefreshable
 
     void ApplyPadding()
     {
+        // The side margin lives inside each page's scroll area (PagePad), so the scroll bar sits on the window's
+        // edge and the content keeps the same space on both sides. The tabs start on the same line.
         double side = _width == WidthClass.Narrow ? 20 : 40;
-        _column.Margin = new Thickness(side, 0, side, 0);
+        Resources["PagePad"] = new Thickness(side, 12, side, 32);
+        _strip.Margin = new Thickness(side - 10, 18, side, 0);
     }
 
     public void OnShown() { Select(Current); Enter(); }

@@ -33,8 +33,8 @@ static class Safety
     {
         var w = System.Windows.Window.GetWindow(owner);
         var r = w is null
-            ? System.Windows.MessageBox.Show(what, "Kestrel", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No)
-            : System.Windows.MessageBox.Show(w, what, "Kestrel", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No);
+            ? Kestrel.Controls.Dialog.Show(what, "Kestrel", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No)
+            : Kestrel.Controls.Dialog.Show(w, what, "Kestrel", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No);
         return r == System.Windows.MessageBoxResult.Yes;
     }
 }

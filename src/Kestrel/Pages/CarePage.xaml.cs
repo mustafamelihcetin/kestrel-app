@@ -27,6 +27,12 @@ public partial class CarePage : UserControl, IPage
         WeeklyText.Text = Loc.T("Safe clean-up on Sundays at noon. Not on battery.", "Pazar öğlen güvenli temizlik. Pildeyken çalışmaz.");
         WatchTitle.Text = Loc.T("Tell me when something new starts with Windows", "Windows ile yeni bir şey başladığında bana söyle");
         WatchText.Text = Loc.T("A note when a program adds itself to startup.", "Bir program kendini başlangıca eklerse haber verir.");
+        StartTitle.Text = Loc.T("Start with Windows", "Windows açılınca başlat");
+        StartText.Text = Loc.T("Quietly, as the icon by the clock. No window, no prompt.", "Sessizce, saatin yanındaki simge olarak. Pencere yok, soru yok.");
+        TrayTitle.Text = Loc.T("Keep Kestrel by the clock", "Kestrel saatin yanında kalsın");
+        TrayText.Text = Loc.T("Closing the window keeps the icon; quit from its menu.", "Pencereyi kapatınca simge kalır; çıkmak için menüsünü kullan.");
+        System.Windows.Automation.AutomationProperties.SetName(StartToggle, StartTitle.Text);
+        System.Windows.Automation.AutomationProperties.SetName(TrayToggle, TrayTitle.Text);
         CardTitle.Text = Loc.T("Desktop card", "Masaüstü kartı");
         CardText.Text = Loc.T("Memory, last boot and free space on your desktop.", "Bellek, son açılış ve boş alan masaüstünde.");
         System.Windows.Automation.AutomationProperties.SetName(CardToggle, CardTitle.Text);
@@ -99,6 +105,8 @@ public partial class CarePage : UserControl, IPage
         WatchToggle.IsChecked = Automation.IsOn(Automation.WatchTask);
         SnapshotToggle.IsChecked = RestorePoint.Enabled;
         CardToggle.IsChecked = DesktopCardSetting.IsOn;
+        StartToggle.IsChecked = AppPresence.StartsWithWindows;
+        TrayToggle.IsChecked = AppPresence.TrayOn;
     }
 
     void OnCard(object sender, RoutedEventArgs e)
@@ -255,5 +263,32 @@ public partial class CarePage : UserControl, IPage
         Journal.Shared.Add(new ChangeRecord { Title = Loc.T($"Ran: {t.Title}", $"Çalıştırıldı: {t.Title}"), Kind = "tool", CanUndo = false });
         Banner.Show(BannerKind.Success, t.Restart ? Loc.T($"{t.Title} started. Restart your PC when it finishes.", $"{t.Title} başladı. Bitince bilgisayarını yeniden başlat.")
                                                   : Loc.T($"{t.Title} started in its own window.", $"{t.Title} kendi penceresinde başladı."));
+    }
+
+    void OnStartWithWindows(object sender, RoutedEventArgs e)
+    {
+        AppPresence.SetStartsWithWindows(StartToggle.IsChecked != true, Environment.ProcessPath!);
+        StartToggle.IsChecked = AppPresence.StartsWithWindows;
+        // Starting to the tray needs the tray.
+        if (AppPresence.StartsWithWindows && !AppPresence.TrayOn) { AppPresence.TrayOn = true; TrayToggle.IsChecked = true; EnsureTray(); }
+    }
+
+    void OnTray(object sender, RoutedEventArgs e)
+    {
+        AppPresence.TrayOn = TrayToggle.IsChecked != true;
+        TrayToggle.IsChecked = AppPresence.TrayOn;
+        if (AppPresence.TrayOn) EnsureTray();
+        else
+        {
+            Tray.Current?.Dispose();
+            Application.Current.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            if (AppPresence.StartsWithWindows) { AppPresence.SetStartsWithWindows(false, Environment.ProcessPath!); StartToggle.IsChecked = false; }
+        }
+    }
+
+    static void EnsureTray()
+    {
+        if (Tray.Current is null) _ = new Tray();
+        Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
     }
 }

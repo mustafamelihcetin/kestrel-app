@@ -5,7 +5,7 @@
     <!-- The front page. One surface, few lines, big type: the score and the one thing to do, then the four
          figures that matter, then what changed. Boxes only where a group needs one. -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <Grid Margin="0,20,0,40">
+        <Grid Margin="{DynamicResource PagePad}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />

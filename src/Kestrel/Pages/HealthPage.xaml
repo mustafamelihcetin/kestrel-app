@@ -23,7 +23,7 @@
             </Border>
         </DataTemplate>
     </UserControl.Resources>
-    <Grid Margin="0,12,0,24">
+    <Grid Margin="{DynamicResource PagePad}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />

@@ -187,7 +187,7 @@ public partial class CleanupPage : UserControl, IPage, IRefreshable
         var chosen = _items.Where(i => i.Selected).ToList();
         if (chosen.Count == 0 || _busy) return;
         if (chosen.Any(i => i.Target.IsRecycleBin) &&
-            MessageBox.Show(Window.GetWindow(this)!, Loc.T("Empty the Recycle Bin? This can't be undone.", "Geri Dönüşüm Kutusu boşaltılsın mı? Bu geri alınamaz."),
+            Kestrel.Controls.Dialog.Show(Window.GetWindow(this)!, Loc.T("Empty the Recycle Bin? This can't be undone.", "Geri Dönüşüm Kutusu boşaltılsın mı? Bu geri alınamaz."),
                 "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
 
         _busy = true; CleanButton.IsEnabled = RescanButton.IsEnabled = false;

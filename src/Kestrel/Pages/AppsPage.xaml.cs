@@ -201,7 +201,7 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
             ShowLeftoverCard(v.Name, found);
             return;
         }
-        if (MessageBox.Show(Window.GetWindow(this)!, Loc.T($"Uninstall {v.Name}? Its own uninstaller will open.", $"{v.Name} kaldırılsın mı? Kendi kaldırıcısı açılacak."),
+        if (Kestrel.Controls.Dialog.Show(Window.GetWindow(this)!, Loc.T($"Uninstall {v.Name}? Its own uninstaller will open.", $"{v.Name} kaldırılsın mı? Kendi kaldırıcısı açılacak."),
                 "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         b.IsEnabled = false;
         if (!await UninstallOne(v, quiet: false)) { b.IsEnabled = true; return; }
@@ -239,7 +239,7 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
                 "startup" => Loc.T("Starts with Windows", "Windows ile açılır"), "service" => Loc.T("Service", "Hizmet"), _ => k,
             };
             Banner.Hide();
-            MessageBox.Show(Window.GetWindow(this)!, Loc.T("The installer added (Kestrel will remember this when you uninstall it):\n\n", "Kurulum şunları ekledi (kaldırırken Kestrel bunu hatırlayacak):\n\n") + string.Join("\n", added.Take(40).Select(a => $"• {Kind(a.Kind)}: {a.Item}"))
+            Kestrel.Controls.Dialog.Show(Window.GetWindow(this)!, Loc.T("The installer added (Kestrel will remember this when you uninstall it):\n\n", "Kurulum şunları ekledi (kaldırırken Kestrel bunu hatırlayacak):\n\n") + string.Join("\n", added.Take(40).Select(a => $"• {Kind(a.Kind)}: {a.Item}"))
                             + (added.Count > 40 ? $"\n… +{added.Count - 40}" : ""), "Kestrel", MessageBoxButton.OK, MessageBoxImage.Information);
             await Load();
         }
@@ -268,7 +268,7 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
         var picked = _all.Where(a => a.Selected && !a.App.Broken).ToList();
         if (picked.Count == 0) return;
         var list = string.Join("\n", picked.Select(p => "• " + p.Name));
-        if (MessageBox.Show(Window.GetWindow(this)!, Loc.T($"Uninstall these {picked.Count} apps, one after another?\n\n{list}\n\nSome will open their own uninstaller.",
+        if (Kestrel.Controls.Dialog.Show(Window.GetWindow(this)!, Loc.T($"Uninstall these {picked.Count} apps, one after another?\n\n{list}\n\nSome will open their own uninstaller.",
                                                           $"Bu {picked.Count} uygulama sırayla kaldırılsın mı?\n\n{list}\n\nBazıları kendi kaldırıcısını açacak."),
                 "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         BatchButton.IsEnabled = false;

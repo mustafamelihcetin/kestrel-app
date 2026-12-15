@@ -45,6 +45,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        SessionEnding += (_, _) => Quitting = true; // signing out or shutting down must not be held by the tray
         base.OnStartup(e);
         DispatcherUnhandledException += (_, a) =>
         {
@@ -54,7 +55,7 @@ public partial class App : Application
             _showingError = true;
             try
             {
-                var r = MessageBox.Show(Loc.T($"Something went wrong, but nothing was changed.\n\n{a.Exception.Message}\n\nDetails were saved to {ErrorLog.Path}.\n\nReport it on GitHub? You'll see the text first; your name and folders are hidden.",
+                var r = Kestrel.Controls.Dialog.Show(Loc.T($"Something went wrong, but nothing was changed.\n\n{a.Exception.Message}\n\nDetails were saved to {ErrorLog.Path}.\n\nReport it on GitHub? You'll see the text first; your name and folders are hidden.",
                                               $"Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi.\n\n{a.Exception.Message}\n\nAyrıntılar {ErrorLog.Path} dosyasına kaydedildi.\n\nGitHub'da bildirmek ister misin? Göndermeden önce metni görürsün; adın ve klasörlerin gizlenir."),
                     "Kestrel", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
                 if (r == MessageBoxResult.Yes)
@@ -89,6 +90,24 @@ public partial class App : Application
         // QA runs (UI automation) next to the user's own Kestrel: no instance lock, no hand-over.
         if (e.Args.Contains("--qa") && !Installed)
         {
+            // QA: --shot-surface tray|dialog draws the tray menu or a question box into a PNG.
+            if (Arg(e, "--shot-surface") is { } surface && Arg(e, "--shot") is { } surfaceShot)
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                Window w = surface == "tray" ? new TrayMenu() : new Window { Width = 10, Height = 10, ShowInTaskbar = false };
+                w.Show();
+                Dispatcher.BeginInvoke(async () =>
+                {
+                    if (surface == "dialog")
+                    {
+                        _ = Dispatcher.BeginInvoke(async () => { await Task.Delay(1200); ShotOf(Current.Windows.OfType<Kestrel.Controls.Dialog>().First(), surfaceShot); Current.Shutdown(); });
+                        Kestrel.Controls.Dialog.Show(null, Loc.T("Empty the Recycle Bin?\n\nThis can't be undone.", "Geri Dönüşüm Kutusu boşaltılsın mı?\n\nBu geri alınamaz."), "Kestrel", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                        return;
+                    }
+                    await Task.Delay(2500); ShotOf(w, surfaceShot); Current.Shutdown();
+                });
+                return;
+            }
             Core.Care.SelfHeal.Run();
             var qa = new MainWindow(Arg(e, "--page"));
             if (Arg(e, "--shot") is { } qaShot) Screenshot(qa, qaShot);
@@ -97,14 +116,14 @@ public partial class App : Application
         }
 
         // "Open as admin without asking": a normal start hands over to the elevated task and exits.
-        if (!Elevation.IsAdmin && !e.Args.Contains("--no-elevate") && Core.Care.AdminTask.TryRun($"--page {Arg(e, "--page") ?? "overview"}"))
+        if (!Elevation.IsAdmin && !e.Args.Contains("--no-elevate") && !e.Args.Contains("--tray") && Core.Care.AdminTask.TryRun($"--page {Arg(e, "--page") ?? "overview"}"))
         {
             Shutdown();
             return;
         }
         // Installed or Store copy: ask for admin once at start, as system tools (CCleaner and the like) do, so no page
         // has to offer it later. Saying no still opens Kestrel, with fewer powers and a small shield in the title bar.
-        if ((AppData.IsStore || Installed) && !Elevation.IsAdmin && !e.Args.Contains("--no-elevate")
+        if ((AppData.IsStore || Installed) && !Elevation.IsAdmin && !e.Args.Contains("--tray") && !e.Args.Contains("--no-elevate")
             && Elevation.RestartElevated($"--no-elevate --page {Arg(e, "--page") ?? "overview"}"))
         {
             Shutdown();
@@ -140,8 +159,23 @@ public partial class App : Application
         new Thread(() =>
         {
             while (_activate.WaitOne())
-                Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.BringToFront());
+                Dispatcher.BeginInvoke(ShowMain);
         }) { IsBackground = true }.Start();
+
+        // Started with Windows: just the icon by the clock, scans warming in the background. No window, no prompt.
+        if (e.Args.Contains("--tray"))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = new Tray();
+            _ = Core.SystemState.Warm();
+            return;
+        }
+        // With the icon on, closing the window keeps Kestrel by the clock; "Quit" in its menu ends it.
+        if (Core.Care.AppPresence.TrayOn && Arg(e, "--shot") is null)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = new Tray();
+        }
 
         if (double.TryParse(Arg(e, "--textscale"), out var ts)) TextScale.Override = ts;
         var shot = Arg(e, "--shot");
@@ -165,6 +199,41 @@ public partial class App : Application
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--card") { UseShellExecute = false }); }
                 catch (System.ComponentModel.Win32Exception) { }
         }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    static void ShotOf(Window w, string file)
+    {
+        if (w.Content is not FrameworkElement root) return;
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(root.ActualWidth * 2), (int)(root.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x6b, 0x5a, 0x48)), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight)); // a desktop-like backdrop
+            dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+        }
+        bmp.Render(dv);
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+        using var fs = System.IO.File.Create(file);
+        enc.Save(fs);
+    }
+
+    /// <summary>Brings the window up, building it the first time (after a start to the tray).</summary>
+    public static void ShowMain()
+    {
+        if (Current.MainWindow is Kestrel.MainWindow m) { m.BringToFront(); return; }
+        var w = new Kestrel.MainWindow();
+        Current.MainWindow = w;
+        w.Show();
+    }
+
+    public static bool Quitting { get; private set; }
+
+    public static void Quit()
+    {
+        Quitting = true;
+        Tray.Current?.Dispose();
+        Current.Shutdown();
     }
 
     static bool Acquire(Mutex m, TimeSpan wait)

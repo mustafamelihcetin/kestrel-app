@@ -5,6 +5,8 @@
 
     <!-- Type scale -->
     <sys:Double x:Key="FontDisplay">28</sys:Double>
+    <!-- Page padding; each section sets its own (40, or 20 on narrow windows). -->
+    <Thickness x:Key="PagePad">40,12,40,32</Thickness>
     <sys:Double x:Key="FontTitle">20</sys:Double>
     <sys:Double x:Key="FontSubtitle">16</sys:Double>
     <sys:Double x:Key="FontBody">14</sys:Double>

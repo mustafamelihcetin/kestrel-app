@@ -69,7 +69,12 @@ public partial class MainWindow : Window
         AutomationProperties.SetName(AdminButton, AdminLabel.Text);
         _railPref = LoadRailPref();
         WindowPlacement.Restore(this);
-        Closing += (_, _) => WindowPlacement.Save(this);
+        Closing += (_, e) =>
+        {
+            WindowPlacement.Save(this);
+            // The icon by the clock keeps Kestrel ready: closing hides the window instead of quitting.
+            if (Tray.Current is not null && !App.Quitting) { e.Cancel = true; Hide(); }
+        };
         // A maximised window with custom chrome reaches past the screen edge by the frame width.
         StateChanged += (_, _) => Root.Margin = WindowState == WindowState.Maximized
             ? new Thickness(SystemParameters.WindowResizeBorderThickness.Left + SystemParameters.FixedFrameVerticalBorderWidth,
@@ -152,6 +157,7 @@ public partial class MainWindow : Window
 
     public void BringToFront()
     {
+        if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Show();
         Activate();

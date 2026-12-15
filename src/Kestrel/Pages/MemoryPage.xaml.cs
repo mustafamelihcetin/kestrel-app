@@ -12,12 +12,14 @@ public sealed record ProgramVm(ProcessMemory P, double Share, Need Need)
     public string Verdict => Need switch
     {
         Need.InUse => Loc.T("In use · its window is open", "Kullanıyorsun · penceresi açık"),
-        Need.AtStartup => Loc.T("Probably not needed · started itself with Windows, no window", "Gereksiz olabilir · Windows'la kendiliğinden başladı, penceresi yok"),
+        // A VPN, a sync client or a password manager also runs windowless from startup: only the user knows. Kestrel says what it sees.
+        Need.AtStartup => Loc.T("Starts with Windows · turn it off at startup if you don't use it", "Windows'la kendiliğinden başlıyor · kullanmıyorsan başlangıçta kapatabilirsin"),
         Need.Unneeded => Loc.T("Not needed now · an updater or crash reporter waiting in the background", "Şu an gereksiz · arka planda bekleyen güncelleyici ya da hata raporlayıcı"),
         _ => Loc.T("Background · a tray tool or helper; fine if you know it", "Arka planda · tepsi aracı ya da yardımcı; tanıyorsan sorun yok"),
     };
-    public System.Windows.Media.Brush? VerdictBrush => Application.Current.TryFindResource(Need switch { Need.InUse => "Success", Need.Background => "TextFillColorSecondaryBrush", _ => "Caution" }) as System.Windows.Media.Brush;
-    public bool CanGo => Need is Need.AtStartup or Need.Unneeded;
+    public System.Windows.Media.Brush? VerdictBrush => Application.Current.TryFindResource(Need switch { Need.InUse => "Success", Need.Unneeded => "Caution", _ => "TextFillColorSecondaryBrush" }) as System.Windows.Media.Brush;
+    /// <summary>Only what is certainly idle goes in the one-click close: updaters and crash reporters.</summary>
+    public bool CanGo => Need == Need.Unneeded;
     public Visibility StartupVisibility => Need == Need.AtStartup ? Visibility.Visible : Visibility.Collapsed;
     public string StartupLabel => Loc.T("Turn off at startup", "Başlangıçta kapat");
     public string Friendly => P.Friendly;
@@ -152,9 +154,9 @@ public partial class MemoryPage : UserControl, IPage
         var spare = _rows.Where(r => r.CanGo).ToList();
         if (spare.Count == 0) return;
         var names = string.Join("\n", spare.Select(r => $"•  {r.Friendly} — {r.Size}"));
-        var ask = Loc.T($"These will be closed:\n\n{names}\n\nNone has a window open. The ones that started with Windows won't start next time either; you can undo that in History.",
-                        $"Şunlar kapatılacak:\n\n{names}\n\nHiçbirinin açık penceresi yok. Windows'la başlayanlar bir dahaki açılışta da başlamaz; bunu Geçmiş'ten geri alabilirsin.");
-        if (MessageBox.Show(Window.GetWindow(this), ask, Loc.T("Close what isn't needed", "Gereksizleri kapat"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        var ask = Loc.T($"These will be closed:\n\n{names}\n\nThese are updaters and crash reporters waiting in the background; they start again when they are needed.",
+                        $"Şunlar kapatılacak:\n\n{names}\n\nBunlar arka planda bekleyen güncelleyiciler ve hata raporlayıcılar; gerektiğinde kendileri yeniden başlar.");
+        if (Kestrel.Controls.Dialog.Show(Window.GetWindow(this), ask, Loc.T("Close what isn't needed", "Gereksizleri kapat"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         FreeButton.IsEnabled = false;
         try
         {

@@ -209,7 +209,7 @@ public partial class TweaksPage : UserControl, IPage
                        || i.T.Risk == Risk.Optional && i.T.Category is TweakCategory.Privacy or TweakCategory.AI or TweakCategory.Edge)).ToList();
         if (todo.Count == 0) { Banner.Show(BannerKind.Info, Loc.T("Everything in strict privacy is already on.", "Sıkı gizlilikteki her şey zaten açık.")); return; }
         var list = string.Join("\n", todo.Select(t => "• " + t.T.Name));
-        if (MessageBox.Show(Window.GetWindow(this), Loc.T($"These {todo.Count} settings will be turned on:\n\n{list}\n\nEach can be switched back later.",
+        if (Kestrel.Controls.Dialog.Show(Window.GetWindow(this), Loc.T($"These {todo.Count} settings will be turned on:\n\n{list}\n\nEach can be switched back later.",
                                                          $"Şu {todo.Count} ayar açılacak:\n\n{list}\n\nHer biri sonra geri alınabilir."),
                             "Kestrel", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         await Safety.Before(Banner, Loc.T("tweaks", "ince ayarlar"));

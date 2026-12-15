@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <StackPanel Margin="0,12,0,32">
+        <StackPanel Margin="{DynamicResource PagePad}">
             <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
             <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
             <c:Banner x:Name="Banner" Margin="0,16,0,0" />
@@ -35,6 +35,24 @@
                             <StackPanel Margin="0,0,16,0">
                                 <TextBlock x:Name="SnapshotTitle" FontWeight="SemiBold" />
                                 <TextBlock x:Name="SnapshotText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Padding="18,12" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                        <DockPanel>
+                            <c:Switch x:Name="StartToggle" DockPanel.Dock="Right" ToggleRequested="OnStartWithWindows" Width="46" VerticalAlignment="Center" />
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock x:Name="StartTitle" FontWeight="SemiBold" />
+                                <TextBlock x:Name="StartText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Padding="18,12" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                        <DockPanel>
+                            <c:Switch x:Name="TrayToggle" DockPanel.Dock="Right" ToggleRequested="OnTray" Width="46" VerticalAlignment="Center" />
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock x:Name="TrayTitle" FontWeight="SemiBold" />
+                                <TextBlock x:Name="TrayText" Style="{StaticResource Caption}" FontSize="13" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
