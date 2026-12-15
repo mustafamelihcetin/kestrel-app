@@ -71,6 +71,26 @@ public class SafetyTests : IDisposable
     }
 
     [Fact]
+    public void A_backup_with_any_other_key_in_it_is_refused()
+    {
+        RegistryUtil.Set(Key, "v", 1, RegistryValueKind.DWord);
+        var j = new Journal(Path.Combine(_dir, "j2.json"));
+        RegistryCare.Fix([new RegistryFinding("test", Key, null, "t", "e", false)], j);
+        var rec = j.Records.Single();
+        try
+        {
+            Assert.True(RegistryBackup.OnlyUnder(rec.Data["file"]!, Key));
+            // Planted after the fact, with the checksum recomputed so only the content check can catch it.
+            File.AppendAllText(rec.Data["file"]!, "\r\n[HKEY_LOCAL_MACHINE\\Software\\Planted]\r\n\"x\"=dword:00000001\r\n", System.Text.Encoding.Unicode);
+            Assert.False(RegistryBackup.OnlyUnder(rec.Data["file"]!, Key));
+            rec.Data["sha256"] = RegistryBackup.Hash(rec.Data["file"]!);
+            Assert.Throws<InvalidOperationException>(() => Undo.Record(rec, j));
+            Assert.False(rec.Undone);
+        }
+        finally { File.Delete(rec.Data["file"]!); }
+    }
+
+    [Fact]
     public void Two_processes_writing_one_journal_keep_both_records()
     {
         var path = Path.Combine(_dir, "shared.json");

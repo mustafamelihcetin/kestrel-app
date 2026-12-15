@@ -37,6 +37,27 @@ public static class RegistryBackup
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    /// <summary>Every [key] line in the file is <paramref name="keyPath"/> itself or below it (deletions "[-…]" too).</summary>
+    public static bool OnlyUnder(string file, string keyPath)
+    {
+        try
+        {
+            var root = Full(keyPath).TrimEnd('\\');
+            using var r = new StreamReader(file, detectEncodingFromByteOrderMarks: true);
+            bool any = false;
+            for (string? line; (line = r.ReadLine()) is not null;)
+            {
+                var t = line.Trim();
+                if (!t.StartsWith('[') || !t.EndsWith(']')) continue;
+                var k = t[1..^1].TrimStart('-');
+                if (!k.Equals(root, StringComparison.OrdinalIgnoreCase) && !k.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase)) return false;
+                any = true;
+            }
+            return any;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public static void DeleteKey(string keyPath)
     {
         var (root, sub) = RegistryUtil.Split(keyPath);

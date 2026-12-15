@@ -70,10 +70,12 @@ public sealed class Journal
             {
                 var file = r.Data.GetValueOrDefault("file");
                 if (file is null || IsUnder(file, secure) || !File.Exists(file)) continue;
+                // The old copy sat where any program could change it: take it only if it still holds nothing but its own key.
+                if (r.Data.GetValueOrDefault("key") is not { Length: > 0 } key || !Apps.RegistryBackup.OnlyUnder(file, key)) { r.Untrusted = true; changed = true; continue; }
                 try
                 {
                     Directory.CreateDirectory(dir);
-                    var copy = Path.Combine(dir, Path.GetFileName(file));
+                    var copy = Path.Combine(dir, $"{Guid.NewGuid():N}-{Path.GetFileName(file)}"); // old names could clash
                     File.Copy(file, copy, overwrite: true);
                     r.Data["file"] = copy;
                     r.Data["sha256"] = Apps.RegistryBackup.Hash(copy);
