@@ -122,11 +122,15 @@ public partial class CarePage : UserControl, IPage
         System.Windows.Automation.AutomationProperties.SetName(LanguageChoice, LanguageTitle.Text);
         _loadingLook = false;
         AboutVersion.Text = $"Kestrel {Updates.Current.ToString(3)}";
-        AboutText.Text = Loc.T("Free and open source (MIT). No ads, no telemetry. The only thing Kestrel asks the internet is GitHub's “what is the latest version?”.",
-                               "Ücretsiz ve açık kaynak (MIT). Reklam yok, telemetri yok. Kestrel'in internete sorduğu tek şey GitHub'a “son sürüm hangisi?” sorusu.");
+        AboutText.Text = Loc.T("Free and open source (MIT). No ads, no tracking.", "Ücretsiz ve açık kaynak (MIT). Reklam yok, takip yok.");
         AutoUpdateText.Text = Loc.T("Tell me when a new version is out (checks at most once a day)", "Yeni sürüm çıkınca haber ver (günde en fazla bir kez bakar)");
         System.Windows.Automation.AutomationProperties.SetName(AutoUpdateToggle, AutoUpdateText.Text);
         AutoUpdateToggle.IsChecked = Updates.AutoCheck;
+        CrashText.Text = Loc.T("Send error reports", "Hata raporlarını gönder");
+        CrashNote.Text = Loc.T("When something breaks, the error goes to the developer so it gets fixed. Your name, files and folders are never included.",
+                               "Bir şey bozulunca hata, düzeltilsin diye geliştiriciye gider. Adın, dosyaların ve klasörlerin asla eklenmez.");
+        System.Windows.Automation.AutomationProperties.SetName(CrashToggle, CrashText.Text);
+        CrashToggle.IsChecked = Prefs.CrashReports;
         UpdateButton.Content = Loc.T("Check for updates", "Güncellemeleri denetle");
         SourceButton.Content = Loc.T("Source code", "Kaynak kod");
         FamilyHeader.Text = Loc.T("Also by Malthen", "Malthen'in diğer uygulamaları");
@@ -284,7 +288,7 @@ public partial class CarePage : UserControl, IPage
         (TextBlock title, FrameworkElement sw)[] rows =
         [
             (WeeklyTitle, WeeklyToggle), (WatchTitle, WatchToggle), (SnapshotTitle, SnapshotToggle), (StartTitle, StartToggle),
-            (TrayTitle, TrayToggle), (CardTitle, CardToggle), (AdminTitle, AdminToggle), (AutoUpdateText, AutoUpdateToggle),
+            (TrayTitle, TrayToggle), (CardTitle, CardToggle), (AdminTitle, AdminToggle), (AutoUpdateText, AutoUpdateToggle), (CrashText, CrashToggle),
         ];
         foreach (var (title, sw) in rows)
             if (Up(sw) is { Visibility: Visibility.Visible } && title.Text.Length > 0) { var s = sw; yield return (title.Text, () => Up(s)); }
@@ -343,6 +347,12 @@ public partial class CarePage : UserControl, IPage
                     banner.Show(BannerKind.Critical, Loc.T("The update couldn't be downloaded: ", "Güncelleme indirilemedi: ") + ex.Message);
                 }
             });
+    }
+
+    void OnCrashReports(object sender, RoutedEventArgs e)
+    {
+        Prefs.CrashReports = CrashToggle.IsChecked != true;
+        CrashToggle.IsChecked = Prefs.CrashReports;
     }
 
     void OnAutoUpdate(object sender, RoutedEventArgs e)

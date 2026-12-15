@@ -1,8 +1,16 @@
 using Kestrel.Core;
 using Xunit;
+
 namespace Kestrel.Tests;
+
 public class CrashReportTests
 {
+    static Exception Thrown(string message)
+    {
+        try { throw new InvalidOperationException(message); }
+        catch (Exception ex) { return ex; }
+    }
+
     [Fact]
     public void Hides_user_folder_and_name()
     {
@@ -12,12 +20,27 @@ public class CrashReportTests
         Assert.DoesNotContain(Environment.MachineName, m, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("%USERPROFILE%", m);
     }
+
     [Fact]
-    public void Url_is_bounded_and_masked()
+    public void Report_carries_no_name_or_folders()
     {
-        var u = CrashReport.IssueUrl(new InvalidOperationException(new string('x', 20000) + Environment.UserName), "1.0.0");
-        Assert.StartsWith(CrashReport.Repo, u);
-        Assert.True(u.Length < 30000);
-        Assert.DoesNotContain(Environment.UserName, Uri.UnescapeDataString(u[CrashReport.Repo.Length..]), StringComparison.OrdinalIgnoreCase);
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var p = CrashReport.Build(Thrown($@"Can't open {profile}\Documents\private notes.txt for {Environment.UserName}"), "1.0.0");
+        foreach (var field in new[] { p.Message, p.Stack })
+        {
+            Assert.DoesNotContain(profile, field, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(Environment.UserName, field, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("private notes", field);
+        }
+        Assert.Contains("<path>", p.Message);
+        Assert.Equal("System.InvalidOperationException", p.Type);
+    }
+
+    [Fact]
+    public void Same_error_same_signature_whatever_the_message()
+    {
+        Exception Make(string m) => Thrown(m);
+        Assert.Equal(CrashReport.Build(Make("a"), "1").Signature, CrashReport.Build(Make("b"), "1").Signature);
+        Assert.Equal(16, CrashReport.Build(Make("a"), "1").Signature.Length);
     }
 }

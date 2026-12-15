@@ -52,21 +52,23 @@ public partial class App : Application
         DispatcherUnhandledException += (_, a) =>
         {
             ErrorLog.Write(a.Exception, "UI");
+            _ = CrashReport.Send(a.Exception, Core.Updates.Current.ToString(3));
             a.Handled = true;
             if (_showingError) return; // one notice at a time; a repeating fault must not flood the screen
             _showingError = true;
             try
             {
-                var r = Kestrel.Controls.Dialog.Show(Loc.T($"Something went wrong, but nothing was changed.\n\n{a.Exception.Message}\n\nDetails were saved to {ErrorLog.Path}.\n\nReport it on GitHub? You'll see the text first; your name and folders are hidden.",
-                                              $"Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi.\n\n{a.Exception.Message}\n\nAyrıntılar {ErrorLog.Path} dosyasına kaydedildi.\n\nGitHub'da bildirmek ister misin? Göndermeden önce metni görürsün; adın ve klasörlerin gizlenir."),
-                    "Kestrel", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-                if (r == MessageBoxResult.Yes)
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(CrashReport.IssueUrl(a.Exception, Core.Updates.Current.ToString(3))) { UseShellExecute = true });
+                Kestrel.Controls.Dialog.Show(Core.Care.Prefs.CrashReports
+                        ? Loc.T("Something went wrong, but nothing was changed. The error was sent to the developer so it can be fixed.",
+                                "Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi. Düzeltilmesi için hata geliştiriciye iletildi.")
+                        : Loc.T($"Something went wrong, but nothing was changed.\n\nDetails were saved to {ErrorLog.Path}.",
+                                $"Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi.\n\nAyrıntılar {ErrorLog.Path} dosyasına kaydedildi."),
+                    "Kestrel", MessageBoxButton.OK, MessageBoxImage.Warning, MessageBoxResult.OK);
             }
             finally { _showingError = false; }
         };
-        AppDomain.CurrentDomain.UnhandledException += (_, a) => { if (a.ExceptionObject is Exception x) ErrorLog.Write(x, "AppDomain"); };
-        TaskScheduler.UnobservedTaskException += (_, a) => { ErrorLog.Write(a.Exception, "Task"); a.SetObserved(); };
+        AppDomain.CurrentDomain.UnhandledException += (_, a) => { if (a.ExceptionObject is Exception x) { ErrorLog.Write(x, "AppDomain"); CrashReport.Send(x, Core.Updates.Current.ToString(3)).Wait(TimeSpan.FromSeconds(4)); } };
+        TaskScheduler.UnobservedTaskException += (_, a) => { ErrorLog.Write(a.Exception, "Task"); _ = CrashReport.Send(a.Exception, Core.Updates.Current.ToString(3)); a.SetObserved(); };
 
         // QA hook: --lang en|tr shows the UI in that language (Store screenshots).
         if (Arg(args, "--lang") is "en" or "tr") Loc.IsTurkish = Arg(args, "--lang") == "tr";

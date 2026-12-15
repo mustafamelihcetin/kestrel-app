@@ -29,6 +29,13 @@ public static class Prefs
         set => Write("theme", value);
     }
 
+    /// <summary>Send unexpected errors to the developer on their own (on unless turned off).</summary>
+    public static bool CrashReports
+    {
+        get => Read().GetValueOrDefault("crashreports") != "off";
+        set => Write("crashreports", value ? "on" : "off");
+    }
+
     /// <summary>system | tr | en</summary>
     public static string Language
     {

@@ -18,7 +18,7 @@ tells you what each entry is, measures how long your PC takes to boot, and clean
 * **Desktop card** — an optional small card with memory, last boot and free space (Care › Desktop card).
 * **History** — every change is listed; settings changes can be undone (deleted temp files can't).
 
-No ads, no telemetry, and nothing runs in the background unless you turn it on (weekly clean-up, the startup watch, the tray icon). The only network request is asking
+No ads, no tracking, and nothing runs in the background unless you turn it on (weekly clean-up, the startup watch, the tray icon). When Kestrel hits an unexpected error it sends a short report (version, error type, code location; no names, files or folders) so it gets fixed; turn it off in **Care › About**. The only other network request is asking
 GitHub for the latest version (at most once a day; can be turned off in **Care › About**), and
 **Update now** installs it in place.
 

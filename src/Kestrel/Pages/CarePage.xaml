@@ -187,6 +187,13 @@
                             <c:Switch x:Name="AutoUpdateToggle" DockPanel.Dock="Right" ToggleRequested="OnAutoUpdate" Width="46" VerticalAlignment="Center" />
                             <TextBlock x:Name="AutoUpdateText" Style="{StaticResource Body}" VerticalAlignment="Center" />
                         </DockPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <c:Switch x:Name="CrashToggle" DockPanel.Dock="Right" ToggleRequested="OnCrashReports" Width="46" VerticalAlignment="Center" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock x:Name="CrashText" Style="{StaticResource Body}" />
+                                <TextBlock x:Name="CrashNote" Style="{StaticResource Caption}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
                         <WrapPanel>
                             <Button x:Name="UpdateButton" Click="OnCheckUpdate" Margin="0,0,8,8" />
                             <Button x:Name="SourceButton" Click="OnSource" Margin="0,0,8,8" />
