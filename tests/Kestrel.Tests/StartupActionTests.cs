@@ -57,6 +57,20 @@ public class StartupActionTests : IDisposable
         Assert.Equal(EntryState.Enabled, Probe().State);
     }
 
+    [Fact]
+    public void Turning_a_delayed_entry_back_on_removes_its_delay_task()
+    {
+        // Otherwise the program would start twice: from the Run key and from the delay task.
+        var j = new Journal(_journalPath);
+        StartupActions.Delay(Probe(), j, 45);
+        var task = "\\" + TaskSource.DelayPrefix + _name;
+        Assert.True(TaskSource.Exists(task));
+
+        StartupActions.Enable(Probe(), j);
+        Assert.Equal(EntryState.Enabled, Probe().State);
+        Assert.False(TaskSource.Exists(task));
+    }
+
     public void Dispose()
     {
         using (var k = Registry.CurrentUser.OpenSubKey(Run, true)) k?.DeleteValue(_name, false);

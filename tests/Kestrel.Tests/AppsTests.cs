@@ -34,6 +34,11 @@ public class LeftoverMatchTests
     public void Never_offers_system_or_profile_folders()
     {
         Assert.True(Leftovers.IsProtected(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)));
+        Assert.True(Leftovers.IsProtected(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)));
+        Assert.True(Leftovers.IsProtected(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)));
+        Assert.True(Leftovers.IsProtected(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")));
+        Assert.True(Leftovers.IsProtected(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs")));
+        Assert.True(Leftovers.IsProtected(Path.GetTempPath()));
         Assert.True(Leftovers.IsProtected(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
         Assert.True(Leftovers.IsProtected(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32")));
         Assert.True(Leftovers.IsProtected(@"C:\"));

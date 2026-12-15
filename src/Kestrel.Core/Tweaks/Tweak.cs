@@ -22,6 +22,8 @@ public sealed class Tweak
     public bool NeedsAdmin { get; init; }
     public bool RestartExplorer { get; init; }
     public bool SignOut { get; init; }
+    /// <summary>A machine-wide boot setting: only a restart applies it (signing out is not enough).</summary>
+    public bool Restart { get; init; }
     public required RegValue[] Values { get; init; }
 
     public bool IsApplied()

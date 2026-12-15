@@ -45,6 +45,9 @@ public static class StartupActions
         switch (e.Source)
         {
             case SourceKind.RunKey or SourceKind.StartupFolder:
+                // Delayed earlier: undo that delay (removes its task, puts the flag back) so it can't start twice.
+                var delay = j.Records.LastOrDefault(r => !r.Undone && r.Kind == "task-created" && r.Data.GetValueOrDefault("target") == e.Id);
+                if (delay?.Group is { } dg) { Undo.Group(dg, j); e.State = EntryState.Enabled; return; }
                 SetApproved(e, enabled: true, j, group, title);
                 break;
             case SourceKind.ScheduledTask when e.State == EntryState.Delayed:
