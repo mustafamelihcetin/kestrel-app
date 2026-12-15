@@ -8,21 +8,28 @@
             <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" TextWrapping="Wrap" />
             <c:Banner x:Name="Banner" Margin="0,16,0,0" />
 
-            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="20,18">
-                <StackPanel>
-                    <DockPanel>
-                        <TextBlock x:Name="UsedPercent" DockPanel.Dock="Right" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <StackPanel>
-                            <TextBlock x:Name="Verdict" Style="{StaticResource Subtitle}" />
-                            <TextBlock x:Name="VerdictDetail" Style="{StaticResource Caption}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-                    <ProgressBar x:Name="UsedBar" Maximum="1" Height="8" Margin="0,14,0,0" Focusable="False" />
-                    <WrapPanel x:Name="Figures" Margin="0,16,0,0" />
-                    <WrapPanel Margin="0,8,0,0">
-                        <Button x:Name="PurgeButton" Click="OnPurge" Margin="0,8,8,0" Visibility="Collapsed" />
-                    </WrapPanel>
-                </StackPanel>
+            <!-- Hero: the verdict and the one action on the left, memory over the last minute on the right -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="24,20">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="300" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,28,0">
+                        <TextBlock x:Name="UsedPercent" FontSize="44" FontWeight="SemiBold" />
+                        <TextBlock x:Name="Verdict" Style="{StaticResource Subtitle}" Margin="0,2,0,0" />
+                        <TextBlock x:Name="VerdictDetail" Style="{StaticResource Caption}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap" MaxWidth="340" HorizontalAlignment="Left" />
+                        <WrapPanel x:Name="Figures" Margin="0,16,0,0" />
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button x:Name="FreeButton" Style="{StaticResource PrimaryButton}" Click="OnFree" Margin="0,0,8,0" Visibility="Collapsed" />
+                            <Button x:Name="PurgeButton" Click="OnPurge" Margin="0,0,8,0" Visibility="Collapsed" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <Grid Grid.Column="1">
+                        <c:LiveChart x:Name="Chart" Height="150" VerticalAlignment="Bottom" Stroke="{DynamicResource Accent}" />
+                        <TextBlock x:Name="ChartLabel" Style="{StaticResource Caption}" VerticalAlignment="Top" HorizontalAlignment="Right" />
+                    </Grid>
+                </Grid>
             </Border>
 
             <TextBlock x:Name="TopHeader" Style="{StaticResource Subtitle}" Margin="0,24,0,4" />
@@ -40,11 +47,13 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Friendly}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Sub}" Style="{StaticResource Caption}" />
+                                    <TextBlock Text="{Binding Verdict}" Style="{StaticResource Caption}" Foreground="{Binding VerdictBrush}" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                                 <ProgressBar Grid.Column="1" Value="{Binding Share}" Maximum="1" Height="6" VerticalAlignment="Center" Margin="12,0"
                                              Foreground="{DynamicResource Accent}" Focusable="False" />
                                 <TextBlock Grid.Column="2" Text="{Binding Size}" VerticalAlignment="Center" MinWidth="72" TextAlignment="Right" />
+                                <Button Grid.Column="3" Content="{Binding StartupLabel}" Visibility="{Binding StartupVisibility}" Click="OnStartupOff"
+                                        Margin="12,0,0,0" VerticalAlignment="Center" />
                                 <Button Grid.Column="3" Content="{Binding CloseLabel}" Visibility="{Binding CloseVisibility}" Tag="{Binding}" Click="OnClose"
                                         Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding CloseName}" />
                             </Grid>

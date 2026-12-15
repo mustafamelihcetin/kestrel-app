@@ -82,10 +82,14 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
     public void OnShown() { if (!_loaded || _stale) { _loaded = true; _stale = false; _ = Load(); } }
     public void SetLayout(WidthClass w) => Search.Width = w == WidthClass.Narrow ? 200 : 260;
 
+    bool _readOnce;
+
     async Task Load()
     {
         Loading.Visibility = Visibility.Visible;
-        _all = await Task.Run(() => InstalledApps.Read().Select(a => new AppVm(a) { Icon = FileIcons.For(a.IconPath) }).ToList());
+        var apps = await SystemState.InstalledApps(refresh: _readOnce);
+        _readOnce = true;
+        _all = await Task.Run(() => apps.Select(a => new AppVm(a) { Icon = FileIcons.For(a.IconPath) }).ToList());
         Loading.Visibility = Visibility.Collapsed;
         UpdateSummary();
         Apply();

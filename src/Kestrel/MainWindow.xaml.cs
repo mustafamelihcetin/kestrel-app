@@ -29,6 +29,13 @@ public sealed class NavEntry(string key, string glyph, string label, Func<UserCo
     public Func<UserControl> Make { get; } = make;
     public UserControl? Page { get; set; }
 
+    // The rail is also a dashboard: each section's state in a word, a dot when it wants a look.
+    string _status = "";
+    public string Status { get => _status; set { _status = value; Changed(); } }
+    bool _alert;
+    public bool Alert { get => _alert; set { _alert = value; Changed(); Changed(nameof(AlertVisibility)); } }
+    public Visibility AlertVisibility => _alert ? Visibility.Visible : Visibility.Collapsed;
+
     Visibility _labelVisibility = Visibility.Visible;
     public Visibility LabelVisibility { get => _labelVisibility; set { _labelVisibility = value; Changed(); } }
 
@@ -82,8 +89,18 @@ public partial class MainWindow : Window
         }
 
         ApplyTextScale();
-        int start = _entries.FindIndex(e => e.Key == startPage);
-        Nav.SelectedIndex = start >= 0 ? start : 0;
+        Pages.OverviewPage.ScoreChanged += score => Dispatcher.BeginInvoke(() =>
+        {
+            var o = _entries.First(x => x.Key == "overview");
+            o.Status = score.ToString(); o.Alert = score < 60;
+        });
+        Core.History.Journal.Shared.Changed += () => Dispatcher.BeginInvoke(() => _ = RefreshRail());
+        var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        tick.Tick += (_, _) => UpdateMemoryStatus();
+        tick.Start();
+        _ = RefreshRail();
+        if (startPage is not null) Navigate(startPage);
+        if (Nav.SelectedIndex < 0) Nav.SelectedIndex = 0;
     }
 
     double _scale = 1;
@@ -99,6 +116,39 @@ public partial class MainWindow : Window
         OnSizeChanged(this, null);
     }
 
+    NavEntry E(string key) => _entries.First(x => x.Key == key);
+
+    void UpdateMemoryStatus()
+    {
+        var m = Core.Memory.MemoryInfo.Read();
+        if (m.Total == 0) return;
+        E("memory").Status = Loc.T($"{m.UsedFraction * 100:0}%", $"%{m.UsedFraction * 100:0}");
+        E("memory").Alert = m.Pressure == Core.Memory.MemoryPressure.Tight;
+    }
+
+    /// <summary>Fills the rail's status words from the shared scans; never blocks the window.</summary>
+    async Task RefreshRail()
+    {
+        try
+        {
+            UpdateMemoryStatus();
+            var startup = await SystemState.Startup();
+            int on = SystemState.AppsOn(startup);
+            int gone = startup.Count(e => e.Trust == Core.Startup.TrustClass.Missing && e.State == Core.Startup.EntryState.Enabled);
+            E("startup").Status = Loc.T($"{on} on", $"{on} açık");
+            E("startup").Alert = gone > 0;
+            long reclaim = await SystemState.Reclaimable();
+            E("cleanup").Status = Format.Bytes(reclaim);
+            E("cleanup").Alert = reclaim > 5L * 1024 * 1024 * 1024;
+            int apps = (await SystemState.InstalledApps()).Count;
+            E("apps").Status = apps.ToString();
+            int undoable = Core.History.Journal.Shared.Records.Where(r => r.CanUndo && !r.Undone).Select(r => r.Group).Distinct().Count();
+            E("tweaks").Status = undoable > 0 ? Loc.T($"{undoable} undoable", $"{undoable} geri alınabilir") : "";
+            Checked.Text = Loc.T($"Checked {DateTime.Now:HH:mm} · everything can be undone", $"{DateTime.Now:HH:mm} kontrol edildi · her şey geri alınabilir");
+        }
+        catch (Exception ex) { ErrorLog.Write(ex, "Rail status"); }
+    }
+
     public void BringToFront()
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -110,17 +160,30 @@ public partial class MainWindow : Window
 
     public void Navigate(string key)
     {
+        // A key may name a tab inside a section ("disk" lives in Cleanup).
         int i = _entries.FindIndex(e => e.Key == key);
-        if (i >= 0) Nav.SelectedIndex = i;
+        if (i < 0) i = _entries.FindIndex(e => (e.Page ??= e.Make()) is Pages.Section s && s.Has(key));
+        if (i < 0) return;
+        _pendingTab = key;
+        if (Nav.SelectedIndex == i) Open(_entries[i]); else Nav.SelectedIndex = i;
+    }
+
+    string? _pendingTab;
+
+    void Open(NavEntry entry)
+    {
+        entry.Page ??= entry.Make();
+        Host.Content = entry.Page;
+        Title = $"{entry.Label} – Kestrel";
+        if (entry.Page is IPage p) p.SetLayout(_width);
+        if (entry.Page is Pages.Section s) s.Select(_pendingTab ?? s.Current);
+        else (entry.Page as IPage)?.OnShown();
+        _pendingTab = null;
     }
 
     void OnNavigate(object sender, SelectionChangedEventArgs e)
     {
-        if (Nav.SelectedItem is not NavEntry entry) return;
-        entry.Page ??= entry.Make();
-        Host.Content = entry.Page;
-        Title = $"{entry.Label} – Kestrel";
-        if (entry.Page is IPage p) { p.SetLayout(_width); p.OnShown(); }
+        if (Nav.SelectedItem is NavEntry entry) Open(entry);
     }
 
     void OnSizeChanged(object sender, SizeChangedEventArgs? e)
@@ -140,7 +203,7 @@ public partial class MainWindow : Window
     {
         bool open = _width == WidthClass.Narrow ? _railOpenNarrow : _railPref ?? _width == WidthClass.Wide;
         RailColumn.Width = new GridLength(open ? 220 : 56);
-        AdminLabel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        Checked.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         foreach (var entry in _entries) entry.LabelVisibility = open ? Visibility.Visible : Visibility.Collapsed;
         var label = open ? Loc.T("Collapse menu", "Menüyü daralt") : Loc.T("Expand menu", "Menüyü genişlet");
         RailToggle.ToolTip = label; System.Windows.Automation.AutomationProperties.SetName(RailToggle, label);
@@ -172,7 +235,8 @@ public partial class MainWindow : Window
 
     public void RestartAsAdmin()
     {
-        var key = (Nav.SelectedItem as NavEntry)?.Key ?? "";
+        var entry = Nav.SelectedItem as NavEntry;
+        var key = entry?.Page is Pages.Section sec ? sec.Current : entry?.Key ?? "";
         // With "open as admin without asking" set up, no UAC prompt; otherwise the usual one.
         if (Core.Care.AdminTask.TryRun($"--page {key}") || Elevation.RestartElevated($"--page {key}")) Application.Current.Shutdown();
     }

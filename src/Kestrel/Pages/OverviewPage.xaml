@@ -9,8 +9,19 @@
 
             <c:Banner x:Name="Banner" Margin="0,16,0,0" />
 
+            <Grid x:Name="Columns" Margin="0,20,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="SideGap" Width="20" />
+                    <ColumnDefinition x:Name="SideCol" Width="340" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel x:Name="Main">
             <!-- Hero: the score and the one thing to do -->
-            <Border Style="{StaticResource Card}" Padding="28,24" Margin="0,20,0,0">
+            <Border Style="{StaticResource Card}" Padding="28,24">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -79,14 +90,33 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+                </StackPanel>
+
+                <!-- This week: what changed lately, so a wide window has something worth its space -->
+                <StackPanel x:Name="Side" Grid.Column="2">
+                    <Border Style="{StaticResource Card}" Padding="18,16">
+                        <StackPanel>
+                            <TextBlock x:Name="BootHeader" Style="{StaticResource Subtitle}" />
+                            <TextBlock x:Name="BootNote" Style="{StaticResource Caption}" Margin="0,2,0,8" TextWrapping="Wrap" />
+                            <c:BarChart x:Name="BootChart" MinHeight="0" Height="120" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="18,16" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock x:Name="CleanHeader" Style="{StaticResource Subtitle}" />
+                            <TextBlock x:Name="CleanNote" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
             <!-- New since last time -->
-            <Border x:Name="NewCard" Style="{StaticResource Card}" Margin="0,8,0,0" Visibility="Collapsed">
+            <Border x:Name="NewCard" Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock x:Name="NewHeader" Style="{StaticResource Subtitle}" />
                     <TextBlock x:Name="NewList" Style="{StaticResource Body}" Margin="0,6,0,8" />
                     <Button x:Name="NewButton" Click="OnNew" HorizontalAlignment="Left" />
                 </StackPanel>
             </Border>
+                </StackPanel>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

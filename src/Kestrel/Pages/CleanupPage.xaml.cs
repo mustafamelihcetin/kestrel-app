@@ -150,6 +150,8 @@ public partial class CleanupPage : UserControl, IPage, IRefreshable
                 Loc.T("Restart as admin", "Yönetici olarak aç"), () => MainWindow.Current?.RestartAsAdmin());
     }
 
+    double _ringTotal = -1;
+
     void UpdateTotal()
     {
         long sel = _items.Where(i => i.Selected).Sum(i => i.Effective);
@@ -158,6 +160,21 @@ public partial class CleanupPage : UserControl, IPage, IRefreshable
         CleanButton.IsEnabled = sel > 0 && !_busy;
         long found = _items.Sum(i => i.Effective);
         int safe = _items.Count(i => i.Advice?.Level == AdviceLevel.Safe && i.Effective > 0);
+        long safeBytes = _items.Where(i => i.Advice?.Level == AdviceLevel.Safe).Sum(i => i.Effective);
+        if (!_busy)
+        {
+            Summary.Text = safeBytes > 0
+                ? Loc.T($"{Format.Bytes(safeBytes)} can go safely. Programs rebuild these when they need them.", $"{Format.Bytes(safeBytes)} güvenle gidebilir. Programlar gerekince bunları yeniden oluşturur.")
+                : Loc.T("Clean already — nothing worth removing.", "Zaten temiz — silmeye değer bir şey yok.");
+            Summary.FontSize = 16;
+            Summary.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        }
+        string[] tones = ["Accent", "Info", "Success", "Caution", "Critical"];
+        var byKind = _items.Where(i => i.Selected && i.Effective > 0).GroupBy(i => i.Target.Category).OrderBy(g => g.Key)
+            .Select(g => ((double)g.Sum(i => i.Effective), (System.Windows.Media.Brush)FindResource(tones[(int)g.Key % tones.Length]))).ToList();
+        if (byKind.Sum(x => x.Item1) != _ringTotal) { _ringTotal = byKind.Sum(x => x.Item1); Ring.Set(byKind); }
+        Motion.CountTo(RingValue, sel / 1073741824.0, v => v >= 1 ? $"{v:0.0} GB" : $"{v * 1024:0} MB");
+        RingLabel.Text = Loc.T("selected", "seçili");
         Stats.Set([
             new("\uE74D", Format.Bytes(sel), Loc.T("selected", "seçili"), Tone.Accent, found == 0 ? 0 : (double)sel / found),
             new("\uEDA2", Format.Bytes(found), Loc.T("found in total", "toplam bulunan"), Tone.Info),

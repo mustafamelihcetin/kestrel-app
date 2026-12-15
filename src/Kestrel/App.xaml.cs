@@ -102,8 +102,9 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        // Store copy: ask for admin once at start, as system tools do. Saying no still opens Kestrel, with fewer powers.
-        if (AppData.IsStore && !Elevation.IsAdmin && !e.Args.Contains("--no-elevate")
+        // Installed or Store copy: ask for admin once at start, as system tools (CCleaner and the like) do, so no page
+        // has to offer it later. Saying no still opens Kestrel, with fewer powers and a small shield in the title bar.
+        if ((AppData.IsStore || Installed) && !Elevation.IsAdmin && !e.Args.Contains("--no-elevate")
             && Elevation.RestartElevated($"--no-elevate --page {Arg(e, "--page") ?? "overview"}"))
         {
             Shutdown();
@@ -147,8 +148,12 @@ public partial class App : Application
         // The logo card is drawn first; the main window is built right after it is on screen.
         var splash = shot is null ? new SplashWindow() : null;
         splash?.Show();
-        Dispatcher.BeginInvoke(() =>
+        // The splash covers the first check: the scans start now and the window opens with its figures
+        // filled in, instead of a short logo flash followed by a second wait inside the window.
+        var warm = Core.SystemState.Warm();
+        Dispatcher.BeginInvoke(async () =>
         {
+            if (splash is not null) await Task.WhenAny(warm, Task.Delay(TimeSpan.FromSeconds(6)));
             Core.Care.SelfHeal.Run();
             var main = new MainWindow(Arg(e, "--page"));
             MainWindow = main;

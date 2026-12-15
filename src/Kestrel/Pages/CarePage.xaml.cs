@@ -21,7 +21,7 @@ public partial class CarePage : UserControl, IPage
     {
         InitializeComponent();
         Header.Text = Loc.T("Care", "Bakım");
-        Summary.Text = Loc.T("Set-and-forget care, and Windows' own repair tools in one place.", "Kur ve unut bakımı ve Windows'un kendi onarım araçları tek yerde.");
+        Summary.Text = Loc.T("Set-and-forget care and Windows' repair tools.", "Kur-unut bakım ve Windows'un onarım araçları.");
         AutoHeader.Text = Loc.T("Automatic", "Otomatik");
         WeeklyTitle.Text = Loc.T("Clean up every week", "Her hafta temizle");
         WeeklyText.Text = Loc.T("Sundays at noon (or the next time the PC is on), the safe clean-up runs quietly. Not on battery.",

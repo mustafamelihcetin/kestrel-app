@@ -31,6 +31,14 @@
             </Button>
             <Image x:Name="BrandIcon" Source="Assets/kestrel.png" Width="18" Height="18" Margin="8,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
             <TextBlock x:Name="Brand" Text="Kestrel" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" />
+            <!-- Only when admin was declined: a quiet shield, not a box. -->
+            <Button x:Name="AdminButton" Click="OnRestartAdmin" Width="32" Height="28" Padding="0" Margin="10,0,0,0" Background="Transparent" BorderThickness="0"
+                    WindowChrome.IsHitTestVisibleInChrome="True">
+                <Grid>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xEA18;" FontSize="14" Foreground="{DynamicResource Caution}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="AdminLabel" Visibility="Collapsed" />
+                </Grid>
+            </Button>
         </StackPanel>
 
         <!-- Navigation rail: sections, then the admin button last in tab order -->
@@ -43,21 +51,26 @@
                      ItemContainerStyle="{StaticResource NavItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Orientation="Horizontal" ToolTip="{Binding Label}">
-                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Width="20" />
-                            <TextBlock Text="{Binding Label}" Margin="12,0,0,0" VerticalAlignment="Center"
+                        <Grid ToolTip="{Binding Label}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource Caution}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                     Margin="0,-1,-3,0" Visibility="{Binding AlertVisibility}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Label}" Margin="12,0,8,0" VerticalAlignment="Center"
+                                       Visibility="{Binding LabelVisibility}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding Status}" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                        Visibility="{Binding LabelVisibility}" />
-                        </StackPanel>
+                        </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
             <StackPanel Grid.Row="1" Margin="8,8,8,0">
-                <Button x:Name="AdminButton" Click="OnRestartAdmin" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" MinHeight="40">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xEA18;" Foreground="{DynamicResource Accent}" />
-                        <TextBlock x:Name="AdminLabel" Margin="10,0,0,0" />
-                    </StackPanel>
-                </Button>
+                <TextBlock x:Name="Checked" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="12,0,8,10" />
+
             </StackPanel>
         </Grid>
 

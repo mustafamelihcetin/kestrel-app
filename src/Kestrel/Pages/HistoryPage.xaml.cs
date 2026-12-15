@@ -12,7 +12,9 @@ public sealed class ChangeVm
 {
     public required List<ChangeRecord> Records { get; init; }
     ChangeRecord First => Records[0];
-    public string Title => First.Title;
+    /// <summary>How many identical permanent runs this row stands for ("Refresh icon cache" ten times = one row).</summary>
+    public int Times { get; set; } = 1;
+    public string Title => Times > 1 ? $"{First.Title}  ×{Times}" : First.Title;
     public bool Undone => Records.All(r => r.Undone);
     public bool CanUndo => !Undone && Records.Any(r => r.CanUndo && !r.Undone);
     public string Subline => First.Time.ToString("g") + (Undone ? Loc.T(" · undone", " · geri alındı") : !Records.Any(r => r.CanUndo) ? Loc.T(" · permanent", " · kalıcı") : "");
@@ -46,6 +48,15 @@ public partial class HistoryPage : UserControl, IPage
             .GroupBy(r => r.Group ?? r.Id)
             .Select(g => new ChangeVm { Records = g.ToList() })
             .OrderByDescending(v => v.Records[0].Time).ToList();
+        // Repeats of the same permanent action in a row say nothing new: one row with a count.
+        var merged = new List<ChangeVm>();
+        foreach (var g in groups)
+        {
+            var prev = merged.LastOrDefault();
+            if (prev is not null && !g.CanUndo && !prev.CanUndo && prev.Records[0].Title == g.Records[0].Title) prev.Times++;
+            else merged.Add(g);
+        }
+        groups = merged;
         List.ItemsSource = groups;
         Empty.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         int active = groups.Count(g => g.CanUndo);

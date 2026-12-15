@@ -24,6 +24,7 @@
         </DockPanel>
 
         <StackPanel Grid.Row="1">
+            <c:SplitBar x:Name="Split" Margin="0,14,0,0" MaxWidth="460" HorizontalAlignment="Left" Width="460" />
             <c:StatStrip x:Name="Stats" Visibility="Collapsed" />
             <c:Banner x:Name="Banner" Margin="0,16,0,0" />
         </StackPanel>
@@ -86,7 +87,8 @@
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="32" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <TextBlock x:Name="EmptyText" Style="{StaticResource Body}" TextAlignment="Center" Margin="0,12,0,0" />
                     </StackPanel>
-                    <Border x:Name="Loading" Style="{StaticResource LoaderPill}">
+                    <c:Skeleton x:Name="Skel" VerticalAlignment="Top" Visibility="{Binding Visibility, ElementName=Loading}" />
+                    <Border x:Name="Loading" Style="{StaticResource LoaderPill}" Opacity="0" IsHitTestVisible="False">
                     <StackPanel>
                     <c:Spinner />
                         <TextBlock x:Name="LoadingText" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,8,0,0" />

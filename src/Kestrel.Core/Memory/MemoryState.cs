@@ -13,7 +13,12 @@ public sealed record MemorySnapshot(ulong Total, ulong Available, ulong CommitUs
     public MemoryPressure Pressure => MemoryInfo.Judge(Total, Available, CommitUsed, CommitLimit);
 }
 
-public sealed record ProcessMemory(string Name, string Friendly, int Count, ulong Bytes, bool HasWindow, int[] Ids);
+public sealed record ProcessMemory(string Name, string Friendly, int Count, ulong Bytes, bool HasWindow, int[] Ids, string? Path = null);
+
+/// <summary>Is this program pulling its weight? InUse: you have its window open. AtStartup: no window, and it
+/// started itself with Windows, so it can be turned off there. Unneeded: an updater or crash reporter idling in
+/// the background. Background: a tray tool or helper with no window; fine unless you don't recognise it.</summary>
+public enum Need { InUse, Background, AtStartup, Unneeded }
 
 /// <summary>Reads how memory is really doing, and frees the standby cache only when that helps.</summary>
 public static class MemoryInfo
@@ -47,11 +52,11 @@ public static class MemoryInfo
 
     /// <summary>Programs by memory in use (private working set), grouped by name, biggest first.
     /// Windows' own processes and Kestrel itself are left out: closing them isn't the user's call.</summary>
-    public static List<ProcessMemory> TopPrograms(int max = 8)
+    public static List<ProcessMemory> TopPrograms(int max = 12)
     {
         var self = Environment.ProcessId;
         int session = Process.GetCurrentProcess().SessionId;
-        var rows = new List<(string name, string friendly, ulong bytes, bool win, int id)>();
+        var rows = new List<(string name, string friendly, ulong bytes, bool win, int id, string? path)>();
         foreach (var p in Process.GetProcesses())
         {
             using (p)
@@ -59,17 +64,17 @@ public static class MemoryInfo
                 try
                 {
                     if (p.Id == self || p.SessionId != session || IsSystem(p.ProcessName)) continue;
-                    string friendly = p.ProcessName;
-                    try { if (p.MainModule?.FileVersionInfo.FileDescription is { Length: > 0 } d) friendly = d; } catch { }
+                    string friendly = p.ProcessName; string? path = null;
+                    try { var mm = p.MainModule; path = mm?.FileName; if (mm?.FileVersionInfo.FileDescription is { Length: > 0 } d) friendly = d; } catch { }
                     // Close to Task Manager's figure: the RAM it occupies (working set) that isn't shared with others (private).
                     ulong bytes = (ulong)Math.Min(p.WorkingSet64, p.PrivateMemorySize64);
-                    rows.Add((p.ProcessName, friendly, bytes, p.MainWindowHandle != IntPtr.Zero, p.Id));
+                    rows.Add((p.ProcessName, friendly, bytes, p.MainWindowHandle != IntPtr.Zero, p.Id, path));
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             }
         }
         return rows.GroupBy(r => r.name, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new ProcessMemory(g.Key, g.First().friendly, g.Count(), (ulong)g.Sum(x => (decimal)x.bytes), g.Any(x => x.win), g.Select(x => x.id).ToArray()))
+            .Select(g => new ProcessMemory(g.Key, g.First().friendly, g.Count(), (ulong)g.Sum(x => (decimal)x.bytes), g.Any(x => x.win), g.Select(x => x.id).ToArray(), g.Select(x => x.path).FirstOrDefault(x => x is not null)))
             .OrderByDescending(x => x.Bytes).Take(max).ToList();
     }
 
@@ -82,6 +87,32 @@ public static class MemoryInfo
     };
 
     public static bool IsSystem(string name) => SystemNames.Contains(name);
+
+    // Background updaters and crash reporters: they wait for a rare event and hold memory all day.
+    static readonly string[] IdleMarks = ["update", "updater", "crashpad", "crashhandler", "crashreport", "bugreport", "telemetry"];
+
+    /// <summary>Judges one program. <paramref name="startupPaths"/> are the program files of startup entries that are on.</summary>
+    public static Need Judge(ProcessMemory p, IReadOnlySet<string> startupPaths)
+    {
+        if (p.HasWindow) return Need.InUse;
+        if (p.Path is { } path && startupPaths.Contains(path)) return Need.AtStartup;
+        var n = p.Name.ToLowerInvariant();
+        if (IdleMarks.Any(n.Contains)) return Need.Unneeded;
+        return Need.Background;
+    }
+
+    /// <summary>Ends a windowless program (an idle updater, a tray helper the user chose to stop). It has no
+    /// window to ask, and nothing unsaved to lose. Returns how many processes ended.</summary>
+    public static int End(ProcessMemory p)
+    {
+        int ended = 0;
+        foreach (var id in p.Ids)
+        {
+            try { using var pr = Process.GetProcessById(id); if (pr.MainWindowHandle != IntPtr.Zero) continue; pr.Kill(); pr.WaitForExit(2000); ended++; }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+        return ended;
+    }
 
     /// <summary>Asks a program to close as if its window's X was clicked, so it can offer to save. Never kills.</summary>
     public static int AskToClose(ProcessMemory p)

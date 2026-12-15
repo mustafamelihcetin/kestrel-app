@@ -12,21 +12,31 @@ public enum Tone { Accent, Success, Info, Caution, Critical, Neutral }
 /// and optionally how full it is (0–1) as a thin bar.</summary>
 public sealed record Stat(string Glyph, string Value, string Label, Tone Tone = Tone.Accent, double? Fraction = null);
 
-/// <summary>A row of 2–4 small summary cards. Gives each page a glanceable picture without adding chrome.</summary>
-public sealed class StatStrip : UniformGrid
+/// <summary>A page's key figures as one quiet line ("5 start with Windows · 35 off · 7 unsigned"): the same facts as
+/// the old row of cards, without four boxes competing with the list below. A warning figure gets its colour.</summary>
+public sealed class StatStrip : WrapPanel
 {
     public StatStrip()
     {
-        Rows = 1;
-        Margin = new Thickness(0, 16, 0, 0);
+        Margin = new Thickness(0, 10, 0, 0);
     }
 
     public void Set(IReadOnlyList<Stat> stats)
     {
         Children.Clear();
-        Columns = Math.Max(1, stats.Count);
         Visibility = stats.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        for (int i = 0; i < stats.Count; i++) Children.Add(Card(stats[i], last: i == stats.Count - 1));
+        var secondary = Application.Current.TryFindResource("TextFillColorSecondaryBrush") as Brush;
+        for (int i = 0; i < stats.Count; i++)
+        {
+            var s = stats[i];
+            var t = new TextBlock { FontSize = 13, Margin = new Thickness(0, 0, 0, 2), Foreground = secondary };
+            bool warn = s.Tone is Tone.Caution or Tone.Critical && s.Value is not ("0" or "0/0");
+            t.Inlines.Add(new System.Windows.Documents.Run(s.Value) { FontWeight = FontWeights.SemiBold, Foreground = warn ? BrushFor(s.Tone) : Application.Current.TryFindResource("TextFillColorPrimaryBrush") as Brush });
+            t.Inlines.Add(new System.Windows.Documents.Run(" " + s.Label));
+            if (i < stats.Count - 1) t.Inlines.Add(new System.Windows.Documents.Run("   ·   "));
+            System.Windows.Automation.AutomationProperties.SetName(t, $"{s.Value} {s.Label}");
+            Children.Add(t);
+        }
     }
 
     public static Brush BrushFor(Tone t) =>
@@ -50,40 +60,5 @@ public sealed class StatStrip : UniformGrid
                 VerticalAlignment = VerticalAlignment.Center, FontFamily = (FontFamily)Application.Current.FindResource("IconFont"),
             },
         };
-    }
-
-    static Border Card(Stat s, bool last)
-    {
-        var text = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = s.Value, FontSize = 20, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock
-        {
-            Text = s.Label, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
-            Foreground = Application.Current.TryFindResource("TextFillColorSecondaryBrush") as Brush,
-        });
-        var row = new DockPanel();
-        var tile = Tile(s.Glyph, s.Tone);
-        DockPanel.SetDock(tile, Dock.Left);
-        row.Children.Add(tile);
-        row.Children.Add(text);
-
-        var body = new StackPanel();
-        body.Children.Add(row);
-        if (s.Fraction is double f)
-        {
-            var track = new Grid { Height = 4, Margin = new Thickness(0, 12, 0, 0) };
-            var fill = BrushFor(s.Tone);
-            track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = fill is SolidColorBrush b ? new SolidColorBrush(b.Color) { Opacity = 0.16 } : Brushes.Transparent });
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Clamp(f, 0, 1), GridUnitType.Star) });
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - Math.Clamp(f, 0, 1), GridUnitType.Star) });
-            var bar = new Border { CornerRadius = new CornerRadius(2), Background = fill };
-            Grid.SetColumnSpan(track.Children[0], 2);
-            track.Children.Add(bar);
-            body.Children.Add(track);
-        }
-        var card = new Border { Child = body, Margin = new Thickness(0, 0, last ? 0 : 12, 0) };
-        card.SetResourceReference(StyleProperty, "Card");
-        System.Windows.Automation.AutomationProperties.SetName(card, $"{s.Value} {s.Label}");
-        return card;
     }
 }

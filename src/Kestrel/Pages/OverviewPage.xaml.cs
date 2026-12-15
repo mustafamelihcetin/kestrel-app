@@ -22,9 +22,13 @@ public partial class OverviewPage : UserControl, IPage
     bool _busy;
     int _columns = 4;
 
+    /// <summary>The health score, for the rail.</summary>
+    public static event Action<int>? ScoreChanged;
+
     public OverviewPage()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => ApplySide();
         var h = DateTime.Now.Hour;
         Greeting.Text = h < 6 ? Loc.T("Good evening", "İyi akşamlar") : h < 12 ? Loc.T("Good morning", "Günaydın")
             : h < 18 ? Loc.T("Good afternoon", "İyi günler") : Loc.T("Good evening", "İyi akşamlar");
@@ -64,7 +68,19 @@ public partial class OverviewPage : UserControl, IPage
 
     public void SetLayout(WidthClass w)
     {
-        _columns = w switch { WidthClass.Wide => 4, WidthClass.Medium => 2, _ => 1 };
+        _columns = w switch { WidthClass.Wide => 2, WidthClass.Medium => 2, _ => 1 };
+        ApplySide();
+    }
+
+    /// <summary>The side column follows the page's own width, not the window's: it shows whenever both columns fit.</summary>
+    void ApplySide()
+    {
+        bool side = ActualWidth >= 940;
+        SideCol.Width = new GridLength(side ? 340 : 0);
+        SideGap.Width = new GridLength(side ? 20 : 0);
+        Grid.SetColumn(Side, side ? 2 : 0);
+        Grid.SetRow(Side, side ? 0 : 1);
+        Side.Margin = new Thickness(0, side ? 0 : 12, 0, 0);
         if (FindGrid(Stats) is { } g) g.Columns = _columns;
     }
 
@@ -107,7 +123,7 @@ public partial class OverviewPage : UserControl, IPage
             var startup = await startupTask;
             var boot = await bootTask;
             var (free, size) = SystemState.SystemDrive();
-            long reclaim = await Task.Run(() => Core.Cleanup.CleanupScanner.QuickEstimate());
+            long reclaim = await SystemState.Reclaimable(refresh);
             QuickButton.Content = Loc.T($"Quick clean ({Format.Bytes(reclaim)})", $"Hızlı temizlik ({Format.Bytes(reclaim)})");
             QuickButton.IsEnabled = reclaim > 0;
 
@@ -127,7 +143,11 @@ public partial class OverviewPage : UserControl, IPage
             });
 
             Busy(false);
-            Ring.Value = score;
+            if (Motion.On) Ring.BeginAnimation(HealthRing.ValueProperty, new System.Windows.Media.Animation.DoubleAnimation(score, TimeSpan.FromMilliseconds(900))
+                { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
+            else Ring.Value = score;
+            FillSide(boot);
+            ScoreChanged?.Invoke(score);
             Verdict.Text = Health.Verdict(score);
             var worst = factors.FirstOrDefault(f => f.Severity != Severity.Good);
             VerdictDetail.Text = worst is null
@@ -180,6 +200,23 @@ public partial class OverviewPage : UserControl, IPage
             if (Ring.IsBusy) Busy(false);
             _busy = false;
         }
+    }
+
+    /// <summary>The side column: boots over the last weeks and the last cleanup.</summary>
+    void FillSide(Core.Boot.BootReport boot)
+    {
+        var boots = boot.Measured.Take(10).Reverse().ToList();
+        BootHeader.Text = Loc.T("Boot time", "Açılış süresi");
+        BootNote.Text = boots.Count == 0 ? Loc.T("No measured boot yet.", "Henüz ölçülmüş açılış yok.")
+            : Loc.T($"Last {boots.Count} starts · typical {Format.Seconds(Core.Boot.BootStats.Median(boots.Select(x => x.TotalMs)))}", $"Son {boots.Count} açılış · tipik {Format.Seconds(Core.Boot.BootStats.Median(boots.Select(x => x.TotalMs)))}");
+        BootChart.FormatValue = v => Format.Seconds(v);
+        BootChart.SetData(boots.Select(b => (b.Time.ToString("d MMM", Loc.Culture), b.TotalMs, b == boots[^1])).ToList(), BootHeader.Text);
+        var last = Core.History.Journal.Shared.Records.LastOrDefault(r => r.Kind == "cleanup");
+        CleanHeader.Text = Loc.T("Last cleanup", "Son temizlik");
+        CleanNote.Text = last is null
+            ? Loc.T("Not yet. Quick clean takes a few seconds and only touches caches.", "Henüz yok. Hızlı temizlik birkaç saniye sürer ve yalnız önbelleklere dokunur.")
+            : Loc.T($"{(DateTime.Now - last.Time).Days} days ago · freed {Format.Bytes(long.TryParse(last.Data.GetValueOrDefault("bytes"), out var b) ? b : 0)}",
+                    $"{(DateTime.Now - last.Time).Days} gün önce · {Format.Bytes(long.TryParse(last.Data.GetValueOrDefault("bytes"), out var b2) ? b2 : 0)} açtı");
     }
 
     /// <summary>The hero card's checking state: spinning ring, a plain sentence, no buttons.</summary>

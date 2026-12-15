@@ -42,7 +42,7 @@ public sealed class TweakVm(Tweak t) : INotifyPropertyChanged
     {
         T.NeedsAdmin && !Elevation.IsAdmin ? Loc.T("Needs admin", "Yönetici gerekir") : "",
         T.RestartExplorer ? Loc.T("Applies after Explorer restarts", "Explorer yeniden başlayınca geçerli olur") : "",
-        T.SignOut ? Loc.T("Applies after you sign out or restart", "Oturumu kapatıp açınca ya da yeniden başlatınca geçerli olur") : "",
+        T.Restart ? Loc.T("Applies after a restart", "Yeniden başlatınca geçerli olur") : T.SignOut ? Loc.T("Applies after you sign out or restart", "Oturumu kapatıp açınca ya da yeniden başlatınca geçerli olur") : "",
     }.Where(s => s.Length > 0));
     public Visibility NotesVisibility => Notes.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
@@ -63,8 +63,7 @@ public partial class TweaksPage : UserControl, IPage
     {
         InitializeComponent();
         Header.Text = Loc.T("Tweaks", "İnce ayarlar");
-        Summary.Text = Loc.T("Plain switches for settings Windows hides. Each one can be switched back exactly as it was.",
-                             "Windows'un sakladığı ayarlar için sade anahtarlar. Her biri tam eski hâline döndürülebilir.");
+        Summary.Text = Loc.T("Settings Windows hides. Each switches back exactly as it was.", "Windows'un gizlediği ayarlar. Her biri tam eski hâline döner.");
         RecommendedButton.Content = Loc.T("Turn on all recommended", "Önerilenlerin hepsini aç");
         StrictButton.Content = Loc.T("Strict privacy…", "Sıkı gizlilik…");
         StrictButton.ToolTip = Loc.T("Recommended settings plus every optional privacy, AI and Edge setting. You see the list first.",
@@ -171,7 +170,7 @@ public partial class TweaksPage : UserControl, IPage
         v.Refresh();
         UpdateStats();
         if (v.T.RestartExplorer) ExplorerButton.Visibility = Visibility.Visible;
-        Banner.Show(BannerKind.Success, message + (v.T.SignOut ? Loc.T(" Sign out to see it.", " Görmek için oturumu kapatıp aç.") : ""));
+        Banner.Show(BannerKind.Success, message + (v.T.Restart ? Loc.T(" Restart to apply it.", " Geçerli olması için yeniden başlat.") : (v.T.SignOut ? Loc.T(" Sign out to see it.", " Görmek için oturumu kapatıp aç.") : "")));
     }
 
     async void OnRecommended(object sender, RoutedEventArgs e)

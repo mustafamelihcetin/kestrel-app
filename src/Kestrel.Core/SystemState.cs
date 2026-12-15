@@ -32,6 +32,28 @@ public static class SystemState
         return _boot;
     }
 
+    static Task<long>? _reclaim;
+
+    /// <summary>What the default cleaners would free, shared so the splash can warm it up.</summary>
+    public static Task<long> Reclaimable(bool refresh = false)
+    {
+        if (refresh || _reclaim is null || _reclaim.IsFaulted) _reclaim = Task.Run(Cleanup.CleanupScanner.QuickEstimate);
+        return _reclaim;
+    }
+
+    static Task<List<Apps.InstalledApp>>? _apps;
+
+    /// <summary>The installed programs, shared by the rail and the Apps page.</summary>
+    public static Task<List<Apps.InstalledApp>> InstalledApps(bool refresh = false)
+    {
+        if (refresh || _apps is null || _apps.IsFaulted) _apps = Task.Run(Apps.InstalledApps.Read);
+        return _apps;
+    }
+
+    /// <summary>Starts the scans at once, while the splash shows, and completes when they are done: the window then
+    /// opens with its figures in place instead of making the user wait a second time.</summary>
+    public static Task Warm() => Task.WhenAll(Startup(), BootReport(), Reclaimable(), InstalledApps());
+
     public static (long free, long size) SystemDrive()
     {
         try

@@ -46,8 +46,7 @@ public partial class ContextMenuPage : UserControl, IPage, IRefreshable
         // Undo in History (or a change on another page) must not leave this page showing the old state.
         Journal.Shared.Changed += () => Dispatcher.BeginInvoke(() => { if (!IsVisible) _stale = true; });
         Header.Text = Loc.T("Right-click menu", "Sağ tık menüsü");
-        Summary.Text = Loc.T("Entries programs added to the right-click menu. Hide the ones you never use; each switches back exactly as it was. Windows' own entries aren't listed.",
-                             "Programların sağ tık menüsüne eklediği girişler. Hiç kullanmadıklarını gizle; her biri tam eski hâline döner. Windows'un kendi girişleri listelenmez.");
+        Summary.Text = Loc.T("What programs added to your right-click menu. Hide what you never use.", "Programların sağ tık menüsüne ekledikleri. Kullanmadıklarını gizle.");
         RescanButton.Content = Loc.T("Rescan", "Yeniden tara");
         ExplorerButton.Content = Loc.T("Restart Explorer", "Explorer'ı yeniden başlat");
         System.Windows.Automation.AutomationProperties.SetName(List, Header.Text);

@@ -45,8 +45,7 @@ public partial class HealthPage : UserControl, IPage, IRefreshable
     {
         InitializeComponent();
         Header.Text = Loc.T("Health", "Sağlık");
-        Summary.Text = Loc.T("Is your PC protected, and are your disks well? Kestrel only reads these; fixes open Windows' own settings.",
-                             "Bilgisayarın korunuyor mu, disklerin iyi mi? Kestrel bunları yalnız okur; düzeltmeler Windows'un kendi ayarlarını açar.");
+        Summary.Text = Loc.T("Protection and disks. Kestrel only reads; fixes open Windows' own settings.", "Koruma ve diskler. Kestrel yalnızca okur; düzeltmeler Windows'un kendi ayarlarını açar.");
         SecurityHeader.Text = Loc.T("Security", "Güvenlik");
         DiskHeader.Text = Loc.T("Disks and battery", "Diskler ve pil");
         RescanButton.Content = Loc.T("Check again", "Yeniden denetle");

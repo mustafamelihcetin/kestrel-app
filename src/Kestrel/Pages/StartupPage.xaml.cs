@@ -38,7 +38,7 @@ public sealed class EntryVm(AutostartEntry e) : INotifyPropertyChanged
 
     public (string text, string glyph, string brush)? Badge => Entry.State switch
     {
-        EntryState.Disabled => (Loc.T("Off", "Kapalı"), "\uE711", "TextFillColorSecondaryBrush"),
+        // "Off" is left to the switch next to it: saying it twice is noise.
         EntryState.Delayed => (Loc.T("Delayed", "Ertelendi"), "\uE916", "Info"),
         _ when Entry.Trust == TrustClass.Missing => (Loc.T("File missing", "Dosya yok"), "\uE7BA", "Caution"),
         _ when Entry.Trust == TrustClass.Unsigned => (Loc.T("Unsigned", "İmzasız"), "\uE946", "TextFillColorSecondaryBrush"),
@@ -171,14 +171,29 @@ public partial class StartupPage : UserControl, IPage, IRefreshable
     void UpdateSummary()
     {
         int on = SystemState.AppsOn(_all.Select(v => v.Entry));
-        int off = _all.Count(v => v.Entry.State != EntryState.Enabled);
-        Summary.Text = Loc.T("Everything that starts with Windows, and what each one is.", "Windows ile birlikte açılan her şey ve her birinin ne olduğu.");
+        // Same scope as "on" (programs, not Windows' own services and tasks), so the bar compares like with like.
+        bool App(AutostartEntry x) => x.Trust is not (TrustClass.Windows or TrustClass.Missing) && (x.Source is SourceKind.RunKey or SourceKind.StartupFolder || x.State == EntryState.Delayed);
+        int off = _all.Count(v => App(v.Entry) && v.Entry.State != EntryState.Enabled);
         int risky = _all.Count(v => v.Entry.Trust is TrustClass.Unsigned or TrustClass.Missing && v.Entry.State == EntryState.Enabled);
+        int gone = _all.Count(v => v.Entry.Trust == TrustClass.Missing && v.Entry.State == EntryState.Enabled);
+        int delayed = _all.Count(v => App(v.Entry) && v.Entry.State == EntryState.Delayed);
+        // One sentence that says what it means, then the figures.
+        Summary.Text = gone > 0
+            ? Loc.T($"{gone} entries belong to programs that are gone — remove them.", $"{gone} kayıt silinmiş programlara ait — kaldırabilirsin.")
+            : on > 8 ? Loc.T($"{on} programs start with Windows. Turning off a few you don't need speeds up sign-in.", $"{on} program Windows'la başlıyor. Gerekmeyen birkaçını kapatmak açılışı hızlandırır.")
+            : Loc.T($"Tidy: {on} programs start with Windows.", $"Derli toplu: {on} program Windows'la başlıyor.");
+        Summary.FontSize = 16;
+        Summary.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        Split.Set([
+            (on, (System.Windows.Media.Brush)FindResource("Accent")),
+            (delayed, (System.Windows.Media.Brush)FindResource("Info")),
+            (Math.Max(0, off - delayed), (System.Windows.Media.Brush)FindResource("TextFillColorDisabledBrush")),
+        ]);
         Stats.Set([
             new("\uE7E8", on.ToString(), Loc.T("start with your PC", "bilgisayarla başlıyor"), Tone.Accent),
-            new("\uE769", off.ToString(), Loc.T("off or delayed", "kapalı ya da ertelenmiş"), Tone.Success),
+            new("\uE916", delayed.ToString(), Loc.T("delayed", "ertelenmiş"), Tone.Info),
+            new("\uE769", (off - delayed).ToString(), Loc.T("off", "kapalı"), Tone.Neutral),
             new("\uE7BA", risky.ToString(), Loc.T("unsigned or missing", "imzasız ya da kayıp"), risky > 0 ? Tone.Caution : Tone.Neutral),
-            new("\uE721", _all.Count.ToString(), Loc.T("places checked", "kayıt tarandı"), Tone.Info),
         ]);
     }
 

@@ -39,6 +39,19 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- What can go, by kind: a ring that fills as the sizes are measured, the selected total in its middle -->
+            <Grid Grid.Column="1" Width="116" Height="116" Margin="24,0,0,0" VerticalAlignment="Top">
+                <c:Donut x:Name="Ring" Width="116" Height="116" />
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock x:Name="RingValue" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="RingLabel" Style="{StaticResource Caption}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
         <StackPanel>
             <TextBlock x:Name="Header" Style="{StaticResource PageHeader}" />
             <TextBlock x:Name="Summary" Style="{StaticResource Caption}" FontSize="14" />
@@ -49,6 +62,7 @@
                 </DockPanel>
             </Border>
         </StackPanel>
+        </Grid>
         <StackPanel Grid.Row="1">
             <c:StatStrip x:Name="Stats" Visibility="Collapsed" />
             <c:Banner x:Name="Banner" Margin="0,16,0,0" />
