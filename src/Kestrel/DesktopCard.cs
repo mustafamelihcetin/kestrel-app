@@ -48,7 +48,7 @@ public sealed class DesktopCard : Window
     /// <summary>How solid the card's background is: 1 opaque, lower lets the wallpaper show through. Text stays fully opaque.</summary>
     static double Look
     {
-        get { try { return double.TryParse(File.ReadAllText(LookFile), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, 0.5, 1) : 1; } catch (IOException) { return 1; } }
+        get { try { return double.TryParse(File.ReadAllText(LookFile), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, 0.3, 1) : 1; } catch (IOException) { return 1; } }
         set { try { File.WriteAllText(LookFile, value.ToString(System.Globalization.CultureInfo.InvariantCulture)); } catch (IOException) { } }
     }
 
@@ -142,7 +142,7 @@ public sealed class DesktopCard : Window
         }
         m.Items.Add(new Separator());
         m.Items.Add(new MenuItem { Header = Loc.T("Look", "Görünüm"), IsEnabled = false });
-        foreach (var (op, en, tr) in new[] { (1.0, "Solid", "Opak"), (0.85, "Slightly see-through", "Hafif saydam"), (0.65, "See-through", "Saydam") })
+        foreach (var (op, en, tr) in new[] { (1.0, "Solid", "Opak"), (0.7, "Slightly see-through", "Hafif saydam"), (0.4, "See-through", "Saydam") })
         {
             var item = new MenuItem { Header = Loc.T(en, tr), IsCheckable = true, IsChecked = Math.Abs(Look - op) < 0.01, StaysOpenOnClick = false };
             item.Click += (_, _) => { Look = op; ApplyLook(); };
@@ -237,6 +237,19 @@ public sealed class DesktopCard : Window
         gear.Click += (_, _) => { var m = Menu(); m.PlacementTarget = gear; m.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; m.IsOpen = true; };
         DockPanel.SetDock(gear, Dock.Right);
         head.Children.Add(gear);
+        // The gear and the close button show only while the pointer is on the card (or a key brings focus to them):
+        // at rest the card is just its figures.
+        var controls = new[] { gear, hide };
+        void ShowControls(bool on)
+        {
+            foreach (var b in controls)
+                if (Kestrel.Controls.Motion.On) b.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(150)));
+                else { b.BeginAnimation(OpacityProperty, null); b.Opacity = on ? 1 : 0; }
+        }
+        foreach (var b in controls) b.Opacity = 0;
+        MouseEnter += (_, _) => ShowControls(true);
+        MouseLeave += (_, _) => ShowControls(IsKeyboardFocusWithin);
+        IsKeyboardFocusWithinChanged += (_, _) => ShowControls(IsKeyboardFocusWithin || IsMouseOver);
         var logo = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/kestrel.png")), Width = 16, Height = 16, Margin = new(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
         RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
         DockPanel.SetDock(logo, Dock.Left);
