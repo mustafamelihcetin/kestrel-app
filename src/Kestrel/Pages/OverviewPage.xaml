@@ -5,7 +5,8 @@
     <!-- The front page. One surface, few lines, big type: the score and the one thing to do, then the four
          figures that matter, then what changed. Boxes only where a group needs one. -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <Grid Margin="{DynamicResource PagePad}">
+        <!-- On a big screen the page stays a readable width, centred, instead of stretching thin lines edge to edge -->
+        <Grid Margin="{DynamicResource PagePad}" MaxWidth="1360" HorizontalAlignment="Stretch">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -67,7 +68,19 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource Card}" CornerRadius="12" Padding="18,16" Margin="6">
+                            <!-- Each figure opens the page that explains it -->
+                            <Border CornerRadius="12" Padding="18,16" Margin="6" Cursor="Hand" Tag="{Binding Page}" MouseLeftButtonUp="OnStat"
+                                    BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" ToolTip="{Binding Hint}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorSecondaryBrush}" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <StackPanel>
                                     <DockPanel>
                                         <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AccentSoft}">

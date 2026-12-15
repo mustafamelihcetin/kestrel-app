@@ -9,8 +9,10 @@ using Kestrel.Core.Startup;
 namespace Kestrel.Pages;
 
 /// <summary>A figure tile. Value and Note can change in place (memory refreshes live while the page is open).</summary>
-public sealed class StatVm(string glyph, string label, string value, string note) : System.ComponentModel.INotifyPropertyChanged
+public sealed class StatVm(string glyph, string label, string value, string note, string page = "overview") : System.ComponentModel.INotifyPropertyChanged
 {
+    public string Page => page;
+    public string Hint => Loc.T($"Open {label}", $"{label}: ayrıntılar");
     string _value = value, _note = note;
     public string Glyph => glyph;
     public string Label => label;
@@ -198,12 +200,14 @@ public partial class OverviewPage : UserControl, IPage
             VerdictDetail.Text = worst is null
                 ? Loc.T("Nothing needs your attention. Kestrel keeps an eye on what starts with Windows.", "İlgilenmen gereken bir şey yok. Kestrel Windows ile başlayanlara göz kulak oluyor.")
                 : Loc.T($"Biggest win: {worst.Title.ToLowerInvariant()}. {worst.Detail}", $"En büyük kazanç: {worst.Title}. {worst.Detail}");
-            var primary = factors.FirstOrDefault(f => f.Severity != Severity.Good && f.Page is not null)?.Page ?? "startup";
+            // The big button fixes the very thing the sentence above it names (crashes open Events, which says what happened).
+            var primary = worst is null ? "startup" : worst.Page ?? (worst.Key == "crashes" ? "events" : "startup");
             TidyButton.Content = primary switch
             {
                 "cleanup" => Loc.T("Clean up", "Temizle"),
                 "boot" => Loc.T("See what slows boot", "Açılışı yavaşlatanları gör"),
                 "memory" => Loc.T("See memory", "Belleği gör"),
+                "events" => Loc.T("See what happened", "Ne olduğuna bak"),
                 _ => Loc.T("Review startup", "Başlangıcı gözden geçir"),
             };
             TidyButton.Tag = primary;
@@ -212,13 +216,13 @@ public partial class OverviewPage : UserControl, IPage
             Stats.ItemsSource = new[]
             {
                 new StatVm("\uE7E8", Loc.T("Last boot", "Son açılış"), last is null ? "—" : Format.Seconds(last.TotalMs),
-                    last is null ? Loc.T("No record yet", "Henüz kayıt yok") : last.Time.ToString("g") + (last.Approximate ? Loc.T(" · to sign-in", " · oturum açmaya kadar") : "")),
+                    last is null ? Loc.T("No record yet", "Henüz kayıt yok") : last.Time.ToString("g") + (last.Approximate ? Loc.T(" · to sign-in", " · oturum açmaya kadar") : ""), "boot"),
                 new StatVm("\uE7B5", Loc.T("Startup apps", "Başlangıç uygulamaları"), appsOn.ToString(),
-                    Loc.T($"{startup.Count(e => e.State != EntryState.Enabled)} turned off or delayed", $"{startup.Count(e => e.State != EntryState.Enabled)} kapalı ya da ertelenmiş")),
+                    Loc.T($"{startup.Count(e => e.State != EntryState.Enabled)} turned off or delayed", $"{startup.Count(e => e.State != EntryState.Enabled)} kapalı ya da ertelenmiş"), "startup"),
                 new StatVm("\uEDA2", Loc.T("Free space", "Boş alan"), size > 0 ? Format.Bytes(free) : "—",
-                    size > 0 ? Loc.T($"of {Format.Bytes(size)} on the system drive", $"sistem sürücüsündeki {Format.Bytes(size)} alanın") : ""),
+                    size > 0 ? Loc.T($"of {Format.Bytes(size)} on the system drive", $"sistem sürücüsündeki {Format.Bytes(size)} alanın") : "", "cleanup"),
                 new StatVm("\uE964", Loc.T("Memory", "Bellek"), mem.Total > 0 ? Loc.T($"{mem.UsedFraction * 100:0}%", $"%{mem.UsedFraction * 100:0}") : "—",
-                    Loc.T($"{Format.Bytes((long)mem.Available)} available", $"{Format.Bytes((long)mem.Available)} kullanılabilir")),
+                    Loc.T($"{Format.Bytes((long)mem.Available)} available", $"{Format.Bytes((long)mem.Available)} kullanılabilir"), "memory"),
             };
             _ = Dispatcher.BeginInvoke(() => SetLayout(_columns == 4 ? WidthClass.Wide : _columns == 2 ? WidthClass.Medium : WidthClass.Narrow), System.Windows.Threading.DispatcherPriority.Loaded);
 
@@ -313,6 +317,7 @@ public partial class OverviewPage : UserControl, IPage
     void OnTodo(object sender, RoutedEventArgs e) { if (sender is Button { Tag: TodoVm t }) t.Action?.Invoke(); }
     void OnNew(object sender, RoutedEventArgs e) => Go("startup");
     void OnWeek(object sender, RoutedEventArgs e) => Go("events");
+    void OnStat(object sender, System.Windows.Input.MouseButtonEventArgs e) { if (sender is FrameworkElement { Tag: string p } && p != "overview") Go(p); }
 
     void ShowTodo()
     {
