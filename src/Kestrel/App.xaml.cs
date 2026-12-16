@@ -205,7 +205,7 @@ public partial class App : Application
             main.Show();
             // An update closes the card with the rest of Kestrel: bring it back (its own lock stops a second copy).
             if (shot is null && Core.Care.DesktopCardSetting.IsOn)
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--card") { UseShellExecute = false }); }
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppData.LaunchPath, "--card") { UseShellExecute = false }); }
                 catch (System.ComponentModel.Win32Exception) { }
         }, System.Windows.Threading.DispatcherPriority.Background);
     }

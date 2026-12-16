@@ -9,20 +9,37 @@ public static class SelfHeal
 {
     public static void Run()
     {
-        try
+        var exe = AppData.LaunchPath;
+        if (exe is null || exe.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase)) return;
+        // Each repair on its own: one that fails (say, a task an admin copy created) must not skip the rest.
+        foreach (var (task, set) in new (string, Action<bool, string>)[] { (Automation.WeeklyTask, Automation.SetWeekly), (Automation.WatchTask, Automation.SetWatch) })
+            Try("task " + task, () => { if (Stale(Automation.ExePath(task), exe)) set(true, exe); });
+        Try("run key", () =>
         {
-            var exe = Environment.ProcessPath;
-            if (exe is null || exe.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase)) return;
-            foreach (var (task, set) in new (string, Action<bool, string>)[] { (Automation.WeeklyTask, Automation.SetWeekly), (Automation.WatchTask, Automation.SetWatch) })
-            {
-                var current = Automation.ExePath(task);
-                if (current is not null && !string.Equals(current, exe, StringComparison.OrdinalIgnoreCase)) set(true, exe);
-            }
-            // The no-prompt task from an older version passes any arguments on: re-register it with the page-only marker.
-            if (Elevation.IsAdmin && AdminTask.IsSafeLocation(exe) && AdminTask.IsOutdated) AdminTask.Enable(exe);
-        }
-        catch (Exception ex) { ErrorLog.Write(ex, "SelfHeal"); }
+            if (Stale(RunTarget(AppPresence.ValueName), exe)) AppPresence.SetStartsWithWindows(true, exe);
+            if (Stale(RunTarget(DesktopCardSetting.ValueName), exe)) DesktopCardSetting.Set(true, exe);
+        });
+        // The no-prompt task from an older version passes any arguments on: re-register it with the page-only marker.
+        Try("admin task", () => { if (Elevation.IsAdmin && AdminTask.IsSafeLocation(exe) && AdminTask.IsOutdated) AdminTask.Enable(exe); });
         RemoveOldUserCopy(Environment.ProcessPath);
+    }
+
+    static void Try(string what, Action a)
+    {
+        try { a(); } catch (Exception ex) { ErrorLog.Write(ex, "SelfHeal " + what); }
+    }
+
+    /// <summary>Points at a Kestrel that is no longer there: a moved or removed copy, or an old Store version folder.
+    /// Another copy that still exists (the setup copy next to a Store copy) is left alone, so the two never fight.</summary>
+    internal static bool Stale(string? target, string exe) =>
+        target is not null && !string.Equals(target, exe, StringComparison.OrdinalIgnoreCase)
+        && (!File.Exists(target) || target.Contains(@"\Program Files\WindowsApps\", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The exe in a Run value such as "\"C:\...\Kestrel.exe\" --tray".</summary>
+    static string? RunTarget(string valueName)
+    {
+        using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
+        return k?.GetValue(valueName) is string s && s.StartsWith('"') && s.IndexOf('"', 1) is > 1 and var q ? s[1..q] : null;
     }
 
     /// <summary>After moving to Program Files, the old just-for-me folder can survive the installer

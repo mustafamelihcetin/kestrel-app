@@ -441,7 +441,7 @@ public sealed class DesktopCard : Window
     void OpenKestrel()
     {
         var page = MemoryInfo.Read().Pressure == MemoryPressure.Relaxed ? "overview" : "memory";
-        try { Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"--page {page}") { UseShellExecute = false }); }
+        try { Process.Start(new ProcessStartInfo(AppData.LaunchPath, $"--page {page}") { UseShellExecute = false }); }
         catch (System.ComponentModel.Win32Exception) { }
     }
 

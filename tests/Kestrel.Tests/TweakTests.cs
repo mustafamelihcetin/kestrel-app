@@ -103,11 +103,13 @@ public class TweakTests : IDisposable
     [Fact]
     public void Scheduled_tasks_round_trip()
     {
+        // Its own task name: the user's real "Kestrel startup watch" is never created, changed or deleted by a test.
+        const string name = "Kestrel test task (safe to delete)";
         var exe = @"C:\Windows\System32\notepad.exe";
-        Automation.SetWatch(true, exe);
-        try { Assert.True(Automation.IsOn(Automation.WatchTask)); }
-        finally { Automation.SetWatch(false, exe); }
-        Assert.False(Automation.IsOn(Automation.WatchTask));
+        Automation.SetWatch(true, exe, name);
+        try { Assert.True(Automation.IsOn(name)); }
+        finally { Automation.SetWatch(false, exe, name); }
+        Assert.False(Automation.IsOn(name));
     }
 
     public void Dispose()

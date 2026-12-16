@@ -6,6 +6,12 @@ public static class AppData
     /// <summary>Installed from the Microsoft Store (MSIX): the Store updates it, and it lives under WindowsApps.</summary>
     public static bool IsStore => Environment.ProcessPath?.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) == true;
 
+    /// <summary>What to save in Run keys and scheduled tasks, and to start Kestrel with. The Store copy's folder changes
+    /// with every update, so it uses its fixed command (the "kestrel.exe" alias in the package manifest).</summary>
+    public static string LaunchPath => IsStore
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "kestrel.exe")
+        : Environment.ProcessPath!;
+
     public static string Root { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kestrel");
 

@@ -30,7 +30,7 @@ public static class WatchCheck
         };
         void Open()
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--page startup") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(AppData.LaunchPath, "--page startup") { UseShellExecute = true });
             Quit();
         }
         void Quit() { icon.Visible = false; icon.Dispose(); Application.Current.Shutdown(); }

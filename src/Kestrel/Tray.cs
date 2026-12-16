@@ -98,10 +98,10 @@ sealed class TrayMenu : Window
 
         // Switches right in the menu: no trip to Settings for the two things people flip from here.
         stack.Children.Add(SwitchRow("\uE7E8", Loc.T("Start with Windows", "Windows açılınca başlat"), () => AppPresence.StartsWithWindows,
-            on => AppPresence.SetStartsWithWindows(on, Environment.ProcessPath!)));
+            on => AppPresence.SetStartsWithWindows(on, AppData.LaunchPath)));
         stack.Children.Add(SwitchRow("\uE7F4", Loc.T("Desktop card", "Masaüstü kartı"), () => DesktopCardSetting.IsOn, on =>
         {
-            try { DesktopCardSetting.Turn(on, Environment.ProcessPath!); }
+            try { DesktopCardSetting.Turn(on, AppData.LaunchPath); }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.Win32Exception or System.IO.IOException) { }
         }));
         stack.Children.Add(Divider());

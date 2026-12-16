@@ -102,7 +102,8 @@ public class AdminTests : IDisposable
     [Fact]
     public void Admin_no_prompt_task_registers_and_removes()
     {
-        if (!Admin) return;
+        // The task has one fixed name: if the user has turned it on, the test must not replace or delete it.
+        if (!Admin || Kestrel.Core.Care.AdminTask.IsOn) return;
         var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "KestrelProbe", "Kestrel.exe");
         Kestrel.Core.Care.AdminTask.Enable(exe);
         try

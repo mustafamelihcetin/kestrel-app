@@ -184,7 +184,7 @@ public partial class CarePage : UserControl, IPage
         bool on = CardToggle.IsChecked != true;
         try
         {
-            DesktopCardSetting.Turn(on, Environment.ProcessPath!);
+            DesktopCardSetting.Turn(on, AppData.LaunchPath);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.Win32Exception or IOException)
         {
@@ -210,7 +210,7 @@ public partial class CarePage : UserControl, IPage
         return null;
     }
 
-    void OnWeekly(object sender, RoutedEventArgs e) => SetAuto(WeeklyToggle, on => Automation.SetWeekly(on, Environment.ProcessPath!),
+    void OnWeekly(object sender, RoutedEventArgs e) => SetAuto(WeeklyToggle, on => Automation.SetWeekly(on, AppData.LaunchPath),
         Loc.T("Weekly care", "Haftalık bakım"));
 
     void OnSnapshot(object sender, RoutedEventArgs e)
@@ -219,7 +219,7 @@ public partial class CarePage : UserControl, IPage
         SnapshotToggle.IsChecked = RestorePoint.Enabled;
     }
 
-    void OnWatch(object sender, RoutedEventArgs e) => SetAuto(WatchToggle, on => Automation.SetWatch(on, Environment.ProcessPath!),
+    void OnWatch(object sender, RoutedEventArgs e) => SetAuto(WatchToggle, on => Automation.SetWatch(on, AppData.LaunchPath),
         Loc.T("Startup watch", "Başlangıç bekçisi"));
 
     void OnAdminTask(object sender, RoutedEventArgs e)
@@ -315,7 +315,7 @@ public partial class CarePage : UserControl, IPage
 
     void OnLanguageRestart(object sender, RoutedEventArgs e)
     {
-        try { Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--page care") { UseShellExecute = false }); } catch (System.ComponentModel.Win32Exception) { return; }
+        try { Process.Start(new ProcessStartInfo(AppData.LaunchPath, "--page care") { UseShellExecute = false }); } catch (System.ComponentModel.Win32Exception) { return; }
         App.Quit();
     }
 
@@ -405,7 +405,7 @@ public partial class CarePage : UserControl, IPage
 
     void OnStartWithWindows(object sender, RoutedEventArgs e)
     {
-        AppPresence.SetStartsWithWindows(StartToggle.IsChecked != true, Environment.ProcessPath!);
+        AppPresence.SetStartsWithWindows(StartToggle.IsChecked != true, AppData.LaunchPath);
         StartToggle.IsChecked = AppPresence.StartsWithWindows;
         // Starting to the tray needs the tray.
         if (AppPresence.StartsWithWindows && !AppPresence.TrayOn) { AppPresence.TrayOn = true; TrayToggle.IsChecked = true; EnsureTray(); }
@@ -420,7 +420,7 @@ public partial class CarePage : UserControl, IPage
         {
             Tray.Current?.Dispose();
             Application.Current.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            if (AppPresence.StartsWithWindows) { AppPresence.SetStartsWithWindows(false, Environment.ProcessPath!); StartToggle.IsChecked = false; }
+            if (AppPresence.StartsWithWindows) { AppPresence.SetStartsWithWindows(false, AppData.LaunchPath); StartToggle.IsChecked = false; }
         }
     }
 

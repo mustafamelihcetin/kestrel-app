@@ -23,7 +23,7 @@ public static class Elevation
     {
         try
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, args) { UseShellExecute = true, Verb = "runas" });
+            Process.Start(new ProcessStartInfo(AppData.LaunchPath, args) { UseShellExecute = true, Verb = "runas" });
             return true;
         }
         catch (System.ComponentModel.Win32Exception) { return false; }

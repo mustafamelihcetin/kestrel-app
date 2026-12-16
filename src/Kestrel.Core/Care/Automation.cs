@@ -28,11 +28,14 @@ public static class Automation
             Loc.T("Kestrel cleans temporary files once a week.", "Kestrel haftada bir geçici dosyaları temizler."), startWhenAvailable: true);
     }
 
-    public static void SetWatch(bool on, string exe)
+    public static void SetWatch(bool on, string exe) => SetWatch(on, exe, WatchTask);
+
+    /// <summary>The task name is a parameter only so tests can use their own and never touch the user's real task.</summary>
+    internal static void SetWatch(bool on, string exe, string name)
     {
-        if (!on) { TaskSource.Delete("\\" + WatchTask); return; }
+        if (!on) { TaskSource.Delete("\\" + name); return; }
         var user = SecurityElement.Escape(Environment.UserDomainName + "\\" + Environment.UserName);
-        Register(WatchTask, $"<LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId><Delay>PT2M</Delay></LogonTrigger>", exe, "--check",
+        Register(name, $"<LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId><Delay>PT2M</Delay></LogonTrigger>", exe, "--check",
             Loc.T("Kestrel tells you when something new starts with Windows.", "Kestrel, Windows ile yeni bir şey başladığında sana söyler."), startWhenAvailable: false);
     }
 
