@@ -40,10 +40,11 @@
                     <TextBlock x:Name="Verdict" FontSize="34" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
                     <TextBlock x:Name="VerdictDetail" FontSize="15" Margin="0,8,0,0" TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <StackPanel x:Name="Actions" Orientation="Horizontal" Margin="0,22,0,0" Visibility="Collapsed">
-                        <Button x:Name="TidyButton" Style="{StaticResource PrimaryButton}" Click="OnTidy" Padding="26,9" FontSize="14" />
-                        <Button x:Name="QuickButton" Style="{StaticResource LinkButton}" Click="OnQuick" Margin="20,0,0,0" VerticalAlignment="Center" FontSize="14" />
-                    </StackPanel>
+                    <!-- Wraps on a narrow window instead of cutting the second action off -->
+                    <WrapPanel x:Name="Actions" Margin="0,22,0,0" Visibility="Collapsed">
+                        <Button x:Name="TidyButton" Style="{StaticResource PrimaryButton}" Click="OnTidy" Padding="26,9" FontSize="14" Margin="0,0,20,6" />
+                        <Button x:Name="QuickButton" Style="{StaticResource LinkButton}" Click="OnQuick" VerticalAlignment="Center" FontSize="14" Margin="0,0,0,6" />
+                    </WrapPanel>
                     <TextBlock x:Name="SubGreeting" Visibility="Collapsed" />
                 </StackPanel>
                 <Button x:Name="RecheckButton" Grid.Column="2" Click="OnRecheck" VerticalAlignment="Top" Padding="10,6" Background="Transparent" BorderThickness="0">

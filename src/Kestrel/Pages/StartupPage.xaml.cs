@@ -41,7 +41,7 @@ public sealed class EntryVm(AutostartEntry e) : INotifyPropertyChanged
         // "Off" is left to the switch next to it: saying it twice is noise.
         EntryState.Delayed => (Loc.T("Delayed", "Ertelendi"), "\uE916", "Info"),
         _ when Entry.Trust == TrustClass.Missing => (Loc.T("File missing", "Dosya yok"), "\uE7BA", "Caution"),
-        _ when Entry.Trust == TrustClass.Unsigned => (Loc.T("Unsigned", "İmzasız"), "\uE946", "TextFillColorSecondaryBrush"),
+        _ when Entry.Trust == TrustClass.Unsigned && !KnownEntries.IsFamily(Entry) => (Loc.T("Unsigned", "İmzasız"), "\uE946", "TextFillColorSecondaryBrush"),
         _ => null,
     };
     public Visibility BadgeVisibility => Badge is null ? Visibility.Collapsed : Visibility.Visible;
@@ -247,14 +247,16 @@ public partial class StartupPage : UserControl, IPage, IRefreshable
         DIcon.Source = v.Icon;
         DIcon.Visibility = v.Icon is null ? Visibility.Collapsed : Visibility.Visible;
         DName.Text = e.Name;
-        DPublisher.Text = string.IsNullOrEmpty(e.Publisher) ? Labels.Trust(e.Trust) : $"{e.Publisher} · {Labels.Trust(e.Trust)}";
+        bool family = KnownEntries.IsFamily(e);
+        DPublisher.Text = family ? Loc.T("Malthen · Kestrel's family", "Malthen · Kestrel ailesi")
+            : string.IsNullOrEmpty(e.Publisher) ? Labels.Trust(e.Trust) : $"{e.Publisher} · {Labels.Trust(e.Trust)}";
         var (title, glyph, brush) = Labels.Advice(e.Advice, e.Trust);
         AdviceTitle.Text = title;
         AdviceGlyph.Text = glyph;
         AdviceGlyph.SetResourceReference(TextBlock.ForegroundProperty, brush);
         DNote.Text = !string.IsNullOrEmpty(e.Note) ? e.Note : e.Description;
-        if (e.Trust == TrustClass.Unsigned)
-            DNote.Text = (DNote.Text.Length > 0 ? DNote.Text + " " : "") + Loc.T("It isn't digitally signed, which is common for small tools — it doesn't mean it's harmful.",
+        if (e.Trust == TrustClass.Unsigned && !family)
+            DNote.Text = (DNote.Text.Length > 0 ? DNote.Text.TrimEnd('.') + ". " : "") + Loc.T("It isn't digitally signed, which is common for small tools — it doesn't mean it's harmful.",
                                                                                    "Dijital imzası yok; küçük araçlarda bu yaygındır — zararlı olduğu anlamına gelmez.");
         DNote.Visibility = string.IsNullOrEmpty(DNote.Text) ? Visibility.Collapsed : Visibility.Visible;
 

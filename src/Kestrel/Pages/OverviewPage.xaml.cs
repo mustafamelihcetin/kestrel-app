@@ -360,20 +360,20 @@ public partial class OverviewPage : UserControl, IPage
         int Count(params Core.Checks.MomentKind[] k) => list.Count(m => k.Contains(m.Kind));
         var facts = new (int N, string Label, string Tone)[]
         {
-            (Count(Core.Checks.MomentKind.BlueScreen, Core.Checks.MomentKind.Shutdown), Loc.T("stops", "beklenmedik durma"), "Critical"),
-            (Count(Core.Checks.MomentKind.AppCrash, Core.Checks.MomentKind.AppHang), Loc.T("app crashes", "uygulama çökmesi"), "Caution"),
-            (Count(Core.Checks.MomentKind.DiskError, Core.Checks.MomentKind.HardwareError), Loc.T("disk / hardware errors", "disk / donanım hatası"), "Caution"),
-            (Count(Core.Checks.MomentKind.Device), Loc.T("device drop-offs", "cihaz kopması"), "Caution"),
+            (Count(Core.Checks.MomentKind.BlueScreen, Core.Checks.MomentKind.Shutdown), Loc.T("sudden stops", "ani kapanma"), "Critical"),
+            (Count(Core.Checks.MomentKind.AppCrash, Core.Checks.MomentKind.AppHang), Loc.T("app crashes", "çökme"), "Caution"),
+            (Count(Core.Checks.MomentKind.DiskError, Core.Checks.MomentKind.HardwareError), Loc.T("disk errors", "disk hatası"), "Caution"),
+            (Count(Core.Checks.MomentKind.Device), Loc.T("drop-offs", "kopan cihaz"), "Caution"),
             (Count(Core.Checks.MomentKind.Update), Loc.T("updates", "güncelleme"), "Success"),
         };
         WeekFacts.Children.Clear();
         foreach (var f in facts)
         {
-            var sp = new StackPanel();
+            var sp = new StackPanel { Margin = new Thickness(0, 0, 12, 0) }; // a gap, so labels never run into each other
             var num = new TextBlock { Text = f.N.ToString(), FontSize = 24, FontWeight = FontWeights.SemiBold };
             num.SetResourceReference(TextBlock.ForegroundProperty, f.N > 0 ? f.Tone : "TextFillColorSecondaryBrush");
             sp.Children.Add(num);
-            sp.Children.Add(new TextBlock { Text = f.Label, Style = (Style)FindResource("Caption"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+            sp.Children.Add(new TextBlock { Text = f.Label, Style = (Style)FindResource("Caption"), FontSize = 12, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = f.Label });
             WeekFacts.Children.Add(sp);
         }
         WeekCard.Visibility = Visibility.Visible;
