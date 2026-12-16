@@ -62,7 +62,7 @@ public static class Health
         {
             var (sev, pen) = i.UnexpectedShutdowns30d switch { <= 2 => (Severity.Note, 5), <= 6 => (Severity.Warn, 12), _ => (Severity.Bad, 20) };
             f.Add(new("crashes", Loc.T($"{i.UnexpectedShutdowns30d} unexpected shutdowns in 30 days", $"30 günde {i.UnexpectedShutdowns30d} beklenmedik kapanma"),
-                Loc.T("Crashes, freezes or power loss. Crashlens can tell you why.", "Çökme, donma ya da elektrik kesintisi. Nedenini Crashlens söyleyebilir."), sev, pen));
+                Loc.T("Crashes, freezes or power loss. Lupa can tell you why.", "Çökme, donma ya da elektrik kesintisi. Nedenini Lupa söyleyebilir."), sev, pen));
         }
 
         if (i.Reclaimable > 1L << 30)

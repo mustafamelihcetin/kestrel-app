@@ -134,7 +134,7 @@ public partial class CarePage : UserControl, IPage
         UpdateButton.Content = Loc.T("Check for updates", "Güncellemeleri denetle");
         SourceButton.Content = Loc.T("Source code", "Kaynak kod");
         FamilyHeader.Text = Loc.T("Also by Malthen", "Malthen'in diğer uygulamaları");
-        CrashlensText.Text = Loc.T("Finds why your PC crashed or froze", "Bilgisayarın neden çöktüğünü ya da donduğunu bulur");
+        LupaText.Text = Loc.T("Finds why your PC crashed or froze", "Bilgisayarın neden çöktüğünü ya da donduğunu bulur");
         DuskText.Text = Loc.T("Shut down, sleep or restart on a timer", "Zamanlayıcıyla kapat, uyut ya da yeniden başlat");
         DataButton.Content = Loc.T("Open Kestrel's data folder", "Kestrel veri klasörünü aç");
         Tools.ItemsSource = new List<ToolVm>

@@ -169,7 +169,7 @@ public partial class OverviewPage : UserControl, IPage
 
             var mem = Core.Memory.MemoryInfo.Read();
             int appsOn = SystemState.AppsOn(startup);
-            var crashlens = startup.FirstOrDefault(x => x.Name.Contains("Crashlens", StringComparison.OrdinalIgnoreCase) && x.ImagePath is { } ip && File.Exists(ip))?.ImagePath;
+            var lupa = startup.FirstOrDefault(x => x.Name.Contains("Lupa", StringComparison.OrdinalIgnoreCase) && x.ImagePath is { } ip && File.Exists(ip))?.ImagePath;
             int leftovers = startup.Count(SystemState.IsBroken);
             int suspicious = startup.Count(e => e.Source == SourceKind.ImageHijack || e.Source == SourceKind.AppInit
                 || e.Source == SourceKind.Winlogon && e.Data.GetValueOrDefault("default") == "False");
@@ -230,8 +230,8 @@ public partial class OverviewPage : UserControl, IPage
                 f.Severity switch { Severity.Bad => "\uEA39", Severity.Warn => "\uE7BA", _ => "\uE946" },
                 Application.Current.TryFindResource(f.Severity switch { Severity.Bad => "Critical", Severity.Warn => "Caution", _ => "Info" }) as Brush,
                 f.Title, f.Detail,
-                f.Page is not null ? Loc.T("Open", "Aç") : f.Key == "crashes" ? (crashlens is null ? Loc.T("Get Crashlens", "Crashlens'i edin") : Loc.T("Open Crashlens", "Crashlens'i aç")) : null,
-                f.Page is not null ? () => Go(f.Page, f.Key) : f.Key == "crashes" ? () => OpenCrashlens(crashlens) : null)).ToList();
+                f.Page is not null ? Loc.T("Open", "Aç") : f.Key == "crashes" ? (lupa is null ? Loc.T("Get Lupa", "Lupa'yı edin") : Loc.T("Open Lupa", "Lupa'yı aç")) : null,
+                f.Page is not null ? () => Go(f.Page, f.Key) : f.Key == "crashes" ? () => OpenLupa(lupa) : null)).ToList();
             ShowTodo();
             _ = FillWeek();
             Stats.Visibility = Actions.Visibility = Visibility.Visible;
@@ -298,9 +298,9 @@ public partial class OverviewPage : UserControl, IPage
         if (key == "leftovers" || key == "suspicious") StartupPage.Current?.ShowNeedsALook();
     }
 
-    /// <summary>Crashlens is Kestrel's sibling that explains crashes; open it if installed.</summary>
-    static void OpenCrashlens(string? path) =>
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path ?? "https://github.com/mustafamelihcetin/Crashlens") { UseShellExecute = true });
+    /// <summary>Lupa is Kestrel's sibling that explains crashes; open it if installed.</summary>
+    static void OpenLupa(string? path) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path ?? "https://github.com/mustafamelihcetin/Lupa") { UseShellExecute = true });
 
     void OnTidy(object sender, RoutedEventArgs e) => Go(TidyButton.Tag as string ?? "startup");
     void OnRecheck(object sender, RoutedEventArgs e) => _ = Load(true);

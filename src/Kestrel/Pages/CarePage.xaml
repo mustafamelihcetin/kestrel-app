@@ -209,13 +209,13 @@
                  No badges, no pop-ups, nothing elsewhere in the app; each opens its page on the website. -->
             <TextBlock x:Name="FamilyHeader" Style="{StaticResource Caption}" FontSize="13" Margin="0,20,0,8" />
             <UniformGrid x:Name="Family" Columns="2" Margin="-6,0,-6,0">
-                <Button Tag="crashlens" Click="OnFamily" Margin="6" Padding="14,10" HorizontalContentAlignment="Stretch" Background="Transparent">
+                <Button Tag="lupa" Click="OnFamily" Margin="6" Padding="14,10" HorizontalContentAlignment="Stretch" Background="Transparent">
                     <DockPanel>
-                        <Image DockPanel.Dock="Left" Source="/Assets/family/crashlens.ico" Width="28" Height="28" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Image DockPanel.Dock="Left" Source="/Assets/family/lupa.ico" Width="28" Height="28" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Crashlens" FontWeight="SemiBold" />
-                            <TextBlock x:Name="CrashlensText" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            <TextBlock Text="Lupa" FontWeight="SemiBold" />
+                            <TextBlock x:Name="LupaText" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                         </StackPanel>
                     </DockPanel>
                 </Button>

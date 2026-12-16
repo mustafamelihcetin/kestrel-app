@@ -63,8 +63,8 @@ public static class KnownEntries
     {
         ["kestrel.exe"] = new("Kestrel itself: watches what starts with Windows and shows the desktop card. Fine to turn off; nothing breaks.",
                               "Kestrel'in kendisi: Windows ile başlayanları izler ve masaüstü kartını gösterir. Kapatılabilir; bir şey bozulmaz.", Advice.Optional),
-        ["crashlens.exe"] = new("Kestrel's sibling Crashlens: catches why the PC crashed or froze. It has to start with Windows to see that, so keep it on.",
-                                "Kestrel'in kardeşi Crashlens: bilgisayar çöktüğünde ya da donduğunda nedenini yakalar. Bunu görebilmesi için açılışta başlamalı; açık kalsın.", Advice.Keep),
+        ["lupa.exe"] = new("Kestrel's sibling Lupa: catches why the PC crashed or froze. It has to start with Windows to see that, so keep it on.",
+                                "Kestrel'in kardeşi Lupa: bilgisayar çöktüğünde ya da donduğunda nedenini yakalar. Bunu görebilmesi için açılışta başlamalı; açık kalsın.", Advice.Keep),
         ["dusk.exe"] = new("Kestrel's sibling Dusk: shuts down, sleeps or restarts on a timer. Turn it off if you don't use timers.",
                            "Kestrel'in kardeşi Dusk: zamanlayıcıyla kapatır, uyutur ya da yeniden başlatır. Zamanlayıcı kullanmıyorsan kapatabilirsin.", Advice.Optional),
         ["hangar.exe"] = new("Kestrel's sibling Hangar: your projects at a glance. Starting with Windows is optional.",
