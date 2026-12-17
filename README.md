@@ -68,6 +68,10 @@ Code signing is optional: set `KESTREL_SIGN_PFX` and `KESTREL_SIGN_PASSWORD` loc
 Requires Windows 10/11 and the .NET 10 SDK. See [docs/PLAN.md](docs/PLAN.md),
 [docs/DESIGN.md](docs/DESIGN.md) and [docs/QA.md](docs/QA.md).
 
+## Code signing
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+
 ## License
 
 MIT
