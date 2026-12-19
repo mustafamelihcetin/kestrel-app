@@ -53,7 +53,11 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Margin="0,0,0,20">
-                            <TextBlock Text="{Binding Name}" Style="{StaticResource Subtitle}" Margin="0,0,0,8" />
+                            <!-- Section mark: the real app's own icon where there is one (Explorer, Edge), else a tinted symbol -->
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <ContentControl Content="{Binding Mark}" Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Center" Focusable="False" />
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                            </StackPanel>
                             <Border Style="{StaticResource Card}" Padding="0">
                                 <StackPanel>
                                     <ItemsControl ItemsSource="{Binding Main}" ItemTemplate="{StaticResource TweakRow}" Focusable="False" AutomationProperties.Name="{Binding Name}" />

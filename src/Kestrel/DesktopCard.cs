@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,8 +19,8 @@ public sealed class DesktopCard : Window
                     _diskRow = new("\uEDA2", "C:", bar: true),
                     _bootRow = new("\uE7E8", Loc.T("Last boot", "Son açılış"), bar: false),
                     _cpuRow = new("\uE9D9", Loc.T("Processor", "İşlemci"), bar: true),
-                    _upRow = new("\uE916", Loc.T("On for", "Açık kalma süresi"), bar: false),
-                    _gpuRow = new("\uE7F4", Loc.T("Graphics card", "Ekran kartı"), bar: true);
+                    _upRow = new("\uE916", Loc.T("Up", "Açık"), bar: false),
+                    _gpuRow = new("\uE950", Loc.T("Graphics card", "Ekran kartı"), bar: true);
     readonly WrapPanel _rows = new();
 
     /// <summary>What the card shows, in this order; the user picks from the gear menu or a right-click.</summary>
@@ -48,18 +48,32 @@ public sealed class DesktopCard : Window
     /// <summary>How solid the card's background is: 1 opaque, lower lets the wallpaper show through. Text stays fully opaque.</summary>
     static double Look
     {
-        get { try { return double.TryParse(File.ReadAllText(LookFile), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, 0.3, 1) : 1; } catch (IOException) { return 1; } }
+        get { try { return double.TryParse(File.ReadAllText(LookFile), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, 0, 1) : 1; } catch (IOException) { return 1; } }
         set { try { File.WriteAllText(LookFile, value.ToString(System.Globalization.CultureInfo.InvariantCulture)); } catch (IOException) { } }
     }
 
     Border? _surface;
+
+    static string SizeFile => AppData.File("card-size.txt");
+
+    /// <summary>The size the user picked on top of the automatic one: 0.85 small, 1 normal, 1.25 large.</summary>
+    static double Size
+    {
+        get { try { return double.TryParse(File.ReadAllText(SizeFile), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, 0.7, 1.6) : 1; } catch (IOException) { return 1; } }
+        set { try { File.WriteAllText(SizeFile, value.ToString(System.Globalization.CultureInfo.InvariantCulture)); } catch (IOException) { } }
+    }
 
     void ApplyLook()
     {
         if (_surface is null) return;
         var c = (Application.Current.TryFindResource("SolidBackgroundFillColorBase") as Color?)
                 ?? ((Application.Current.TryFindResource("SolidBackgroundFillColorBaseBrush") as SolidColorBrush)?.Color ?? Colors.Black);
-        _surface.Background = new SolidColorBrush(Color.FromArgb((byte)(Look * 255), c.R, c.G, c.B));
+        // Fully see-through keeps alpha 1, not 0: a zero-alpha pixel lets clicks fall through, and the card could not be dragged.
+        _surface.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Max(1, Look * 255), c.R, c.G, c.B));
+        _surface.BorderThickness = new(Look < 0.05 ? 0 : 1);
+        // No effect on the figures: a shadow effect on a see-through window renders the text soft and jagged.
+        // A faint wash (12%) behind them keeps them readable on light wallpaper without looking like a box.
+        if (Look < 0.05) _surface.Background = new SolidColorBrush(Color.FromArgb(0x1F, c.R, c.G, c.B));
         _surface.Effect = Look >= 0.99 ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 2, Opacity = 0.2 } : null; // a shadow under glass looks dirty
     }
 
@@ -88,6 +102,8 @@ public sealed class DesktopCard : Window
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     struct MonitorInfo { public int cbSize; public Rect32 Monitor, Work; public uint Flags; }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     static readonly IntPtr HwndBottom = new(1);
@@ -159,9 +175,18 @@ public sealed class DesktopCard : Window
         var rows = _rows.Children.OfType<FrameworkElement>().ToList();
         foreach (var r in rows)
         {
-            r.Width = wide ? 196 : 224;
+            r.Width = wide ? double.NaN : 184;
             // Space only between figures, so the card's edges are even on both sides.
-            r.Margin = wide ? new(0, 8, r == rows[^1] ? 0 : 22, 2) : new(0, 10, 0, 0);
+            r.Margin = wide ? new(0, 6, r == rows[^1] ? 0 : 24, 0) : new(0, 6, 0, 0);
+        }
+        bool bare = Flag("values-only");
+        foreach (var m in new[] { _memRow, _diskRow, _bootRow, _cpuRow, _upRow, _gpuRow }) m.ValuesOnly(bare);
+        // Grows with the screen: sized for a 1080-line screen, scaled up on bigger ones that run at low Windows scaling
+        // (a 4K or 8K panel at 100%), times the size the user picked.
+        if (_surface is not null)
+        {
+            double k = Math.Clamp(wa.Height / 1040, 1, 4) * Size;
+            _surface.LayoutTransform = Math.Abs(k - 1) < 0.01 ? Transform.Identity : new ScaleTransform(k, k);
         }
         Topmost = Flag("topmost");
         KeepOnScreen();
@@ -221,9 +246,20 @@ public sealed class DesktopCard : Window
         var pin = new MenuItem { Header = Loc.T("Lock in place", "Yerini kilitle"), IsCheckable = true, IsChecked = Flag("locked") };
         pin.Click += (_, _) => Flag("locked", pin.IsChecked);
         m.Items.Add(pin);
+        var bare = new MenuItem { Header = Loc.T("Values only", "Yalnız değerler"), IsCheckable = true, IsChecked = Flag("values-only") };
+        bare.Click += (_, _) => { Flag("values-only", bare.IsChecked); ApplyLayout(); };
+        m.Items.Add(bare);
+        m.Items.Add(new Separator());
+        m.Items.Add(new MenuItem { Header = Loc.T("Size", "Boyut"), IsEnabled = false });
+        foreach (var (k, en, tr) in new[] { (0.85, "Small", "Küçük"), (1.0, "Normal", "Normal"), (1.25, "Large", "Büyük") })
+        {
+            var item = new MenuItem { Header = Loc.T(en, tr), IsCheckable = true, IsChecked = Math.Abs(Size - k) < 0.01 };
+            item.Click += (_, _) => { Size = k; ApplyLayout(); };
+            m.Items.Add(item);
+        }
         m.Items.Add(new Separator());
         m.Items.Add(new MenuItem { Header = Loc.T("Look", "Görünüm"), IsEnabled = false });
-        foreach (var (op, en, tr) in new[] { (1.0, "Solid", "Opak"), (0.7, "Slightly see-through", "Hafif saydam"), (0.4, "See-through", "Saydam") })
+        foreach (var (op, en, tr) in new[] { (1.0, "Solid", "Opak"), (0.6, "Slightly see-through", "Hafif saydam"), (0.0, "See-through", "Saydam") })
         {
             var item = new MenuItem { Header = Loc.T(en, tr), IsCheckable = true, IsChecked = Math.Abs(Look - op) < 0.01, StaysOpenOnClick = false };
             item.Click += (_, _) => { Look = op; ApplyLook(); };
@@ -253,32 +289,50 @@ public sealed class DesktopCard : Window
     /// The same shape three times, so the eye reads it like a gauge cluster rather than sentences.</summary>
     sealed class Metric
     {
-        public readonly Grid Root = new() { Margin = new(0, 10, 0, 0) };
-        public readonly TextBlock Value = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI") };
-        public readonly TextBlock Note = new() { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(8, 0, 0, 2), TextAlignment = TextAlignment.Right };
-        public readonly Border Chip = new() { Width = 30, Height = 30, CornerRadius = new(8), Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top };
-        readonly TextBlock _icon = new() { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        public readonly Grid Root = new() { Margin = new(0, 6, 0, 0), Background = Brushes.Transparent };
+        public readonly TextBlock Value = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new(10, 0, 0, 0) };
+        public readonly TextBlock Note = new() { FontSize = 12 };
+        public readonly Border Chip = new() { Width = 16, Margin = new(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        readonly TextBlock _icon = new() { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         public readonly ProgressBar? Bar;
         public readonly TextBlock Label;
+        readonly TextBlock _tipName = new() { FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
 
         public Metric(string glyph, string label, bool bar)
         {
             _icon.Text = glyph; Chip.Child = _icon;
             System.Windows.Documents.Typography.SetNumeralAlignment(Value, FontNumeralAlignment.Tabular); // figures don't jump as they change
-            Label = new TextBlock { Text = label, FontSize = 11.5 };
+            Label = new TextBlock { Text = label, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             Label.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             Value.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
             Note.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            // One line per figure: icon, label, value. The plain-words note moves to the tooltip, so the card stays small.
+            Value.VerticalAlignment = VerticalAlignment.Top; Label.VerticalAlignment = VerticalAlignment.Top; Chip.VerticalAlignment = VerticalAlignment.Top; Chip.Margin = new(0, 1, 8, 0);
+            _tipName.Text = label;
+            Root.ToolTip = new StackPanel { Children = { _tipName, Note } };
             Root.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
             Root.ColumnDefinitions.Add(new());
-            var line = new DockPanel();
-            DockPanel.SetDock(Note, Dock.Right);
-            line.Children.Add(Note); line.Children.Add(Value);
-            var col = new StackPanel { Children = { Label, line } };
-            if (bar) { Bar = new ProgressBar { Maximum = 1, Height = 3, MinHeight = 3, Margin = new(0, 5, 0, 0), Focusable = false }; col.Children.Add(Bar); }
-            Grid.SetColumn(col, 1);
-            Root.Children.Add(Chip); Root.Children.Add(col);
+            Root.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            Grid.SetColumn(Label, 1); Grid.SetColumn(Value, 2);
+            Root.Children.Add(Chip); Root.Children.Add(Label); Root.Children.Add(Value);
+            if (bar)
+            {
+                Bar = new ProgressBar { Maximum = 1, Height = 2, MinHeight = 2, Margin = new(24, 4, 0, 0), Focusable = false };
+                // Kept for its value only, not drawn: the icon's colour already tells the state, and a bar doubled the card's height.
+            }
             Tone("Success");
+        }
+
+        /// <summary>Values only: the label goes (its name stays in the tooltip) and the icon grows to carry the meaning alone.</summary>
+        public void ValuesOnly(bool on)
+        {
+            Label.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            _icon.FontSize = on ? 16 : 12;
+            Chip.Width = on ? 20 : 16;
+            Chip.Margin = on ? new(0, -1, 4, 0) : new(0, 1, 8, 0);
+            Value.Margin = new(on ? 2 : 10, 0, 0, 0);
+            Grid.SetColumn(Value, on ? 1 : 2);
+            _tipName.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>Chip and bar take the state's colour: green fine, amber busy, red tight.</summary>
@@ -286,8 +340,7 @@ public sealed class DesktopCard : Window
         {
             _icon.SetResourceReference(TextBlock.ForegroundProperty, key);
             Bar?.SetResourceReference(ForegroundProperty, key);
-            var soft = (Application.Current.TryFindResource(key) as SolidColorBrush)?.Color ?? Colors.Gray;
-            Chip.Background = new SolidColorBrush(Color.FromArgb(0x26, soft.R, soft.G, soft.B));
+            
         }
     }
 
@@ -308,16 +361,24 @@ public sealed class DesktopCard : Window
         System.Windows.Automation.AutomationProperties.SetName(hide, (string)hide.ToolTip);
         hide.Click += (_, _) => Close();
         // No title row: the card is its figures. The gear and close float in the top corner, shown on hover.
-        var head = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, -2, -2, 0) };
+        var head = new StackPanel { Orientation = Orientation.Horizontal };
         var gear = new Button { Content = "\uE713", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Padding = new(6, 2, 6, 2),
             Background = Brushes.Transparent, BorderThickness = new(0), ToolTip = Loc.T("Choose what the card shows", "Kartta neyin görüneceğini seç") };
         System.Windows.Automation.AutomationProperties.SetName(gear, (string)gear.ToolTip);
         gear.Click += (_, _) => { var m = Menu(); m.PlacementTarget = gear; m.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; m.IsOpen = true; };
+        // Fluent buttons are at least 32 px tall; these float over the figures and must not stretch the card.
+        foreach (var b in new[] { gear, hide }) { b.MinHeight = 0; b.MinWidth = 0; b.Height = 20; b.VerticalContentAlignment = VerticalAlignment.Center; }
         head.Children.Add(gear);
         head.Children.Add(hide);
         // The gear and the close button show only while the pointer is on the card (or a key brings focus to them):
         // at rest the card is just its figures.
-        var controls = new[] { gear, hide };
+        // The controls sit in a small pill astride the card's top edge, so on hover they never cover a figure
+        // and the card needs no extra room for them.
+        var pill = new Border { Child = head, CornerRadius = new(10), BorderThickness = new(1), Padding = new(2, 0, 2, 0),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, -19, -4, 0), IsHitTestVisible = true };
+        pill.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorTertiaryBrush");
+        pill.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        var controls = new UIElement[] { pill };
         void ShowControls(bool on)
         {
             foreach (var b in controls)
@@ -329,8 +390,8 @@ public sealed class DesktopCard : Window
         MouseLeave += (_, _) => ShowControls(IsKeyboardFocusWithin);
         IsKeyboardFocusWithinChanged += (_, _) => ShowControls(IsKeyboardFocusWithin || IsMouseOver);
         _rows.Margin = new(0, -6, 0, 0); // the first row starts at the top edge, not below a header
-        var stack = new Grid { Children = { _rows, head } };
-        var border = new Border { CornerRadius = new(12), Padding = new(14, 8, 14, 14), Margin = new(8), Child = stack, BorderThickness = new(1), Cursor = Cursors.Hand,
+        var stack = new Grid { Children = { _rows, pill } };
+        var border = new Border { CornerRadius = new(10), Padding = new(12, 8, 12, 8), Margin = new(8, 14, 8, 8), Child = stack, BorderThickness = new(1), Cursor = Cursors.Hand,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 2, Opacity = 0.2 } };
         border.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         border.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
@@ -348,11 +409,18 @@ public sealed class DesktopCard : Window
         {
             var src = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this)!;
             src.AddHook(StayBehind);
+            // A tool window: part of the desktop, so it stays out of Alt+Tab and Win+Tab.
+            const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000;
+            SetWindowLong(src.Handle, GWL_EXSTYLE, (GetWindowLong(src.Handle, GWL_EXSTYLE) | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW);
             if (!Topmost) SetWindowPos(src.Handle, HwndBottom, 0, 0, 0, 0, NoMoveSizeActivate);
         };
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(ApplyLayout);
         _surface = border;
+        // Crisp text on a see-through window: grayscale smoothing (ClearType needs an opaque background) on whole pixels.
+        TextOptions.SetTextRenderingMode(border, TextRenderingMode.Grayscale);
+        UseLayoutRounding = true;
         ApplyLook();
+        ApplyLayout();
         border.MouseRightButtonUp += (_, e) => { var m = Menu(); m.PlacementTarget = border; m.IsOpen = true; e.Handled = true; };
         border.MouseLeftButtonUp += (_, e) => { if ((e.GetPosition(this) - down).Length < 3) OpenKestrel(); SavePlace(); };
         KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) OpenKestrel(); };
@@ -395,8 +463,7 @@ public sealed class DesktopCard : Window
             double used = 1 - (double)free / size;
             _diskRow.Label.Text = Loc.T($"Disk {drive}", $"{drive} sürücüsü");
             _diskRow.Value.Text = Format.Bytes(free);
-            _diskRow.Value.Text = Loc.T($"{Format.Bytes(free)} free", $"{Format.Bytes(free)} boş");
-            _diskRow.Note.Text = Loc.T($"{used * 100:0}% full", $"%{used * 100:0} dolu");
+            _diskRow.Note.Text = Loc.T($"{Format.Bytes(free)} free · {used * 100:0}% full", $"{Format.Bytes(free)} boş · %{used * 100:0} dolu");
             _diskRow.Bar!.Value = used;
             _diskRow.Tone(free < 10L << 30 ? "Critical" : used > 0.9 ? "Caution" : "Success");
         }

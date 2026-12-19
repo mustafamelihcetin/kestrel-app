@@ -1,3 +1,4 @@
+﻿using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -54,6 +55,13 @@ public sealed class StatStrip : WrapPanel
                 if (f > 0) track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = BrushFor(s.Tone == Tone.Neutral ? Tone.Neutral : s.Tone) });
                 var stack = new StackPanel();
                 stack.Children.Add(row); stack.Children.Add(track);
+                body = stack;
+            }
+            else if (stats.Any(o => o.Fraction is not null))
+            {
+                // A tile without a bar keeps the bar's room, so every tile in the row has its figure on the same line.
+                var stack = new StackPanel();
+                stack.Children.Add(row); stack.Children.Add(new Border { Height = 4, Margin = new Thickness(0, 10, 0, 0) });
                 body = stack;
             }
             var card = new Border

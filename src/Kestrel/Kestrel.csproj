@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -24,6 +24,7 @@
     <Resource Include="Assets\kestrel.ico" />
     <Resource Include="Assets\kestrel.png" />
     <Resource Include="Assets\family\*.ico" />
+    <Resource Include="Fonts\DMSerifDisplay-Regular.ttf" />
   </ItemGroup>
 
   <ItemGroup>

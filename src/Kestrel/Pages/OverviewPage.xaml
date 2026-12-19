@@ -1,4 +1,4 @@
-<UserControl x:Class="Kestrel.Pages.OverviewPage"
+﻿<UserControl x:Class="Kestrel.Pages.OverviewPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Kestrel.Controls">
@@ -15,11 +15,11 @@
             </Grid.RowDefinitions>
 
             <!-- Hero: a raised card tinted in the verdict's colour, the ring, the sentence, one action -->
-            <Border Style="{StaticResource Card}" CornerRadius="14" Padding="28,24" ClipToBounds="True">
+            <Border Style="{StaticResource Card}" CornerRadius="21" Padding="34,34" ClipToBounds="True">
             <Grid>
                 <!-- One soft light behind the ring in the score's colour. It fades out well inside the card, so no edge ever
                      shows, and it appears only once the score is known (never a default colour first). -->
-                <Border x:Name="Light" Margin="-28,-24" CornerRadius="14" IsHitTestVisible="False" Opacity="0">
+                <Border x:Name="Light" Margin="-34,-34" CornerRadius="21" IsHitTestVisible="False" Opacity="0" Visibility="Collapsed"><!-- off: a soft gradient bands on 8-bit screens -->
                     <Border.Background>
                         <RadialGradientBrush Center="0.13,0.5" GradientOrigin="0.13,0.5" RadiusX="0.42" RadiusY="1.1">
                             <GradientStop x:Name="LightStop" Color="#00000000" Offset="0" />
@@ -28,6 +28,15 @@
                         </RadialGradientBrush>
                     </Border.Background>
                 </Border>
+                <!-- The scene: two ridgelines along the bottom, the open country a kestrel hunts over. Vector paths stretched to the card,
+                     so they fit every width without repeating or cropping; drawn in the accent at low strength so the
+                     text always reads first. Behind everything and never hit-testable. -->
+                <Grid Margin="-34,-34" IsHitTestVisible="False" x:Name="Scene">
+                    <Path VerticalAlignment="Bottom" Height="96" Stretch="Fill" Fill="{DynamicResource Accent}" Opacity="0.07"
+                          Data="M0,60 C120,30 220,20 340,38 C460,56 560,14 700,22 C820,30 900,52 1000,40 L1000,100 L0,100 Z" />
+                    <Path VerticalAlignment="Bottom" Height="58" Stretch="Fill" Fill="{DynamicResource Accent}" Opacity="0.10"
+                          Data="M0,50 C150,70 260,30 420,44 C560,56 640,80 780,58 C880,42 940,46 1000,56 L1000,100 L0,100 Z" />
+                </Grid>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -37,7 +46,7 @@
                 <c:HealthRing x:Name="Ring" Width="168" Height="168" />
                 <StackPanel Grid.Column="1" Margin="28,0,0,0" VerticalAlignment="Center">
                     <TextBlock x:Name="Greeting" Style="{StaticResource Caption}" FontSize="13" />
-                    <TextBlock x:Name="Verdict" FontSize="34" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Verdict" FontFamily="{StaticResource DisplayFont}" FontSize="47" LineHeight="55" LineStackingStrategy="BlockLineHeight" Margin="0,4,0,0" TextWrapping="Wrap" />
                     <TextBlock x:Name="VerdictDetail" FontSize="15" Margin="0,8,0,0" TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <!-- Wraps on a narrow window instead of cutting the second action off -->
@@ -60,7 +69,7 @@
             <c:Banner x:Name="Banner" Grid.Row="1" Margin="0,20,0,0" />
 
             <!-- Four figures, each on its own tile with an icon chip -->
-            <Border Grid.Row="2" Margin="-6,20,-6,0">
+            <Border Grid.Row="2" Margin="-6,21,-6,0">
                 <ItemsControl x:Name="Stats" Focusable="False" Visibility="Collapsed">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -70,8 +79,8 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <!-- Each figure opens the page that explains it -->
-                            <Border CornerRadius="12" Padding="18,16" Margin="6" Cursor="Hand" Tag="{Binding Page}" MouseLeftButtonUp="OnStat"
-                                    BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" ToolTip="{Binding Hint}">
+                            <Border CornerRadius="13" Padding="21,13" Margin="6" Cursor="Hand" Tag="{Binding Page}" MouseLeftButtonUp="OnStat"
+                                    BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" ToolTip="{Binding Tip}">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
@@ -82,15 +91,22 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
+                                <!-- A gauge like the desktop card: icon and label, the value, a thin bar in the state's colour.
+                                     The sentence of context lives in the tooltip. -->
                                 <StackPanel>
                                     <DockPanel>
-                                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AccentSoft}">
-                                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" />
-                                        </Border>
-                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{Binding ToneBrush}"
+                                                   Width="14" Height="14" LineHeight="14" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                     </DockPanel>
-                                    <TextBlock Text="{Binding Value}" FontSize="30" FontWeight="SemiBold" Margin="0,10,0,0" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Value}" FontSize="23" FontWeight="SemiBold" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
+                                    <Grid Height="3" Margin="0,8,0,0" Visibility="{Binding BarVisibility}">
+                                        <Border CornerRadius="1.5" Background="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                        <Border CornerRadius="1.5" Background="{Binding ToneBrush}" HorizontalAlignment="Left"
+                                                Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" RenderTransformOrigin="0,0.5">
+                                            <Border.RenderTransform><ScaleTransform ScaleX="{Binding Fraction}" /></Border.RenderTransform>
+                                        </Border>
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -99,7 +115,7 @@
             </Border>
 
             <!-- What to do, and what changed lately -->
-            <Grid x:Name="Columns" Grid.Row="3" Margin="0,28,0,0">
+            <Grid x:Name="Columns" Grid.Row="3" Margin="0,34,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition x:Name="SideGap" Width="40" />
@@ -112,7 +128,7 @@
 
                 <StackPanel x:Name="Main">
                     <TextBlock x:Name="TodoHeader" Style="{StaticResource Subtitle}" Margin="0,0,0,8" Visibility="Collapsed" />
-                    <Border Style="{StaticResource Card}" CornerRadius="12" Padding="0" ClipToBounds="True">
+                    <Border Style="{StaticResource Card}" CornerRadius="13" Padding="0" ClipToBounds="True">
                     <ItemsControl x:Name="Todo" Focusable="False" Margin="0,0,0,-1">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -124,7 +140,9 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Border Width="26" Height="26" CornerRadius="13" VerticalAlignment="Top" HorizontalAlignment="Left" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="13" Foreground="{Binding Brush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <!-- One em box (13 px) centred in the circle: icon glyphs fill their em square, so this is the true centre. -->
+                                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{Binding Brush}"
+                                                       Width="13" Height="13" LineHeight="13" LineStackingStrategy="BlockLineHeight" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                         <StackPanel Grid.Column="1" Margin="4,2,16,0">
                                             <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -161,7 +179,7 @@
                 </StackPanel>
 
                 <StackPanel x:Name="Side" Grid.Column="2">
-                    <Border Style="{StaticResource Card}" CornerRadius="12" Padding="18,16">
+                    <Border Style="{StaticResource Card}" CornerRadius="13" Padding="21,21">
                     <StackPanel>
                     <TextBlock x:Name="BootHeader" Style="{StaticResource Subtitle}" />
                     <TextBlock x:Name="BootNote" Style="{StaticResource Caption}" Margin="0,2,0,10" />
@@ -170,7 +188,7 @@
                     </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Card}" CornerRadius="12" Padding="18,16" Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=NewCard}">
+                    <Border Style="{StaticResource Card}" CornerRadius="13" Padding="21,21" Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=NewCard}">
                     <StackPanel x:Name="NewCard" Visibility="Collapsed">
                         <TextBlock x:Name="NewHeader" Style="{StaticResource Subtitle}" />
                         <ItemsControl x:Name="NewItems" Margin="0,8,0,0" Focusable="False">

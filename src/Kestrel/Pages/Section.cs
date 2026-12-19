@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 
@@ -13,6 +13,8 @@ public sealed class Section : UserControl, IPage, IRefreshable
     readonly List<Tab> _tabs;
     readonly Dictionary<string, UserControl> _made = [];
     readonly StackPanel _strip = new() { Orientation = Orientation.Horizontal, Margin = new(30, 18, 40, 0) };
+    // The section's name in the display face above its tabs: every page opens with the same serif voice as Overview.
+    readonly TextBlock _title = new() { Margin = new(40, 22, 40, 0) };
     readonly ContentControl _host = new() { Focusable = false, RenderTransform = new System.Windows.Media.TranslateTransform() };
     readonly Grid _column = new();
     WidthClass _width = WidthClass.Wide;
@@ -37,7 +39,10 @@ public sealed class Section : UserControl, IPage, IRefreshable
                 b.Checked += (_, _) => Show(t.Key);
                 _strip.Children.Add(b);
             }
-            grid.Children.Add(_strip);
+            _title.Text = title;
+            _title.Style = (Style)Application.Current.FindResource("PageHeader");
+            _strip.Margin = new(30, 6, 40, 0);
+            grid.Children.Add(new StackPanel { Children = { _title, _strip } });
         }
         Grid.SetRow(_host, 1);
         grid.Children.Add(_host);
@@ -91,7 +96,8 @@ public sealed class Section : UserControl, IPage, IRefreshable
         // edge and the content keeps the same space on both sides. The tabs start on the same line.
         double side = _width == WidthClass.Narrow ? 20 : 40;
         Resources["PagePad"] = new Thickness(side, 12, side, 32);
-        _strip.Margin = new Thickness(side - 10, 18, side, 0);
+        _strip.Margin = new Thickness(side - 10, 6, side, 0);
+        _title.Margin = new Thickness(side, 22, side, 0);
     }
 
     public void OnShown() { Select(Current); Enter(); }

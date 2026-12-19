@@ -57,6 +57,26 @@ public sealed class TweakGroup(TweakCategory category, string name, List<TweakVm
 {
     bool _expanded;
     public TweakCategory Category => category;
+
+    FrameworkElement? _mark;
+    /// <summary>The section's mark. Explorer and Edge show their own icon (as Windows Settings does); the rest a tinted symbol.</summary>
+    public FrameworkElement Mark => _mark ??= category switch
+    {
+        TweakCategory.Explorer when Logo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) is { } i => i,
+        TweakCategory.Edge when Logo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\Edge\Application\msedge.exe")) is { } i => i,
+        TweakCategory.Privacy => StatStrip.Tile("\uEA18", Tone.Success, 28),
+        TweakCategory.AI => StatStrip.Tile("\uE99A", Tone.Info, 28),
+        TweakCategory.Edge => StatStrip.Tile("\uE774", Tone.Info, 28),
+        TweakCategory.Explorer => StatStrip.Tile("\uEC50", Tone.Accent, 28),
+        TweakCategory.Performance => StatStrip.Tile("\uE945", Tone.Caution, 28),
+        TweakCategory.Gaming => StatStrip.Tile("\uE7FC", Tone.Critical, 28),
+        _ => StatStrip.Tile("\uE895", Tone.Accent, 28),
+    };
+
+    static Image? Logo(string path) =>
+        File.Exists(path) && Kestrel.Controls.FileIcons.For(path) is { } src
+            ? new Image { Source = src, Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            : null;
     public string Name => name;
     public List<TweakVm> Items => items;
     public List<TweakVm> Main { get; } = items.Where(i => i.T.Risk == Risk.Recommended || i.T.IsApplied()).ToList();

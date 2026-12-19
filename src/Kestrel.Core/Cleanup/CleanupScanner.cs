@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 
 namespace Kestrel.Core.Cleanup;
 
@@ -134,8 +134,16 @@ public static partial class CleanupScanner
         long total = 0;
         try
         {
-            Parallel.ForEach(Rules.All().Where(r => r.DefaultOn && !r.IsRecycleBin), new ParallelOptions { CancellationToken = cts.Token },
-                t => Interlocked.Add(ref total, Scan(t, cts.Token).Bytes));
+            // Exactly what Quick clean will remove (Maintenance.SafeTargets), so every screen shows one and the same figure.
+            Parallel.ForEach(Care.Maintenance.SafeTargets(), new ParallelOptions { CancellationToken = cts.Token },
+                t =>
+                {
+                    // Minus what Quick clean keeps until the user has looked (videos, zip copies, folders in use).
+                    long bytes = Scan(t, cts.Token).Bytes;
+                    if (bytes > 0)
+                        bytes -= FileGroups.List(t, int.MaxValue, cts.Token).Where(g => !g.Safe).SelectMany(g => g.Files).Sum(f => { try { return f.Length; } catch (IOException) { return 0L; } });
+                    Interlocked.Add(ref total, Math.Max(0, bytes));
+                });
         }
         catch (OperationCanceledException) { }
         return total;

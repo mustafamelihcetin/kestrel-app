@@ -1,4 +1,4 @@
-using System.Threading;
+﻿using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using Kestrel.Core;
@@ -270,14 +270,58 @@ public partial class App : Application
     {
         bool hc = SystemParameters.HighContrast;
         bool light = _forcedLight ?? IsLightTheme();
-        Color accent = hc ? SystemColors.HighlightColor : light ? Color.FromRgb(0x9A, 0x5B, 0x0B) : Color.FromRgb(0xF2, 0xA9, 0x3B);
+        // Kestrel's language: the bird's rufous back is the accent (kept apart from amber, which means "caution"),
+        // and the surfaces are warm stone rather than stock grey. Both themes meet WCAG AA for text on accent.
+        Color accent = hc ? SystemColors.HighlightColor : light ? Color.FromRgb(0xA4, 0x48, 0x1E) : Color.FromRgb(0xE3, 0x86, 0x52);
+        if (!hc)
+        {
+            Color bg = light ? Color.FromRgb(0xDF, 0xD8, 0xCD) : Color.FromRgb(0x1C, 0x19, 0x17);
+            Color layer = light ? Color.FromRgb(0xE6, 0xE0, 0xD6) : Color.FromRgb(0x26, 0x22, 0x1F);
+            Color raised = light ? Color.FromRgb(0xEC, 0xE7, 0xDF) : Color.FromRgb(0x2E, 0x29, 0x25);
+            Resources["SolidBackgroundFillColorBase"] = bg;
+            Set("SolidBackgroundFillColorBaseBrush", bg);
+            Set("ApplicationBackgroundBrush", bg);
+            Set("SolidBackgroundFillColorTertiaryBrush", raised);
+            Set("LayerFillColorDefaultBrush", Color.FromArgb(light ? (byte)0x80 : (byte)0x4D, layer.R, layer.G, layer.B));
+            Set("CardBackgroundFillColorDefaultBrush", light ? Color.FromRgb(0xEA, 0xE4, 0xDB) : Color.FromRgb(0x27, 0x23, 0x20)); // opaque, so the contour lines stay between the cards
+            if (light)
+            {
+                // Fluent's controls are pure white; on warm stone they glare. Same warmth, a step lighter than the cards.
+                Set("ControlFillColorDefaultBrush", Color.FromRgb(0xF0, 0xEB, 0xE4));
+                Set("ControlFillColorSecondaryBrush", Color.FromRgb(0xE8, 0xE2, 0xD9));
+                Set("TextControlBackgroundFillColorDefaultBrush", Color.FromRgb(0xF0, 0xEB, 0xE4));
+            }
+            else foreach (var k in new[] { "ControlFillColorDefaultBrush", "ControlFillColorSecondaryBrush", "TextControlBackgroundFillColorDefaultBrush" }) Resources.Remove(k);
+            Set("CardStrokeColorDefaultBrush", light ? Color.FromArgb(0x1A, 0x5A, 0x3A, 0x20) : Color.FromArgb(0x1F, 0xFF, 0xE8, 0xD0));
+        }
+        else foreach (var k in new[] { "SolidBackgroundFillColorBase", "SolidBackgroundFillColorBaseBrush", "ApplicationBackgroundBrush", "SolidBackgroundFillColorTertiaryBrush", "LayerFillColorDefaultBrush", "CardBackgroundFillColorDefaultBrush", "CardStrokeColorDefaultBrush", "ControlFillColorDefaultBrush", "ControlFillColorSecondaryBrush", "TextControlBackgroundFillColorDefaultBrush" })
+            Resources.Remove(k);
         Set("Accent", accent);
+        // Fluent's own controls (check boxes, sliders, progress, focus) follow Windows' accent colour; point them at
+        // Kestrel's so a tick, a toggle and a button are one colour, whatever accent the user's Windows has.
+        if (!hc)
+        {
+            foreach (var k in new[] { "AccentFillColorDefaultBrush", "AccentTextFillColorPrimaryBrush", "AccentTextFillColorSecondaryBrush", "SystemAccentColorBrush" }) Set(k, accent);
+            Set("AccentFillColorSecondaryBrush", Color.FromArgb(0xE6, accent.R, accent.G, accent.B));
+            Set("AccentFillColorTertiaryBrush", Color.FromArgb(0xCC, accent.R, accent.G, accent.B));
+            // The colours Fluent's templates derive their accent brushes from (dark theme reads Light1-3, light theme Dark1-3).
+            foreach (var k in new[] { "SystemAccentColor", "SystemAccentColorLight1", "SystemAccentColorLight2", "SystemAccentColorLight3",
+                                      "SystemAccentColorDark1", "SystemAccentColorDark2", "SystemAccentColorDark3" })
+                Resources[k] = accent;
+            // Check boxes read their own keys, not the accent brushes.
+            Set("CheckBoxCheckBackgroundFillChecked", accent);
+            Set("CheckBoxCheckBackgroundFillCheckedPointerOver", Color.FromArgb(0xE6, accent.R, accent.G, accent.B));
+            Set("CheckBoxCheckBackgroundFillCheckedPressed", Color.FromArgb(0xCC, accent.R, accent.G, accent.B));
+            foreach (var k in new[] { "CheckBoxCheckBackgroundStrokeChecked", "CheckBoxCheckBackgroundStrokeCheckedPointerOver", "CheckBoxCheckBackgroundStrokeCheckedPressed" }) Set(k, accent);
+            Set("TextOnAccentFillColorPrimaryBrush", light ? Colors.White : Color.FromRgb(0x1F, 0x0E, 0x05));
+        }
         Set("AccentSoft", Color.FromArgb(0x33, accent.R, accent.G, accent.B));
         Set("Success", hc ? SystemColors.WindowTextColor : light ? Color.FromRgb(0x0F, 0x7B, 0x45) : Color.FromRgb(0x4C, 0xC3, 0x8A));
         Set("Caution", hc ? SystemColors.WindowTextColor : light ? Color.FromRgb(0x9A, 0x5B, 0x0B) : Color.FromRgb(0xF2, 0xA9, 0x3B));
         Set("Critical", hc ? SystemColors.WindowTextColor : light ? Color.FromRgb(0xC4, 0x2B, 0x1C) : Color.FromRgb(0xFF, 0x7A, 0x6E));
-        Set("Info", hc ? SystemColors.WindowTextColor : light ? Color.FromRgb(0x00, 0x5F, 0xB8) : Color.FromRgb(0x6E, 0xB6, 0xFF));
-        Resources["OnAccent"] = new SolidColorBrush(hc ? SystemColors.HighlightTextColor : light ? Colors.White : Color.FromRgb(0x1A, 0x12, 0x05));
+        // Info: the kestrel's slate blue-grey head rather than a stock blue.
+        Set("Info", hc ? SystemColors.WindowTextColor : light ? Color.FromRgb(0x3E, 0x5A, 0x7E) : Color.FromRgb(0x96, 0xB2, 0xD4));
+        Resources["OnAccent"] = new SolidColorBrush(hc ? SystemColors.HighlightTextColor : light ? Colors.White : Color.FromRgb(0x1F, 0x0E, 0x05));
     }
 
     bool? _forcedLight;

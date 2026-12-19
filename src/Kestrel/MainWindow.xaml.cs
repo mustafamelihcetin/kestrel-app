@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -54,12 +54,13 @@ public partial class MainWindow : Window
     public MainWindow(string? startPage = null)
     {
         InitializeComponent();
+        Loaded += (_, _) => Breathe();
         Current = this;
         _entries = Pages.Registry.All();
         Nav.ItemsSource = _entries;
         AutomationProperties.SetName(Nav, Loc.T("Sections", "Bölümler"));
 
-        AdminLabel.Text = Elevation.IsAdmin ? Loc.T("Running as admin", "Yönetici olarak çalışıyor") : Loc.T("Limited", "Sınırlı mod");
+        AdminLabel.Text = Elevation.IsAdmin ? Loc.T("Running as admin", "Yönetici olarak çalışıyor") : Loc.T("More with admin rights", "Yönetici izniyle daha fazlası");
         AdminButton.IsEnabled = !Elevation.IsAdmin;
         // Already admin (the usual case since installs open without a prompt): nothing to do, so no box.
         AdminButton.Visibility = Elevation.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
@@ -186,7 +187,10 @@ public partial class MainWindow : Window
     }
 
     bool _scored, _railOpen = true;
-    void ApplyRailCard() => RailCard.Visibility = _scored && _railOpen && ActualHeight >= 560 ? Visibility.Visible : Visibility.Collapsed;
+    // Not on Overview: the hero already shows the score and the one action, and a second copy beside it split the eye
+    // between two identical scores and two filled buttons.
+    // The rail is a 76 px icon rail now; the health card lives on Overview only.
+    void ApplyRailCard() => RailCard.Visibility = Visibility.Collapsed;
     void OnRailClean(object sender, RoutedEventArgs e) => Navigate("cleanup");
 
     /// <summary>One finding in the rail card: a coloured dot and a short line; clicking opens the page that fixes it.</summary>
@@ -230,6 +234,7 @@ public partial class MainWindow : Window
     void OnNavigate(object sender, SelectionChangedEventArgs e)
     {
         if (Nav.SelectedItem is NavEntry entry) Open(entry);
+        ApplyRailCard();
     }
 
     void OnSizeChanged(object sender, SizeChangedEventArgs? e)
@@ -249,8 +254,13 @@ public partial class MainWindow : Window
 
     void ApplyRail()
     {
-        bool open = _width == WidthClass.Narrow ? _railOpenNarrow : _railPref ?? _width == WidthClass.Wide;
-        RailColumn.Width = new GridLength(open ? 220 : 56);
+        // An 84 px labelled rail on medium and wide windows; on narrow ones it hides behind the ☰ button.
+        bool open = _width != WidthClass.Narrow || _railOpenNarrow;
+        RailColumn.Width = new GridLength(open ? 84 : 0);
+        bool narrow = _width == WidthClass.Narrow;
+        RailToggle.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        // The logo sits on the rail's centre line, right above the section icons (title bar starts 6 px in).
+        BrandIcon.Margin = new Thickness(narrow ? 8 : 42 - 6 - BrandIcon.Width / 2, 0, 0, 0);
 
         _railOpen = open; ApplyRailCard();
         foreach (var entry in _entries) entry.LabelVisibility = open ? Visibility.Visible : Visibility.Collapsed;
@@ -263,9 +273,7 @@ public partial class MainWindow : Window
 
     void OnRailToggle(object sender, RoutedEventArgs e)
     {
-        bool open = RailColumn.Width.Value > 100;
-        if (_width == WidthClass.Narrow) _railOpenNarrow = !open; // temporary on small windows
-        else { _railPref = !open; SaveRailPref(_railPref.Value); }
+        _railOpenNarrow = RailColumn.Width.Value < 1; // only narrow windows have the toggle
         ApplyRail();
     }
 
@@ -288,5 +296,25 @@ public partial class MainWindow : Window
         var key = entry?.Page is Pages.Section sec ? sec.Current : entry?.Key ?? "";
         // With "open as admin without asking" set up, no UAC prompt; otherwise the usual one.
         if (Core.Care.AdminTask.TryRun($"--page {key}") || Elevation.RestartElevated($"--page {key}")) Application.Current.Shutdown();
+    }
+
+    /// <summary>The contour map drifts very slowly (a few degrees and 4% over 40 s, back and forth), so the window
+    /// feels alive without anything moving fast enough to catch the eye. Still when motion is turned off.</summary>
+    void Breathe()
+    {
+        var turn = new System.Windows.Media.RotateTransform();
+        var grow = new System.Windows.Media.ScaleTransform();
+        Terrain.RenderTransform = new System.Windows.Media.TransformGroup { Children = { grow, turn } };
+        Terrain.CacheMode = new System.Windows.Media.BitmapCache(1.5); // drawn once; each frame only moves the bitmap
+        bool light = Application.Current.Resources["OnAccent"] is System.Windows.Media.SolidColorBrush b && b.Color == System.Windows.Media.Colors.White;
+        Terrain.Opacity = light ? 0.16 : 0.24;
+        if (!Kestrel.Controls.Motion.On) return;
+        var ease = new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut };
+        System.Windows.Media.Animation.DoubleAnimation A(double to) => new(0, to, TimeSpan.FromSeconds(40))
+            { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = ease };
+        turn.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, A(-4));
+        var g = new System.Windows.Media.Animation.DoubleAnimation(1, 1.04, TimeSpan.FromSeconds(40)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = ease };
+        grow.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, g);
+        grow.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, g);
     }
 }

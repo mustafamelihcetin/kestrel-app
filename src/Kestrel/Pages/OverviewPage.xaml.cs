@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -16,8 +16,15 @@ public sealed class StatVm(string glyph, string label, string value, string note
     string _value = value, _note = note;
     public string Glyph => glyph;
     public string Label => label;
-    public string Value { get => _value; set { _value = value; Changed(nameof(Value)); } }
-    public string Note { get => _note; set { _note = value; Changed(nameof(Note)); } }
+    public string Value { get => _value; set { _value = value; Changed(nameof(Value)); Changed(nameof(Tip)); } }
+    public string Note { get => _note; set { _note = value; Changed(nameof(Note)); Changed(nameof(Tip)); } }
+    // Gauge, like the desktop card: how full (0..1, or -1 for no bar) and the state colour (Success / Caution / Critical).
+    double _fraction = -1; string _tone = "Success";
+    public double Fraction { get => _fraction; set { _fraction = value; Changed(nameof(Fraction)); Changed(nameof(BarVisibility)); } }
+    public Visibility BarVisibility => _fraction < 0 ? Visibility.Hidden : Visibility.Visible;
+    public string Tone { get => _tone; set { _tone = value; Changed(nameof(ToneBrush)); } }
+    public Brush ToneBrush => Application.Current.TryFindResource(_tone) as Brush ?? Brushes.Gray;
+    public string Tip => $"{label}: {_value}\n{_note}";
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     void Changed(string n) => PropertyChanged?.Invoke(this, new(n));
 }
@@ -66,6 +73,8 @@ public partial class OverviewPage : UserControl, IPage
         IsVisibleChanged += (_, _) => { if (IsVisible) _live.Start(); else _live.Stop(); };
         WeekHeader.Text = Loc.T("Last 7 days", "Son 7 gün");
         SizeChanged += (_, _) => ApplySide();
+        TodoHeader.SizeChanged += (_, _) => ApplySide();
+        TodoHeader.IsVisibleChanged += (_, _) => ApplySide();
         var h = DateTime.Now.Hour;
         Greeting.Text = h < 6 ? Loc.T("Good evening", "İyi akşamlar") : h < 12 ? Loc.T("Good morning", "Günaydın")
             : h < 18 ? Loc.T("Good afternoon", "İyi günler") : Loc.T("Good evening", "İyi akşamlar");
@@ -114,11 +123,16 @@ public partial class OverviewPage : UserControl, IPage
     void ApplySide()
     {
         bool side = ActualWidth >= 940;
-        SideCol.Width = new GridLength(side ? 340 : 0);
-        SideGap.Width = new GridLength(side ? 20 : 0);
+        // On the figures' grid: four tiles with 12 px gaps above, so the side column is exactly one tile wide and
+        // its left edge lines up with the last tile's; the suggestions take the other three.
+        double tile = Math.Max(0, (Columns.ActualWidth > 0 ? Columns.ActualWidth : ActualWidth) - 36) / 4;
+        SideCol.Width = new GridLength(side ? tile : 0);
+        SideGap.Width = new GridLength(side ? 12 : 0);
         Grid.SetColumn(Side, side ? 2 : 0);
         Grid.SetRow(Side, side ? 0 : 1);
-        Side.Margin = new Thickness(0, side ? 0 : 12, 0, 0);
+        // Beside the list, the side card starts on the list's top edge, not on the "Suggestions" heading above it.
+        double head = TodoHeader.Visibility == Visibility.Visible ? TodoHeader.ActualHeight + TodoHeader.Margin.Bottom : 0;
+        Side.Margin = new Thickness(0, side ? head : 13, 0, 0);
         // Figures and the recheck label follow the page's own width too.
         if (FindGrid(Stats) is { } g) g.Columns = ActualWidth < 700 ? 2 : 4;
         RecheckLabel.Visibility = ActualWidth < 760 ? Visibility.Collapsed : Visibility.Visible;
@@ -184,6 +198,11 @@ public partial class OverviewPage : UserControl, IPage
 
             Busy(false);
             Ring.Target = score;
+            // Say what the number is and why: out of 100, and what took points off (hover the ring).
+            Ring.Caption = Loc.T("out of 100", "/ 100");
+            Ring.ToolTip = factors.Count == 0 ? Loc.T("Nothing is taking points off.", "Puanı düşüren bir şey yok.")
+                : Loc.T("What takes points off:\n", "Puanı düşürenler:\n") + string.Join("\n", factors.Where(f => f.Penalty > 0)
+                    .OrderByDescending(f => f.Penalty).Select(f => $"−{f.Penalty}  {f.Title}"));
             if (Motion.On) Ring.BeginAnimation(HealthRing.ValueProperty, new System.Windows.Media.Animation.DoubleAnimation(score, TimeSpan.FromMilliseconds(900))
                 { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
             else Ring.Value = score;
@@ -224,6 +243,13 @@ public partial class OverviewPage : UserControl, IPage
                 new StatVm("\uE964", Loc.T("Memory", "Bellek"), mem.Total > 0 ? Loc.T($"{mem.UsedFraction * 100:0}%", $"%{mem.UsedFraction * 100:0}") : "—",
                     Loc.T($"{Format.Bytes((long)mem.Available)} available", $"{Format.Bytes((long)mem.Available)} kullanılabilir"), "memory"),
             };
+            {
+                var t = (StatVm[])Stats.ItemsSource;
+                if (last is not null) { t[0].Fraction = Math.Min(1, last.TotalMs / 60000.0); t[0].Tone = last.TotalMs > 60000 ? "Critical" : last.TotalMs > 30000 ? "Caution" : "Success"; }
+                if (startup.Count > 0) { t[1].Fraction = (double)appsOn / startup.Count; t[1].Tone = appsOn > 15 ? "Caution" : "Success"; }
+                if (size > 0) { double used = 1 - (double)free / size; t[2].Fraction = used; t[2].Tone = free < 10L << 30 ? "Critical" : used > 0.9 ? "Caution" : "Success"; }
+                SetMemoryGauge(t[3], mem);
+            }
             _ = Dispatcher.BeginInvoke(() => SetLayout(_columns == 4 ? WidthClass.Wide : _columns == 2 ? WidthClass.Medium : WidthClass.Narrow), System.Windows.Threading.DispatcherPriority.Loaded);
 
             _todo = factors.Where(f => f.Severity != Severity.Good).Select(f => new TodoVm(
@@ -242,7 +268,8 @@ public partial class OverviewPage : UserControl, IPage
                 .Select(s => byId.TryGetValue(s.Id, out var e) ? (s, e) : (s, null))
                 .Where(x => x.e is { } e && e.Trust is not (TrustClass.Windows or TrustClass.Microsoft) && e.Source is not SourceKind.Service and not SourceKind.Driver)
                 .ToList();
-            NewCard.Visibility = fresh.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // Off Overview: the Startup page lists new entries; here it was one card too many.
+            NewCard.Visibility = Visibility.Collapsed;
             NewHeader.Text = Loc.T("New at startup this week", "Bu hafta başlangıca eklenenler");
             NewItems.ItemsSource = fresh.Take(3).Select(x => new NewVm(x.s.Name, Controls.FileIcons.For(x.e!.ImagePath), Ago(x.s.FirstSeen))).ToList();
             NewButton.Content = fresh.Count > 3 ? Loc.T($"See all {fresh.Count} in Startup", $"{fresh.Count} kaydın hepsini Başlangıç'ta gör") : Loc.T("Show in Startup", "Başlangıç'ta göster");
@@ -350,7 +377,14 @@ public partial class OverviewPage : UserControl, IPage
         var mem = Core.Memory.MemoryInfo.Read();
         if (mem.Total <= 0) return;
         s[3].Value = Loc.T($"{mem.UsedFraction * 100:0}%", $"%{mem.UsedFraction * 100:0}");
-        s[3].Note = Loc.T($"{Format.Bytes((long)mem.Available)} available", $"{Format.Bytes((long)mem.Available)} kullanılabilir");
+        s[3].Note = Loc.T($"{Format.Bytes((long)mem.Available)} available", $"{Format.Bytes((long)mem.Available)} kullanılabilir");        SetMemoryGauge(s[3], mem);
+    }
+
+    static void SetMemoryGauge(StatVm m, Core.Memory.MemorySnapshot mem)
+    {
+        if (mem.Total <= 0) return;
+        m.Fraction = mem.UsedFraction;
+        m.Tone = mem.Pressure switch { Core.Memory.MemoryPressure.Tight => "Critical", Core.Memory.MemoryPressure.Busy => "Caution", _ => "Success" };
     }
 
     /// <summary>One line of counts from the Events timeline (crashes, devices dropping off, disk errors, updates).</summary>

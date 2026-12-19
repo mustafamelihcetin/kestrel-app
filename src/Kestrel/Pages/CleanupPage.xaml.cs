@@ -55,6 +55,7 @@ public sealed class TargetVm(CleanTarget t) : INotifyPropertyChanged
         if (!userTouched) _selected = a.Preselect;
     }
     public event Action? SelectionChanged;
+    public void Unselect() { _selected = false; Changed(nameof(Selected)); }
 
     public void Refresh() { foreach (var p in new[] { nameof(Bytes), nameof(Available), nameof(SizeText), nameof(Selected), nameof(AccessibleName),
         nameof(AdviceText), nameof(BadgeText), nameof(BadgeBrush), nameof(BadgeVisibility), nameof(AdviceVisibility),
@@ -89,10 +90,35 @@ public partial class CleanupPage : UserControl, IPage, IRefreshable
         Build();
     }
 
+    static string ChoicesFile => AppData.File("cleanup-choices.txt");
+
+    static Dictionary<string, bool> LoadChoices()
+    {
+        var d = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (File.Exists(ChoicesFile))
+                foreach (var line in File.ReadAllLines(ChoicesFile))
+                    if (line.Split('=') is [var id, var v] && id.Length > 0) d[id] = v == "1";
+        }
+        catch (IOException) { }
+        return d;
+    }
+
+    void SaveChoices()
+    {
+        try { File.WriteAllLines(ChoicesFile, _items.Where(i => _touched.Contains(i.Target.Id)).Select(i => $"{i.Target.Id}={(i.Selected ? 1 : 0)}")); }
+        catch (IOException) { }
+    }
+
     void Build()
     {
         _items = Rules.All().Select(t => new TargetVm(t)).ToList();
-        foreach (var i in _items) i.SelectionChanged += () => { _touched.Add(i.Target.Id); UpdateTotal(); };
+        // The user's own ticks and unticks are kept between runs; untouched items follow the advice.
+        var saved = LoadChoices();
+        foreach (var i in _items)
+            if (saved.TryGetValue(i.Target.Id, out bool on)) { i.Selected = on; _touched.Add(i.Target.Id); }
+        foreach (var i in _items) i.SelectionChanged += () => { _touched.Add(i.Target.Id); SaveChoices(); UpdateTotal(); };
         Regroup();
     }
 
@@ -160,7 +186,8 @@ public partial class CleanupPage : UserControl, IPage, IRefreshable
         CleanButton.IsEnabled = sel > 0 && !_busy;
         long found = _items.Sum(i => i.Effective);
         int safe = _items.Count(i => i.Advice?.Level == AdviceLevel.Safe && i.Effective > 0);
-        long safeBytes = _items.Where(i => i.Advice?.Level == AdviceLevel.Safe).Sum(i => i.Effective);
+        // The same set Quick clean and Overview count (default-on, cleanable without asking for admin): one figure everywhere.
+        long safeBytes = _items.Where(i => i.Target.DefaultOn && !i.Target.IsRecycleBin && !i.NeedsElevation).Sum(i => i.Effective);
         if (!_busy)
         {
             Summary.Text = safeBytes > 0
@@ -223,7 +250,7 @@ public partial class CleanupPage : UserControl, IPage, IRefreshable
         v.Keep.UnionWith(w.Keep);
         v.Reviewed = true;
         v.KeptBytes = v.Keep.Sum(p => { try { return new FileInfo(p).Length; } catch { return 0L; } });
-        if (v.Effective == 0 && v.Selected) v.Selected = false;
+        if (v.Effective == 0 && v.Selected) v.Unselect(); // automatic, so not saved as the user's choice
         v.Refresh();
         UpdateTotal();
     }
