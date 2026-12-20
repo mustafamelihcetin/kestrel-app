@@ -21,7 +21,7 @@ public static class WatchCheck
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
             Visible = true,
-            Text = "Kestrel",
+            Text = Kestrel.Core.AppId.Name,
             BalloonTipTitle = Loc.T("New at startup", "Başlangıçta yeni"),
             BalloonTipText = fresh.Count == 1
                 ? Loc.T($"{fresh[0].Name} now starts with Windows.", $"{fresh[0].Name} artık Windows ile başlıyor.")

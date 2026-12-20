@@ -23,7 +23,7 @@ public sealed class SplashWindow : Window
         Width = 260; Height = 220;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ShowActivated = false;
-        Title = "Kestrel";
+        Title = Kestrel.Core.AppId.Name;
 
         var logo = new Image
         {
@@ -32,7 +32,7 @@ public sealed class SplashWindow : Window
             RenderTransform = new ScaleTransform(1, 1),
         };
         RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
-        var name = new TextBlock { Text = "Kestrel", FontSize = 20, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new(0, 14, 0, 0) };
+        var name = new TextBlock { Text = Kestrel.Core.AppId.Name, FontSize = 20, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new(0, 14, 0, 0) };
         name.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         var card = new Border
         {

@@ -224,7 +224,7 @@ public partial class MainWindow : Window
     {
         entry.Page ??= entry.Make();
         Host.Content = entry.Page;
-        Title = $"{entry.Label} – Kestrel";
+        Title = $"{entry.Label} – {Kestrel.Core.AppId.Name}";
         if (entry.Page is IPage p) p.SetLayout(_width);
         if (entry.Page is Pages.Section s) { s.Select(_pendingTab ?? s.Current); s.Enter(); }
         else (entry.Page as IPage)?.OnShown();

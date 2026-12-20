@@ -9,7 +9,7 @@ namespace Kestrel.Core.Care;
 /// could swap it and get admin rights without a prompt.</summary>
 public static class AdminTask
 {
-    public const string Name = "Kestrel (admin, no prompt)";
+    public const string Name = AppId.Name + " (admin, no prompt)";
 
     public static bool IsOn => TaskSource.Exists("\\" + Name);
 

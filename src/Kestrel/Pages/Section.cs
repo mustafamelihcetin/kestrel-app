@@ -76,7 +76,7 @@ public sealed class Section : UserControl, IPage, IRefreshable
         _host.Content = page;
         if (changed) Enter();
         if (page is IPage p) { p.SetLayout(_width); p.OnShown(); }
-        if (Window.GetWindow(this) is { } w) w.Title = $"{tab.Label} – Kestrel";
+        if (Window.GetWindow(this) is { } w) w.Title = $"{tab.Label} – {Kestrel.Core.AppId.Name}";
     }
 
     /// <summary>The page settles in: a short fade and an 8-pixel rise, so a switch feels like a glide, not a jump.</summary>

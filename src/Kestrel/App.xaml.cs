@@ -9,7 +9,7 @@ namespace Kestrel;
 public partial class App : Application
 {
     // One Kestrel per user: a second launch brings the first window forward instead.
-    static readonly string InstanceName = "Kestrel.SingleInstance." + Environment.UserName;
+    static readonly string InstanceName = Kestrel.Core.AppId.Name + ".SingleInstance." + Environment.UserName;
     Mutex? _instance;
     EventWaitHandle? _activate;
 

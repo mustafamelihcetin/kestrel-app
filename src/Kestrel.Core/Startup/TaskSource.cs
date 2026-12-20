@@ -6,7 +6,7 @@ namespace Kestrel.Core.Startup;
 public static class TaskSource
 {
     const int TriggerBoot = 8, TriggerLogon = 9, ActionExec = 0, ActionCom = 5;
-    public const string DelayPrefix = "Kestrel delayed - ";
+    public const string DelayPrefix = AppId.Name + " delayed - ";
 
     static dynamic Connect()
     {

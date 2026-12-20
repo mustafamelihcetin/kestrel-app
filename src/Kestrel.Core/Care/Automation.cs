@@ -9,8 +9,8 @@ namespace Kestrel.Core.Care;
 /// per-user, no admin, no resident service.</summary>
 public static class Automation
 {
-    public const string WeeklyTask = "Kestrel weekly care";
-    public const string WatchTask = "Kestrel startup watch";
+    public const string WeeklyTask = AppId.Name + " weekly care";
+    public const string WatchTask = AppId.Name + " startup watch";
 
     public static bool IsOn(string task) => TaskSource.Exists("\\" + task);
 

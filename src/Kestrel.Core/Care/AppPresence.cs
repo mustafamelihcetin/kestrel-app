@@ -7,7 +7,7 @@ namespace Kestrel.Core.Care;
 public static class AppPresence
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public const string ValueName = "Kestrel";
+    public const string ValueName = AppId.Name;
     static string TrayOffFile => AppData.File("tray-off.txt");
 
     public static bool TrayOn

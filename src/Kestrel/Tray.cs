@@ -25,7 +25,7 @@ public sealed class Tray : IDisposable
         _icon = new System.Windows.Forms.NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
-            Text = "Kestrel",
+            Text = Kestrel.Core.AppId.Name,
             Visible = true,
         };
         _icon.MouseUp += (_, e) =>
@@ -43,7 +43,7 @@ public sealed class Tray : IDisposable
         _menu.Activate();
     }
 
-    public void Notify(string text) => _icon.ShowBalloonTip(4000, "Kestrel", text, System.Windows.Forms.ToolTipIcon.None);
+    public void Notify(string text) => _icon.ShowBalloonTip(4000, Kestrel.Core.AppId.Name, text, System.Windows.Forms.ToolTipIcon.None);
 
     public void Dispose()
     {
@@ -79,7 +79,7 @@ sealed class TrayMenu : Window
         RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
         head.Children.Add(logo);
         var names = new StackPanel { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        names.Children.Add(Text("Kestrel", 13, FontWeights.SemiBold, "TextFillColorPrimaryBrush"));
+        names.Children.Add(Text(Kestrel.Core.AppId.Name, 13, FontWeights.SemiBold, "TextFillColorPrimaryBrush"));
         var mem = Core.Memory.MemoryInfo.Read();
         var state = Text(Loc.T($"Memory {mem.UsedFraction * 100:0}% · checking…", $"Bellek %{mem.UsedFraction * 100:0} · bakılıyor…"), 12, FontWeights.Normal, "TextFillColorSecondaryBrush");
         names.Children.Add(state);

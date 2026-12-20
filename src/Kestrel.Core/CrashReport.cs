@@ -44,7 +44,7 @@ public static class CrashReport
     /// Never throws, never blocks the UI, gives up quietly without a network.</summary>
     public static Task Send(Exception ex, string version)
     {
-        if (!Care.Prefs.CrashReports) return Task.CompletedTask;
+        if (!Care.Prefs.CrashReports || AppId.IsDev) return Task.CompletedTask;
         return Task.Run(async () =>
         {
             try

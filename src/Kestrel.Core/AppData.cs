@@ -13,7 +13,7 @@ public static class AppData
         : Environment.ProcessPath!;
 
     public static string Root { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kestrel");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppId.Name);
 
     /// <summary>History and registry backups when Kestrel runs as admin: %ProgramData%\Kestrel\&lt;user SID&gt;, writable only by
     /// administrators and SYSTEM (the user can read it). A program running without admin rights therefore can't plant
@@ -27,7 +27,7 @@ public static class AppData
         try
         {
             using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Kestrel", me.User!.Value);
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), AppId.Name, me.User!.Value);
             var acl = new System.Security.AccessControl.DirectorySecurity();
             acl.SetAccessRuleProtection(true, false); // no inherited rules: ProgramData lets users create and write files
             var inherit = System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit;

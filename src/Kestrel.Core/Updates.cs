@@ -49,6 +49,7 @@ public static class Updates
     /// it in place for the current user and starts it again.</summary>
     public static async Task<bool> InstallAsync(Release rel, IProgress<double>? progress = null, CancellationToken ct = default)
     {
+        if (AppId.IsDev) return false; // a release would install the other copy
         if (rel.SetupUrl is null || !rel.SetupUrl.StartsWith("https://github.com/" + Repo + "/", StringComparison.OrdinalIgnoreCase)) return false;
         if (rel.Sha256 is not { Length: 64 }) return false; // nothing to check the download against: never run it
         // A fresh folder of its own: no other file (a planted DLL) sits next to the installer.
@@ -109,7 +110,7 @@ public static class Updates
     /// <summary>The automatic daily check. Returns a newer release, or null. Never throws.</summary>
     public static async Task<Release?> DailyCheck()
     {
-        if (AppData.IsStore || !AutoCheck || DateTime.UtcNow - LastCheck < TimeSpan.FromHours(20)) return null;
+        if (AppData.IsStore || AppId.IsDev || !AutoCheck || DateTime.UtcNow - LastCheck < TimeSpan.FromHours(20)) return null;
         try
         {
             var r = await LatestRelease();

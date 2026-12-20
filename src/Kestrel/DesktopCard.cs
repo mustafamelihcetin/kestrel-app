@@ -276,7 +276,7 @@ public sealed class DesktopCard : Window
 
     public static void Run(Application app)
     {
-        _single = new Mutex(true, "Kestrel.Card." + Environment.UserName, out bool first);
+        _single = new Mutex(true, Kestrel.Core.AppId.Name + ".Card." + Environment.UserName, out bool first);
         if (!first) { app.Shutdown(); return; }
         var close = new EventWaitHandle(false, EventResetMode.AutoReset, DesktopCardSetting.CloseEventName);
         var card = new DesktopCard();

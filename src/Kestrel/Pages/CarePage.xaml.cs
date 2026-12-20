@@ -264,6 +264,11 @@ public partial class CarePage : UserControl, IPage
 
     async void OnCheckUpdate(object sender, RoutedEventArgs e)
     {
+        if (Kestrel.Core.AppId.IsDev)
+        {
+            AboutBanner.Show(BannerKind.Success, Loc.T("Development copy: it never updates itself.", "Geliştirme kopyası: kendini güncellemez."));
+            return;
+        }
         UpdateButton.IsEnabled = false;
         try
         {

@@ -6,7 +6,7 @@ namespace Kestrel.Core.Care;
 public static class DesktopCardSetting
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public const string ValueName = "Kestrel Card";
+    public const string ValueName = AppId.Name + " Card";
 
     /// <summary>Shows or hides the card now and remembers it for the next sign-in (used by Settings and the tray menu).</summary>
     public static void Turn(bool on, string exe)
@@ -15,7 +15,7 @@ public static class DesktopCardSetting
         if (on) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--card") { UseShellExecute = false });
         else if (System.Threading.EventWaitHandle.TryOpenExisting(CloseEventName, out var ev)) { ev.Set(); ev.Dispose(); }
     }
-    public static string CloseEventName => "Kestrel.Card.Close." + Environment.UserName;
+    public static string CloseEventName => AppId.Name + ".Card.Close." + Environment.UserName;
 
     public static bool IsOn
     {

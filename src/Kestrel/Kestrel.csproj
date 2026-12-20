@@ -1,15 +1,18 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IconFolder>Assets\</IconFolder>
+    <IconFolder Condition="'$(Dev)' == 'true'">Assets\dev\</IconFolder>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <!-- Only for the notification balloon of the logon check. -->
     <UseWindowsForms>true</UseWindowsForms>
-    <ApplicationIcon>Assets\kestrel.ico</ApplicationIcon>
+    <ApplicationIcon>$(IconFolder)kestrel.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Kestrel</AssemblyName>
-    <Product>Kestrel</Product>
+    <AssemblyName Condition="'$(Dev)' == 'true'">KestrelDev</AssemblyName>
+    <Product>$(AssemblyName)</Product>
     <Description>See everything that starts with Windows - and keep it tidy</Description>
     <NoWarn>$(NoWarn);WPF0001;WFO0003</NoWarn>
   </PropertyGroup>
@@ -21,8 +24,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\kestrel.ico" />
-    <Resource Include="Assets\kestrel.png" />
+    <Resource Include="$(IconFolder)kestrel.ico" Link="Assets\kestrel.ico" />
+    <Resource Include="$(IconFolder)kestrel.png" Link="Assets\kestrel.png" />
     <Resource Include="Assets\family\*.ico" />
     <Resource Include="Fonts\DMSerifDisplay-Regular.ttf" />
   </ItemGroup>
