@@ -1,0 +1,8 @@
+name: Idea
+description: Something Kestrel could do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What would help you, and why? }
+    validations: { required: true }

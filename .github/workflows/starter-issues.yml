@@ -1,0 +1,25 @@
+# Opens the tasks in .github/starter-issues.json once each (an issue with the same title, open or closed, is never repeated).
+name: starter issues
+on:
+  push:
+    branches: [main]
+    paths: [.github/starter-issues.json]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create translation --color 0E8A16 --description "Kestrel in another language" --force
+          gh label create "help wanted" --color 008672 --force
+          gh label create "good first issue" --color 7057ff --force
+          gh issue list --state all --limit 500 --json title --jq '.[].title' > seen.txt
+          jq -c '.[]' .github/starter-issues.json | while read -r i; do
+            t=$(jq -r .title <<< "$i")
+            grep -Fxq "$t" seen.txt || gh issue create --title "$t" --body "$(jq -r .body <<< "$i")" --label "$(jq -r '.labels | join(",")' <<< "$i")"
+          done

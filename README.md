@@ -1,30 +1,39 @@
-# Kestrel
+<p align="center"><img src="docs/screenshots/icon.png" width="96" alt=""></p>
+<h1 align="center">Kestrel</h1>
+<p align="center">A calm PC care app for Windows 10 and 11.<br>See what starts with Windows, clean up with a preview, switch off the ads. You decide, every time.</p>
+<p align="center">
+<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/mustafamelihcetin/kestrel-app?label=download&color=A4481E" alt="Latest release"></a>
+<a href="../../actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/mustafamelihcetin/kestrel-app/build.yml?branch=main" alt="Build"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/mustafamelihcetin/kestrel-app" alt="MIT license"></a>
+</p>
 
-See everything that starts with Windows — and keep it tidy.
+![Boot time history](docs/screenshots/boot.png)
 
-Task Manager's *Startup apps* tab shows only part of the picture. Kestrel lists every autostart
-location (Run keys, startup folders, scheduled tasks, services, drivers, Winlogon, image hijacks),
-tells you what each entry is, measures how long your PC takes to boot, and cleans up safely.
+Task Manager's *Startup apps* tab shows only part of the picture. Kestrel lists every place a program can start from
+(Run keys, startup folders, scheduled tasks, services, drivers, Winlogon, image hijacks) and says in plain words what each one is.
 
-* **Startup** — one inventory of everything that runs at boot or logon; disable, delay or re-enable.
-* **Boot** — boot-time history from Windows' own diagnostics; time left at the sign-in screen isn't counted as boot time.
-* **Memory** — what's really available, which programs use the most, and a standby-cache purge offered only when memory is actually tight.
-* **Cleanup** — temp files, caches, crash dumps, developer caches; preview before anything goes.
-* **Disk map** — what is eating your space.
-* **Apps & leftovers** — uninstall and find what programs left behind.
-* **Registry** — only provable leftovers, always with a `.reg` backup.
-* **Tweaks** — labelled, reversible privacy, Explorer, speed, gaming and update settings.
-* **Care** — weekly clean-up, a watch that tells you when something new starts with Windows, and Windows' own repair tools (SFC, DISM, network and Windows Update reset).
-* **Desktop card** — an optional small card with memory, last boot and free space (Care › Desktop card).
-* **History** — every change is listed; settings changes can be undone (deleted temp files can't).
+**What makes it different**
 
-No ads, no tracking, and nothing runs in the background unless you turn it on (weekly clean-up, the startup watch, the tray icon). When Kestrel hits an unexpected error it sends a short report (version, error type, code location; no names, files or folders) so it gets fixed; turn it off in **Care › About**. The only other network request is asking
-GitHub for the latest version (at most once a day; can be turned off in **Care › About**), and
-**Update now** installs it in place.
+* **It only suggests.** Nothing changes until you choose it. Settings and startup changes are listed in History and can be undone.
+* **It doesn't oversell.** No "1,437 problems found", no promised speed. If cleaning won't make a difference, it says so.
+* **It's yours.** Free, MIT licensed, no account, no ads, no tracking.
 
-![Cleanup](docs/screenshots/cleanup.png)
-![Tweaks, light theme](docs/screenshots/tweaks-light.png)
-![Care](docs/screenshots/care.png)
+## What it does
+
+* **Startup:** one list of everything that runs at boot or sign-in; turn off, delay or turn back on.
+* **Boot time:** how long your PC takes to start, over time. Time spent waiting at the sign-in screen isn't counted.
+* **Cleanup:** temporary files and caches, with a preview of every group.
+* **Disk map:** what is taking your space.
+* **Apps:** uninstall, and review what programs left behind.
+* **Registry:** only entries that point to programs that no longer exist, always with a `.reg` backup.
+* **Performance:** what memory is really available, disk and security status, devices that drop off, recent crashes.
+* **Tweaks:** privacy, Explorer, speed and gaming settings, each explained and reversible.
+* **Care:** weekly clean-up, a note when something new starts with Windows, and Windows' own repair tools.
+* **Desktop card:** a small optional card with memory, processor, graphics card or free space.
+
+| Cleanup | Tweaks |
+|---|---|
+| ![Cleanup](docs/screenshots/cleanup.png) | ![Tweaks](docs/screenshots/tweaks.png) |
 
 ## Download
 
@@ -36,12 +45,19 @@ From [Releases](../../releases):
 * **Kestrel-x.y.z-portable.exe** — a single file, no install; needs the
   [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-The installed copy asks for admin rights once when it opens; say no and it still works, with fewer
-powers and a shield in the title bar. The all-users installer also sets up **Open as admin without
-asking** (turn it off in **Care**): like CCleaner's "skip UAC", a scheduled task starts Kestrel with
-admin rights. It's only used when Kestrel is in Program Files, where no other program can replace it,
-and a start through that task can only open a page, nothing else. The Microsoft Store copy opens
-without admin rights and asks only when you need them.
+The installed copy asks for administrator rights once when it opens; say no and it still works, with fewer powers and a
+shield in the title bar. **Open as admin without asking** is off until you turn it on in **Settings › Care**: a scheduled
+task then starts Kestrel with administrator rights. It works only from Program Files, where no other program can replace
+Kestrel, and a start through that task can only open a page.
+
+Releases are not code-signed yet, so Windows may show "Windows protected your PC" the first time. You can compare the
+file's SHA-256 with the one GitHub lists next to each download.
+
+## Privacy
+
+Nothing about you or your files leaves your PC unless you choose it. Kestrel connects to GitHub to look for a new version
+(can be turned off) and to download its cleaning rules when you open Cleanup. Error reports are sent only if you agree.
+Details: [PRIVACY.md](PRIVACY.md).
 
 ## Safety
 
@@ -68,6 +84,11 @@ Code signing is optional: set `KESTREL_SIGN_PFX` and `KESTREL_SIGN_PASSWORD` loc
 Requires Windows 10/11 and the .NET 10 SDK. See [docs/PLAN.md](docs/PLAN.md),
 [docs/DESIGN.md](docs/DESIGN.md) and [docs/QA.md](docs/QA.md).
 
+## Contributing
+
+Translations, startup programs Kestrel doesn't know yet and bug reports are all welcome, with or without programming:
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
-MIT
+MIT. Provided as is, without warranty.
