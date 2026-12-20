@@ -15,12 +15,12 @@ namespace Kestrel;
 /// so it doesn't keep the main window's memory around. Clicking it opens Kestrel.</summary>
 public sealed class DesktopCard : Window
 {
-    readonly Metric _memRow = new("\uE964", Loc.T("Memory", "Bellek"), bar: true),
-                    _diskRow = new("\uEDA2", "C:", bar: true),
-                    _bootRow = new("\uE7E8", Loc.T("Last boot", "Son açılış"), bar: false),
-                    _cpuRow = new("\uE9D9", Loc.T("Processor", "İşlemci"), bar: true),
-                    _upRow = new("\uE916", Loc.T("Up", "Açık"), bar: false),
-                    _gpuRow = new("\uE950", Loc.T("Graphics card", "Ekran kartı"), bar: true);
+    readonly Metric _memRow = new("\uE964", Loc.T("Memory", "Bellek"), bar: true, "memory"),
+                    _diskRow = new("\uEDA2", "C:", bar: true, "disk"),
+                    _bootRow = new("\uE7E8", Loc.T("Last boot", "Son açılış"), bar: false, "boot"),
+                    _cpuRow = new("\uE9D9", Loc.T("Processor", "İşlemci"), bar: true, "memory"),
+                    _upRow = new("\uE916", Loc.T("Up", "Açık"), bar: false, "boot"),
+                    _gpuRow = new("\uE950", Loc.T("Graphics card", "Ekran kartı"), bar: true, "memory");
     readonly WrapPanel _rows = new();
 
     /// <summary>What the card shows, in this order; the user picks from the gear menu or a right-click.</summary>
@@ -298,8 +298,12 @@ public sealed class DesktopCard : Window
         public readonly TextBlock Label;
         readonly TextBlock _tipName = new() { FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
 
-        public Metric(string glyph, string label, bool bar)
+        readonly string _glyph;
+
+        /// <summary>The page in Kestrel that explains this figure: clicking the row opens it.</summary>
+        public Metric(string glyph, string label, bool bar, string page)
         {
+            _glyph = glyph; Root.Tag = page;
             _icon.Text = glyph; Chip.Child = _icon;
             System.Windows.Documents.Typography.SetNumeralAlignment(Value, FontNumeralAlignment.Tabular); // figures don't jump as they change
             Label = new TextBlock { Text = label, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -335,9 +339,11 @@ public sealed class DesktopCard : Window
             _tipName.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        /// <summary>Chip and bar take the state's colour: green fine, amber busy, red tight.</summary>
+        /// <summary>Chip and bar take the state's colour: green fine, amber busy, red tight. Red also swaps the icon for a
+        /// warning sign, so the state doesn't rest on colour alone (WCAG 1.4.1).</summary>
         public void Tone(string key)
         {
+            _icon.Text = key == "Critical" ? "\uE7BA" : _glyph;
             _icon.SetResourceReference(TextBlock.ForegroundProperty, key);
             Bar?.SetResourceReference(ForegroundProperty, key);
             
@@ -398,9 +404,20 @@ public sealed class DesktopCard : Window
         Content = border;
 
 
-        // Drag to move; a click without moving opens Kestrel.
-        Point down = default;
-        border.MouseLeftButtonDown += (_, e) => { down = e.GetPosition(this); if (Flag("locked")) return; DragMove(); Snap(); SavePlace(); };
+        // A press that moves past Windows' own drag distance moves the card; one that doesn't is a click and opens the page
+        // behind the figure under the pointer. Kept apart, so a drag never opens Kestrel and a click never nudges the card.
+        Point down = default; bool pressed = false;
+        border.MouseLeftButtonDown += (_, e) => { down = e.GetPosition(this); pressed = true; border.CaptureMouse(); };
+        border.MouseMove += (_, e) =>
+        {
+            if (!pressed || e.LeftButton != MouseButtonState.Pressed || Flag("locked")) return;
+            var by = e.GetPosition(this) - down;
+            if (Math.Abs(by.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(by.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+            pressed = false;
+            border.ReleaseMouseCapture();
+            DragMove(); Snap(); SavePlace();
+        };
+        border.LostMouseCapture += (_, _) => { if (Mouse.LeftButton != MouseButtonState.Pressed) pressed = false; };
         // A new size (layout, figures) or a changed screen (resolution, monitor unplugged): pull the card back into view.
         SizeChanged += (_, _) => KeepOnScreen();
         // Unless pinned on top, the card lives on the desktop: behind every window, even after a click or a drag,
@@ -422,15 +439,35 @@ public sealed class DesktopCard : Window
         ApplyLook();
         ApplyLayout();
         border.MouseRightButtonUp += (_, e) => { var m = Menu(); m.PlacementTarget = border; m.IsOpen = true; e.Handled = true; };
-        border.MouseLeftButtonUp += (_, e) => { if ((e.GetPosition(this) - down).Length < 3) OpenKestrel(); SavePlace(); };
+        border.MouseLeftButtonUp += (_, e) =>
+        {
+            bool click = pressed;
+            pressed = false;
+            border.ReleaseMouseCapture();
+            if (click && new Rect(border.RenderSize).Contains(e.GetPosition(border))) OpenKestrel(PageAt(e.GetPosition(_rows)));
+        };
         KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) OpenKestrel(); };
 
         LoadPlace();
         _timer.Tick += (_, _) => Refresh();
-        Loaded += async (_, _) =>
+        // Nobody can see the card on a locked screen: no reading until the user is back.
+        Microsoft.Win32.SystemEvents.SessionSwitch += (_, e) => Dispatcher.BeginInvoke(() =>
         {
-            Arrange();
-            _timer.Start();
+            if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLock) _timer.Stop();
+            else if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock) { Refresh(); _timer.Start(); }
+        });
+        Loaded += (_, _) => { Arrange(); _timer.Start(); };
+    }
+
+    bool _bootRead;
+
+    /// <summary>Last boot doesn't change while the card runs: read once, and only if the card shows it.</summary>
+    async void ReadBoot()
+    {
+        if (_bootRead || _bootRow.Root.Parent is null) return;
+        _bootRead = true;
+        try
+        {
             var r = await Task.Run(() => Core.Boot.BootHistory.Read(10));
             if (r.LastMeasured is { } b)
             {
@@ -440,11 +477,28 @@ public sealed class DesktopCard : Window
                 _bootRow.Tone(slow ? "Caution" : "Success");
             }
             else { _bootRow.Value.Text = "—"; _bootRow.Note.Text = Loc.T("not measured", "ölçülmedi"); }
-        };
+            Announce();
+        }
+        catch (Exception ex) { ErrorLog.Write(ex, "Card boot"); _bootRow.Value.Text = "—"; }
     }
+
+    /// <summary>The page behind the figure at this point; next to the figures, the one that needs attention most.</summary>
+    string? PageAt(Point p) => _rows.Children.OfType<Grid>()
+        .FirstOrDefault(g => new Rect(g.TranslatePoint(default, _rows), g.RenderSize).Contains(p))?.Tag as string;
+
+    /// <summary>What a screen reader says: exactly the figures on the card, in their order.</summary>
+    void Announce() => System.Windows.Automation.AutomationProperties.SetName(this, string.Join(". ", Choices.Select(c => Row(c.Id))
+        .Where(r => r.Root.Parent is not null && r.Value.Text.Length > 0).Select(r => $"{r.Label.Text} {r.Value.Text} {r.Note.Text}".Trim())));
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+
+    /// <summary>A full-screen game, film or presentation is on: the card is out of sight, so it must not cost anything.</summary>
+    static bool FullScreen => SHQueryUserNotificationState(out int s) == 0 && s is (2 or 3 or 4); // busy, Direct3D full screen, presentation
 
     void Refresh()
     {
+        if (FullScreen && _memRow.Value.Text.Length > 0) return;
+        ReadBoot();
         var m = MemoryInfo.Read();
         _memRow.Value.Text = $"%{m.UsedFraction * 100:0}";
         if (!Loc.IsTurkish) _memRow.Value.Text = $"{m.UsedFraction * 100:0}%";
@@ -483,8 +537,7 @@ public sealed class DesktopCard : Window
                           : Loc.T($"{up.Minutes} min", $"{up.Minutes} dk");
         _upRow.Note.Text = up.TotalDays >= 7 ? Loc.T("restart soon", "yeniden başlat") : "";
         _upRow.Tone(up.TotalDays >= 7 ? "Caution" : "Success");
-        System.Windows.Automation.AutomationProperties.SetName(this, string.Join(". ", new[] { _memRow, _diskRow, _bootRow }
-            .Where(r => r.Root.Visibility == Visibility.Visible && r.Value.Text.Length > 0).Select(r => $"{r.Label.Text} {r.Value.Text} {r.Note.Text}")));
+        Announce();
     }
 
     static class Cpu
@@ -505,9 +558,10 @@ public sealed class DesktopCard : Window
         }
     }
 
-    void OpenKestrel()
+    void OpenKestrel(string? page = null)
     {
-        var page = MemoryInfo.Read().Pressure == MemoryPressure.Relaxed ? "overview" : "memory";
+        page ??= MemoryInfo.Read().Pressure == MemoryPressure.Relaxed ? "overview" : "memory";
+        if (App.AskRunning(page)) return; // already open or by the clock: it shows the page at once
         try { Process.Start(new ProcessStartInfo(AppData.LaunchPath, $"--page {page}") { UseShellExecute = false }); }
         catch (System.ComponentModel.Win32Exception) { }
     }
