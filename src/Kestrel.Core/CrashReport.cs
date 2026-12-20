@@ -1,6 +1,6 @@
 namespace Kestrel.Core;
 
-/// <summary>Error reports. Unexpected errors are sent on their own to malthen.dev (unless turned off in Settings) so they get fixed:
+/// <summary>Error reports. Sent to malthen.dev only with the user's yes: per error in the error box, or for all in Settings:
 /// only the version, Windows build, error type and a stack with names and folders removed. Nothing else, no files, no IP kept.</summary>
 public static class CrashReport
 {
@@ -42,9 +42,9 @@ public static class CrashReport
 
     /// <summary>Sends in the background; the same error goes at most once a day (later repeats are counted into the next send).
     /// Never throws, never blocks the UI, gives up quietly without a network.</summary>
-    public static Task Send(Exception ex, string version)
+    public static Task Send(Exception ex, string version, bool agreed = false)
     {
-        if (!Care.Prefs.CrashReports || AppId.IsDev) return Task.CompletedTask;
+        if (!(agreed || Care.Prefs.CrashReports) || AppId.IsDev) return Task.CompletedTask;
         return Task.Run(async () =>
         {
             try

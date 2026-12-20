@@ -14,4 +14,4 @@ Every signing request is approved by hand. Two-factor authentication is required
 
 ## Privacy
 
-Kestrel collects no personal data. It connects to the internet only to check GitHub for a newer version (can be turned off) and, unless turned off, to send anonymous crash reports (app version, Windows version, error type and code location, with names and folders removed). See [PRIVACY.md](PRIVACY.md).
+Kestrel collects no personal data. It connects to the internet only to check GitHub for a newer version (can be turned off), to download cleaning rules when the Cleanup page is opened, and, only if the user agrees, to send error reports (app version, Windows version, error type, message and code location, with names and folders removed). See [PRIVACY.md](PRIVACY.md).

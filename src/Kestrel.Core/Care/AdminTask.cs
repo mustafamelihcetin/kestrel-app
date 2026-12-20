@@ -55,6 +55,8 @@ public static class AdminTask
 
     static readonly System.Text.RegularExpressions.Regex PageKey = new("^[a-z][a-z-]{0,23}$");
 
+    public static bool IsPageKey(string key) => PageKey.IsMatch(key);
+
     /// <summary>What a run started through the task may do: open Kestrel on a page. Everything else is dropped.</summary>
     public static string[] FromTask(string[] args)
     {
@@ -72,11 +74,11 @@ public static class AdminTask
         set { try { if (value) File.WriteAllText(OffFile, DateTime.Now.ToString("O")); else File.Delete(OffFile); } catch (IOException) { } }
     }
 
-    /// <summary>Run by the all-users installer (already elevated): open without a prompt from now on,
-    /// unless the user said no before. Only from Program Files, where no other program can swap the exe.</summary>
+    /// <summary>Run by the all-users installer (already elevated): refreshes the no-prompt task if the user has it on.
+    /// Never switches it on by itself: skipping Windows' question is the user's own choice, made in Settings.</summary>
     public static bool EnableFromInstaller(string? exe)
     {
-        if (exe is null || UserTurnedOff || !IsSafeLocation(exe) || !Elevation.IsAdmin) return false;
+        if (exe is null || !IsOn || UserTurnedOff || !IsSafeLocation(exe) || !Elevation.IsAdmin) return false;
         Enable(exe);
         return true;
     }

@@ -103,8 +103,8 @@ public partial class OverviewPage : UserControl, IPage
         if (File.Exists(f) || Environment.GetCommandLineArgs().Contains("--qa")) return false;
         try { File.WriteAllText(f, DateTime.Now.ToString("O")); } catch (IOException) { }
         Banner.Show(BannerKind.Info, Loc.T(
-            "Welcome. Kestrel only suggests — nothing changes until you choose, and everything can be undone.",
-            "Hoş geldin. Kestrel yalnızca önerir; sen seçmeden hiçbir şey değişmez ve her şey geri alınabilir."));
+            "Welcome. Kestrel only suggests — nothing changes until you choose. Settings it changes can be undone in History; deleted files can't.",
+            "Hoş geldin. Kestrel yalnızca önerir; sen seçmeden hiçbir şey değişmez. Değiştirdiği ayarlar Geçmiş'ten geri alınır; silinen dosyalar geri gelmez."));
         return true;
     }
 

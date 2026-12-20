@@ -29,10 +29,10 @@ public static class Prefs
         set => Write("theme", value);
     }
 
-    /// <summary>Send unexpected errors to the developer on their own (on unless turned off).</summary>
+    /// <summary>Send unexpected errors to the developer on their own. Off until the user says yes (Store policy 10.5.2: opt-in).</summary>
     public static bool CrashReports
     {
-        get => Read().GetValueOrDefault("crashreports") != "off";
+        get => Read().GetValueOrDefault("crashreports") == "on";
         set => Write("crashreports", value ? "on" : "off");
     }
 

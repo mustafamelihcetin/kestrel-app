@@ -25,6 +25,11 @@ public partial class App : Application
         w.Height = size?.Length == 2 && double.TryParse(size[1], out var sh) ? sh : 720; w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         w.ContentRendered += async (_, _) =>
         {
+            if (w.WindowState != WindowState.Normal) // the remembered place may be a maximised window
+            {
+                double ww = w.Width, hh = w.Height;
+                w.WindowState = WindowState.Normal; w.Width = ww; w.Height = hh;
+            }
             var delay = Environment.GetCommandLineArgs().SkipWhile(a => a != "--shot-delay").Skip(1).FirstOrDefault();
             await Task.Delay(TimeSpan.FromSeconds(double.TryParse(delay, System.Globalization.CultureInfo.InvariantCulture, out var ds) ? ds : 15));
             if (w.Content is not FrameworkElement root) return;
@@ -62,12 +67,15 @@ public partial class App : Application
             _showingError = true;
             try
             {
-                Kestrel.Controls.Dialog.Show(Core.Care.Prefs.CrashReports
-                        ? Loc.T("Something went wrong, but nothing was changed. The error was sent to the developer so it can be fixed.",
-                                "Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi. Düzeltilmesi için hata geliştiriciye iletildi.")
-                        : Loc.T($"Something went wrong, but nothing was changed.\n\nDetails were saved to {ErrorLog.Path}.",
-                                $"Bir şeyler ters gitti, ama hiçbir şey değiştirilmedi.\n\nAyrıntılar {ErrorLog.Path} dosyasına kaydedildi."),
-                    "Kestrel", MessageBoxButton.OK, MessageBoxImage.Warning, MessageBoxResult.OK);
+                // Never claims more than is known: whatever did change is listed in History.
+                if (Core.Care.Prefs.CrashReports)
+                    Kestrel.Controls.Dialog.Show(Loc.T("Something went wrong. Anything Kestrel changed is listed in History. The error was sent to the developer so it can be fixed.",
+                                "Bir şeyler ters gitti. Kestrel'in yaptığı değişiklikler Geçmiş'te listelenir. Düzeltilmesi için hata geliştiriciye iletildi."),
+                        "Kestrel", MessageBoxButton.OK, MessageBoxImage.Warning, MessageBoxResult.OK);
+                else if (Kestrel.Controls.Dialog.Show(Loc.T("Something went wrong. Anything Kestrel changed is listed in History.\n\nSend this error to the developer so it can be fixed? Your name and folder paths are removed first.",
+                                "Bir şeyler ters gitti. Kestrel'in yaptığı değişiklikler Geçmiş'te listelenir.\n\nDüzeltilmesi için bu hata geliştiriciye gönderilsin mi? Adın ve klasör yolları önce silinir."),
+                        "Kestrel", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+                    _ = CrashReport.Send(a.Exception, Core.Updates.Current.ToString(3), agreed: true);
             }
             finally { _showingError = false; }
         };
@@ -154,6 +162,7 @@ public partial class App : Application
         }
         catch (UnauthorizedAccessException)
         {
+            if (Arg(args, "--page") is { } ask) Core.PageRequest.Write(ask);
             try { if (EventWaitHandle.TryOpenExisting(InstanceName + ".Activate", out var ev)) ev.Set(); } catch { }
             Shutdown();
             return;
@@ -161,6 +170,7 @@ public partial class App : Application
         // An elevated restart must not be blocked by the instance it replaces, which is closing.
         if (!first && !Acquire(_instance, TimeSpan.FromSeconds(args.Contains("--page") ? 5 : 0)))
         {
+            if (Arg(args, "--page") is { } ask) Core.PageRequest.Write(ask);
             _activate.Set();
             Shutdown();
             return;
@@ -230,10 +240,22 @@ public partial class App : Application
     /// <summary>Brings the window up, building it the first time (after a start to the tray).</summary>
     public static void ShowMain()
     {
-        if (Current.MainWindow is Kestrel.MainWindow m) { m.BringToFront(); return; }
-        var w = new Kestrel.MainWindow();
+        var page = Core.PageRequest.Take();
+        if (Current.MainWindow is Kestrel.MainWindow m) { if (page is not null) m.Navigate(page); m.BringToFront(); return; }
+        var w = new Kestrel.MainWindow(page);
         Current.MainWindow = w;
         w.Show();
+    }
+
+    /// <summary>Asks a Kestrel that is already running to open a page. False when none can be reached.</summary>
+    public static bool AskRunning(string page)
+    {
+        try
+        {
+            if (!EventWaitHandle.TryOpenExisting(InstanceName + ".Activate", out var ev)) return false;
+            using (ev) { Core.PageRequest.Write(page); return ev.Set(); }
+        }
+        catch (UnauthorizedAccessException) { return false; } // it runs as admin: the normal start hands over
     }
 
     public static bool Quitting { get; private set; }

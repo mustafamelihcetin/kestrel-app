@@ -14,6 +14,7 @@ public static class WindowPlacement
 
     public static void Restore(Window w)
     {
+        if (Environment.GetCommandLineArgs().Contains("--qa")) return; // test shots use the size they ask for
         try
         {
             if (!File.Exists(FilePath)) return;
@@ -37,6 +38,7 @@ public static class WindowPlacement
 
     public static void Save(Window w)
     {
+        if (Environment.GetCommandLineArgs().Contains("--qa")) return; // a test run must not move the user's window
         try
         {
             var b = w.WindowState == WindowState.Normal ? new Rect(w.Left, w.Top, w.ActualWidth, w.ActualHeight) : w.RestoreBounds;

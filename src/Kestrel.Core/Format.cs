@@ -8,10 +8,10 @@ public static class Format
         double v = bytes;
         int u = 0;
         while (v >= 1024 && u < units.Length - 1) { v /= 1024; u++; }
-        return u == 0 ? $"{bytes} B" : $"{v:0.#} {units[u]}";
+        return u == 0 ? $"{bytes} B" : string.Create(Loc.Culture, $"{v:0.#} {units[u]}");
     }
 
     public static string Seconds(double ms) => ms >= 60_000
-        ? Loc.T($"{ms / 60_000:0.#} min", $"{ms / 60_000:0.#} dk")
-        : Loc.T($"{ms / 1000:0.#} s", $"{ms / 1000:0.#} sn");
+        ? string.Create(Loc.Culture, $"{ms / 60_000:0.#} {Loc.T("min", "dk")}")
+        : string.Create(Loc.Culture, $"{ms / 1000:0.#} {Loc.T("s", "sn")}");
 }

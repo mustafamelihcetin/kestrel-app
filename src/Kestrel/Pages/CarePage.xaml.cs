@@ -122,13 +122,13 @@ public partial class CarePage : UserControl, IPage
         System.Windows.Automation.AutomationProperties.SetName(LanguageChoice, LanguageTitle.Text);
         _loadingLook = false;
         AboutVersion.Text = $"Kestrel {Updates.Current.ToString(3)}";
-        AboutText.Text = Loc.T("Free and open source (MIT). No ads, no tracking.", "Ücretsiz ve açık kaynak (MIT). Reklam yok, takip yok.");
+        AboutText.Text = Loc.T("Free and open source (MIT), provided as is, without warranty. No ads, no tracking.", "Ücretsiz ve açık kaynak (MIT); olduğu gibi, garanti verilmeden sunulur. Reklam yok, takip yok.");
         AutoUpdateText.Text = Loc.T("Tell me when a new version is out (checks at most once a day)", "Yeni sürüm çıkınca haber ver (günde en fazla bir kez bakar)");
         System.Windows.Automation.AutomationProperties.SetName(AutoUpdateToggle, AutoUpdateText.Text);
         AutoUpdateToggle.IsChecked = Updates.AutoCheck;
         CrashText.Text = Loc.T("Send error reports", "Hata raporlarını gönder");
-        CrashNote.Text = Loc.T("When something breaks, the error goes to the developer so it gets fixed. Your name, files and folders are never included.",
-                               "Bir şey bozulunca hata, düzeltilsin diye geliştiriciye gider. Adın, dosyaların ve klasörlerin asla eklenmez.");
+        CrashNote.Text = Loc.T("Off unless you turn it on. When something breaks, the error goes to the developer on its own. Your name and folder paths are removed first.",
+                               "Sen açmadıkça kapalı. Bir şey bozulunca hata kendiliğinden geliştiriciye gider. Adın ve klasör yolları önce silinir.");
         System.Windows.Automation.AutomationProperties.SetName(CrashToggle, CrashText.Text);
         CrashToggle.IsChecked = Prefs.CrashReports;
         UpdateButton.Content = Loc.T("Check for updates", "Güncellemeleri denetle");
