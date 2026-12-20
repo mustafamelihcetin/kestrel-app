@@ -44,7 +44,7 @@ public sealed class ToolVm(string id, string glyph, string title, string descrip
                 if (_knowsDone && _done > 0.03)
                 {
                     var left = TimeSpan.FromSeconds(gone.TotalSeconds / _done * (1 - _done));
-                    return Loc.IsTurkish ? $"%{_done * 100:0} · yaklaşık {Span(left)} kaldı" : $"{_done * 100:0}% · about {Span(left)} left";
+                    return Loc.T($"{_done * 100:0}% · about {Span(left)} left", $"%{_done * 100:0} · yaklaşık {Span(left)} kaldı");
                 }
                 return _status.Length > 0 ? _status : Loc.T($"Started {Span(gone)} ago", $"{Span(gone)} önce başladı");
             }
@@ -116,8 +116,8 @@ public partial class CarePage : UserControl, IPage
         _loadingLook = true;
         ThemeChoice.ItemsSource = new[] { Loc.T("Same as Windows", "Windows'la aynı"), Loc.T("Light", "Açık"), Loc.T("Dark", "Koyu") };
         ThemeChoice.SelectedIndex = Array.IndexOf(new[] { "system", "light", "dark" }, Core.Care.Prefs.Theme);
-        LanguageChoice.ItemsSource = new[] { Loc.T("Same as Windows", "Windows'la aynı"), "Türkçe", "English" };
-        LanguageChoice.SelectedIndex = Array.IndexOf(new[] { "system", "tr", "en" }, Core.Care.Prefs.Language);
+        LanguageChoice.ItemsSource = Languages.Select(c => c == "system" ? Loc.T("Same as Windows", "Windows'la aynı") : Own(c)).ToList();
+        LanguageChoice.SelectedIndex = Array.IndexOf(Languages, Core.Care.Prefs.Language);
         System.Windows.Automation.AutomationProperties.SetName(ThemeChoice, ThemeTitle.Text);
         System.Windows.Automation.AutomationProperties.SetName(LanguageChoice, LanguageTitle.Text);
         _loadingLook = false;
@@ -309,13 +309,21 @@ public partial class CarePage : UserControl, IPage
         ((App)Application.Current).SetTheme(t); // live: no restart
     }
 
+    static readonly string[] Languages = ["system", .. Loc.Available];
+
+    /// <summary>A language by its own name: "Deutsch", not "German".</summary>
+    static string Own(string code)
+    {
+        var c = System.Globalization.CultureInfo.GetCultureInfo(code);
+        return c.TextInfo.ToTitleCase(c.NativeName);
+    }
+
     void OnLanguage(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingLook || LanguageChoice.SelectedIndex < 0) return;
-        var l = new[] { "system", "tr", "en" }[LanguageChoice.SelectedIndex];
+        var l = Languages[LanguageChoice.SelectedIndex];
         Core.Care.Prefs.Language = l;
-        bool tr = l == "tr" || (l == "system" && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr");
-        LanguageRestart.Visibility = tr != Loc.IsTurkish ? Visibility.Visible : Visibility.Collapsed;
+        LanguageRestart.Visibility = Loc.Resolve(l) != Loc.Code ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void OnLanguageRestart(object sender, RoutedEventArgs e)

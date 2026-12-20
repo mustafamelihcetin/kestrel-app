@@ -81,7 +81,7 @@ public static class KnownEntries
     public static void Annotate(AutostartEntry e)
     {
         var n = Lookup(e);
-        if (n is not null) e.Note = Loc.IsTurkish ? n.Tr : n.En;
+        if (n is not null) e.Note = Loc.T(n.En, n.Tr);
         e.Advice = n?.Advice ?? DefaultAdvice(e);
     }
 

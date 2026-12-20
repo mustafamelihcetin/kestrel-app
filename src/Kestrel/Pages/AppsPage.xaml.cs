@@ -288,7 +288,7 @@ public partial class AppsPage : UserControl, IPage, IRefreshable
         UpdateBatch();
         int failed = picked.Count - done.Count - waiting;
         if (done.Count < picked.Count)
-            Banner.Show(BannerKind.Info, (Loc.IsTurkish ? $"{picked.Count} uygulamanın {done.Count} tanesi kaldırıldı." : $"{done.Count} of {picked.Count} removed.")
+            Banner.Show(BannerKind.Info, Loc.T($"{done.Count} of {picked.Count} removed.", $"{picked.Count} uygulamanın {done.Count} tanesi kaldırıldı.")
                 + (waiting > 0 ? Loc.T($" {waiting} still finishing (Steam and similar ask you first); Kestrel notices when they're gone.", $" {waiting} tanesi hâlâ bitiyor (Steam gibi olanlar önce sana sorar); bittiğinde Kestrel fark eder.") : "")
                 + (failed > 0 ? Loc.T($" {failed} could not be removed.", $" {failed} tanesi kaldırılamadı.") : ""));
         if (done.Count > 0) await ShowLeftovers(done, keepBanner: done.Count < picked.Count);

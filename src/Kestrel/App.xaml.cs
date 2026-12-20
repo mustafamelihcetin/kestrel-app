@@ -83,8 +83,7 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, a) => { ErrorLog.Write(a.Exception, "Task"); _ = CrashReport.Send(a.Exception, Core.Updates.Current.ToString(3)); a.SetObserved(); };
 
         // QA hook: --lang en|tr shows the UI in that language (Store screenshots).
-        if (Arg(args, "--lang") is "en" or "tr") Loc.IsTurkish = Arg(args, "--lang") == "tr";
-        else if (Core.Care.Prefs.Language is "en" or "tr") Loc.IsTurkish = Core.Care.Prefs.Language == "tr";
+        Loc.Use(Arg(args, "--lang") ?? Core.Care.Prefs.Language);
         // QA hook: --theme light|dark forces a theme without touching Windows settings.
         var theme = Arg(args, "--theme");
         SetTheme(theme is "light" or "dark" ? theme : Core.Care.Prefs.Theme);

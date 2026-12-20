@@ -11,6 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- One file per language; _template.json is for translators and not shipped. -->
+    <EmbeddedResource Include="..\..\lang\*.json" Exclude="..\..\lang\_template.json" LogicalName="lang.%(Filename).json" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Kestrel.Tests" />
   </ItemGroup>
 

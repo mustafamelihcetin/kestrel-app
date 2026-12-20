@@ -36,10 +36,10 @@ public static class Prefs
         set => Write("crashreports", value ? "on" : "off");
     }
 
-    /// <summary>system | tr | en</summary>
+    /// <summary>system, or one of Loc.Available</summary>
     public static string Language
     {
-        get => Read().GetValueOrDefault("language") is "tr" or "en" ? Read()["language"] : "system";
+        get => Read().GetValueOrDefault("language") is { } l && Loc.Available.Contains(l) ? l : "system";
         set => Write("language", value);
     }
 }
