@@ -8,27 +8,48 @@
   #define SourceDir "..\artifacts\publish"
 #endif
 
+; /DDev: the development copy, a separate app next to the released one.
+#ifdef Dev
+  #define Name "Kestrel Dev"
+  #define Exe "KestrelDev.exe"
+  #define Id "{{A05E7C32-F19D-4D68-95BA-2C7F63D81E4B}"
+#else
+  #define Name "Kestrel"
+  #define Exe "Kestrel.exe"
+  #define Id "{{6C1E2B8A-4F7D-4E52-9B4C-2A8F0E6D7C31}"
+#endif
+
 [Setup]
-AppId={{6C1E2B8A-4F7D-4E52-9B4C-2A8F0E6D7C31}
-AppName=Kestrel
+AppId={#Id}
+AppName={#Name}
 AppVersion={#AppVersion}
-AppVerName=Kestrel {#AppVersion}
+AppVerName={#Name} {#AppVersion}
 AppPublisher=Malthen
 AppPublisherURL=https://github.com/mustafamelihcetin/kestrel-app
 AppSupportURL=https://github.com/mustafamelihcetin/kestrel-app/issues
 AppUpdatesURL=https://github.com/mustafamelihcetin/kestrel-app/releases
-DefaultDirName={autopf}\Kestrel
-DefaultGroupName=Kestrel
+DefaultDirName={autopf}\{#Name}
+DefaultGroupName={#Name}
+#ifdef Dev
+PrivilegesRequired=lowest
+#else
 PrivilegesRequired=admin
+#endif
 PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
+#ifdef Dev
+OutputDir=..\artifacts\dev
+OutputBaseFilename=Kestrel-Dev-Setup
+SetupIconFile=..\src\Kestrel\Assets\dev\kestrel.ico
+#else
 OutputDir=..\artifacts
 OutputBaseFilename=Kestrel-Setup-{#AppVersion}
 SetupIconFile=..\src\Kestrel\Assets\kestrel.ico
-UninstallDisplayIcon={app}\Kestrel.exe
-UninstallDisplayName=Kestrel
+#endif
+UninstallDisplayIcon={app}\{#Exe}
+UninstallDisplayName={#Name}
 WizardStyle=modern dynamic
 WizardSmallImageFile=small-light-55.bmp,small-light-110.bmp
 WizardSmallImageFileDynamicDark=small-dark-55.bmp,small-dark-110.bmp
@@ -38,8 +59,16 @@ DisableFinishedPage=yes
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 ShowLanguageDialog=auto
+#ifdef Dev
+Compression=lzma2/fast
+#else
 Compression=lzma2/ultra64
+#endif
 SolidCompression=yes
+#ifdef Sign
+SignTool=kestrel
+SignedUninstaller=yes
+#endif
 CloseApplications=yes
 RestartApplications=no
 
@@ -60,19 +89,19 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Kestrel"; Filename: "{app}\Kestrel.exe"
-Name: "{autodesktop}\Kestrel"; Filename: "{app}\Kestrel.exe"
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Exe}"
+Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Exe}"
 
 [Run]
-; All-users install is already elevated: let Kestrel open as admin without a prompt from now on (unless the user turned that off before).
-Filename: "{app}\Kestrel.exe"; Parameters: "--enable-admin-task"; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
-Filename: "{app}\Kestrel.exe"; Flags: nowait skipifsilent
-; After an in-app update (/SILENT), start Kestrel again.
-Filename: "{app}\Kestrel.exe"; Flags: nowait; Check: WizardSilent
+; Refreshes the "open as admin without asking" task for users who switched it on in Settings. Never switches it on.
+Filename: "{app}\{#Exe}"; Parameters: "--enable-admin-task"; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
+Filename: "{app}\{#Exe}"; Flags: nowait skipifsilent
+; After an in-app update (/SILENT), start Kestrel again. The Microsoft Store installs with /STORE: silent and no window afterwards.
+Filename: "{app}\{#Exe}"; Flags: nowait; Check: WizardSilent and ReleasedCopy and not StoreInstall
 
 [UninstallRun]
 ; Put back programs Kestrel delayed, and remove Kestrel's own scheduled tasks.
-Filename: "{app}\Kestrel.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "KestrelCleanup"
+Filename: "{app}\{#Exe}"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "KestrelCleanup"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
@@ -84,6 +113,24 @@ const
 { Moving from a just-for-me install to all users: remove the old copy by hand. Its own uninstaller is
   not run on purpose, because it would put back the programs Kestrel delayed. Settings and history live
   in %LocalAppData%\Kestrel and are kept; Kestrel re-points its scheduled tasks on first start. }
+function StoreInstall(): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/STORE') = 0 then Result := True;
+end;
+
+function ReleasedCopy(): Boolean;
+begin
+#ifdef Dev
+  Result := False;
+#else
+  Result := True;
+#endif
+end;
+
 procedure RemoveUserCopy();
 var
   Loc, Expected: String;
@@ -113,8 +160,8 @@ begin
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
     if MsgBox(ExpandConstant('{cm:DeleteData}'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
     begin
-      DelTree(ExpandConstant('{localappdata}\Kestrel'), True, True, True);
-      DelTree(ExpandConstant('{commonappdata}\Kestrel'), True, True, True);
+      DelTree(ExpandConstant('{localappdata}\{#Name}'), True, True, True);
+      DelTree(ExpandConstant('{commonappdata}\{#Name}'), True, True, True);
     end;
 end;
 

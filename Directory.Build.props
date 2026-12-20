@@ -3,9 +3,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>1.15.0</Version>
+    <Version>1.16.0</Version>
     <Authors>Malthen</Authors>
     <Company>Malthen</Company>
     <Copyright>© Malthen</Copyright>
+  </PropertyGroup>
+  <!-- -p:Dev=true builds "Kestrel Dev", a separate app for development (see Kestrel.Core\AppId.cs). -->
+  <PropertyGroup Condition="'$(Dev)' == 'true'">
+    <DefineConstants>$(DefineConstants);DEV</DefineConstants>
   </PropertyGroup>
 </Project>

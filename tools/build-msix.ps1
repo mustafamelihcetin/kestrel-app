@@ -1,4 +1,7 @@
-# Builds the Microsoft Store package (MSIX) for upload to Partner Center. The Store signs it.
+# NOT THE STORE ROUTE ANY MORE. Microsoft refused this package twice (15 and 17 December 2026, policy 10.6.3): it needs the
+# restricted capabilities allowElevation and unvirtualizedResources, and without them Kestrel's changes never reach Windows.
+# Kestrel goes to the Store as a signed installer instead: tools\build-setup.ps1, then tools\check-store.ps1. Kept for local tests.
+# Builds the MSIX package.
 # Needs makeappx.exe: Windows SDK, or the Microsoft.Windows.SDK.BuildTools NuGet package (pass -MakeAppx).
 # Output: artifacts\Kestrel-<version>.msix
 param([string]$Version = "", [string]$MakeAppx = "")
