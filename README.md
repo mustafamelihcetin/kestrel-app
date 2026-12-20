@@ -40,7 +40,7 @@ Task Manager's *Startup apps* tab shows only part of the picture. Kestrel lists 
 From [Releases](../../releases):
 
 * **Kestrel-Setup-x.y.z.exe** (recommended) — installs for all users in Program Files (one admin
-  prompt; "only for me" is offered too), includes everything it needs, and removes itself cleanly:
+  prompt), includes everything it needs, and removes itself cleanly:
   uninstalling puts back any program Kestrel delayed and deletes Kestrel's scheduled tasks.
 * **Kestrel-x.y.z-portable.exe** — a single file, no install; needs the
   [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
