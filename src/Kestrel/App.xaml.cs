@@ -293,7 +293,7 @@ public partial class App : Application
         bool light = _forcedLight ?? IsLightTheme();
         // Kestrel's language: the bird's rufous back is the accent (kept apart from amber, which means "caution"),
         // and the surfaces are warm stone rather than stock grey. Both themes meet WCAG AA for text on accent.
-        Color accent = hc ? SystemColors.HighlightColor : light ? Color.FromRgb(0xA4, 0x48, 0x1E) : Color.FromRgb(0xE3, 0x86, 0x52);
+        Color accent = hc ? SystemColors.HighlightColor : light ? Color.FromRgb(0x99, 0x36, 0x13) : Color.FromRgb(0xE3, 0x86, 0x52);
         if (!hc)
         {
             Color bg = light ? Color.FromRgb(0xDF, 0xD8, 0xCD) : Color.FromRgb(0x1C, 0x19, 0x17);

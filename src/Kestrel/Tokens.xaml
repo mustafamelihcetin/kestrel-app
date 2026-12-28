@@ -15,8 +15,8 @@
     <sys:Double x:Key="FontCaption">12</sys:Double>
 
     <!-- Accent and status brushes are set per theme in App.ApplyPalette. -->
-    <SolidColorBrush x:Key="Accent" Color="#F2A93B" />
-    <SolidColorBrush x:Key="AccentSoft" Color="#33F2A93B" />
+    <SolidColorBrush x:Key="Accent" Color="#E38652" />
+    <SolidColorBrush x:Key="AccentSoft" Color="#33E38652" />
     <SolidColorBrush x:Key="Success" Color="#4CC38A" />
     <SolidColorBrush x:Key="Caution" Color="#F2A93B" />
     <SolidColorBrush x:Key="Critical" Color="#FF7A6E" />

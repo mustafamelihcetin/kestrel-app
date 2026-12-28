@@ -2,7 +2,7 @@
 <h1 align="center">Kestrel</h1>
 <p align="center">A calm PC care app for Windows 10 and 11.<br>See what starts with Windows, clean up with a preview, switch off the ads. You decide, every time.</p>
 <p align="center">
-<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/mustafamelihcetin/kestrel-app?label=download&color=A4481E" alt="Latest release"></a>
+<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/mustafamelihcetin/kestrel-app?label=download&color=993613" alt="Latest release"></a>
 <a href="../../actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/mustafamelihcetin/kestrel-app/build.yml?branch=main" alt="Build"></a>
 <a href="LICENSE"><img src="https://img.shields.io/github/license/mustafamelihcetin/kestrel-app" alt="MIT license"></a>
 </p>

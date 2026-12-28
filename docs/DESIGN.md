@@ -26,7 +26,7 @@ Per-monitor DPI, text scaling to 225 %, minimum window 640 × 480, Snap layouts.
 
 ## Tokens
 
-* Accent: kestrel amber — `#F2A93B` on dark, `#9A5B0B` on light (both pass 4.5:1 on their surfaces).
+* Accent: kestrel rufous — `#E38652` on dark, `#993613` on light (both pass 4.5:1 on their surfaces).
 * Status: success / caution / critical / info, always with an icon or word.
 * Type: Display 28, Title 20, Subtitle 16, Body 14, Caption 12.
 * Spacing: 4, 8, 12, 16, 24, 32.
