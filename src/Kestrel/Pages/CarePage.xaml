@@ -211,7 +211,7 @@
             <UniformGrid x:Name="Family" Columns="2" Margin="-6,0,-6,0">
                 <Button Tag="lupa" Click="OnFamily" Margin="6" Padding="14,10" HorizontalContentAlignment="Stretch" Background="Transparent">
                     <DockPanel>
-                        <Image DockPanel.Dock="Left" Source="/Assets/family/lupa.ico" Width="28" Height="28" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Image DockPanel.Dock="Left" Source="/Assets/family/lupa.png" Width="28" Height="28" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Lupa" FontWeight="SemiBold" />
@@ -221,7 +221,7 @@
                 </Button>
                 <Button Tag="dusk" Click="OnFamily" Margin="6" Padding="14,10" HorizontalContentAlignment="Stretch" Background="Transparent">
                     <DockPanel>
-                        <Image DockPanel.Dock="Left" Source="/Assets/family/dusk.ico" Width="28" Height="28" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Image DockPanel.Dock="Left" Source="/Assets/family/dusk.png" Width="28" Height="28" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Dusk" FontWeight="SemiBold" />

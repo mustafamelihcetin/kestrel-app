@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: input
     id: version
-    attributes: { label: Kestrel version, description: "Settings › Care › About", placeholder: "1.16.1" }
+    attributes: { label: Kestrel version, description: "Settings › Care › About", placeholder: "1.16.2" }
     validations: { required: true }
   - type: input
     id: windows
