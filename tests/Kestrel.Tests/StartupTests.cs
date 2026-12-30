@@ -99,6 +99,21 @@ public class ClassifierTests
         Assert.Equal(Advice.SafeToDisable, e.Advice);
         Assert.NotEmpty(e.Note);
     }
+
+    [Theory]
+    [InlineData(@"C:\Riot Games\Riot Client\RiotClientServices.exe", Advice.SafeToDisable)]
+    [InlineData(@"C:\Program Files\Riot Vanguard\vgtray.exe", Advice.Optional)]
+    [InlineData(@"C:\Program Files\Tailscale\tailscale-ipn.exe", Advice.Optional)]
+    [InlineData(@"C:\Users\u\AppData\Local\slack\slack.exe", Advice.SafeToDisable)]
+    [InlineData(@"C:\Program Files\ShareX\ShareX.exe", Advice.Optional)]
+    [InlineData(@"C:\Users\u\AppData\Local\JetBrains\Toolbox\bin\jetbrains-toolbox.exe", Advice.SafeToDisable)]
+    public void Additional_known_programs_get_notes_and_advice(string path, Advice expected)
+    {
+        var e = new AutostartEntry { Id = "x", Name = "Test", Source = SourceKind.RunKey, Location = "", Trust = TrustClass.Signed, ImagePath = path };
+        KnownEntries.Annotate(e);
+        Assert.Equal(expected, e.Advice);
+        Assert.NotEmpty(e.Note);
+    }
 }
 
 public class JournalTests
